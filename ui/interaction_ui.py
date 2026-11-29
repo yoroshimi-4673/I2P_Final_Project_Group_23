@@ -910,12 +910,40 @@ class InteractionUI:
     # Inspectable
     # ========================================================
 
+    def draw_object_panel_asset(self, screen):
+        obj = self.objects.get(self.current_object_id, {})
+        panel = self.game_ui.load_image(obj.get("panel_asset"))
+        if panel is None:
+            return None
+        # 完整面板直接疊在半透明遮罩上
+        modal = self.draw_modal_base(screen, width=590, height=440, show_panel=False)
+        fitted = self.game_ui.get_fitted_image_rect(panel, modal)
+        self.game_ui.draw_asset(screen, obj["panel_asset"], fitted)
+
+        def control_rect(bounds):
+            x, y, width, height = bounds
+            sx, sy = fitted.width / panel.get_width(), fitted.height / panel.get_height()
+            return pygame.Rect(fitted.x + round(x * sx), fitted.y + round(y * sy),
+                               round(width * sx), round(height * sy))
+
+        close = control_rect((598, 119, 41, 40))
+        back = control_rect(obj["panel_back"])
+        if self.mode != "rift":
+            return {"back": back, "panel_close": close}
+        enter = control_rect(obj["panel_enter"])
+        if self.result["status"] != "rift_available":
+            self.game_ui.draw_button(screen, "尚未開放", enter, False, enabled=False)
+        return {"cancel": back, "enter": enter, "panel_close": close}
+
     def draw_inspectable(
         self,
         screen,
         mouse_pos
     ):
         """繪製一般調查Popup。"""
+        buttons = self.draw_object_panel_asset(screen)
+        if buttons is not None:
+            return buttons
 
         modal = self.draw_modal_base(
             screen
@@ -976,6 +1004,9 @@ class InteractionUI:
         mouse_pos
     ):
         """繪製Rift確認Popup。"""
+        buttons = self.draw_object_panel_asset(screen)
+        if buttons is not None:
+            return buttons
 
         modal = self.draw_modal_base(
             screen

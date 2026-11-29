@@ -5,6 +5,7 @@ from pathlib import Path
 import pygame
 
 from ui.codex_ui import CodexUI
+from controllers.frame_sequence import BRIDGE_BACKGROUND, make_bridge_sequence
 
 from ui.dialogue_ui import (
     DialogueController,
@@ -56,9 +57,9 @@ from ui.interaction_ui import InteractionUI
 pygame.init()
 pygame.key.stop_text_input()
 
-DEBUG_COLLISION = False  # 正式遊玩預設隱藏碰撞校正圖層
-POLYGON_EDITOR_ENABLED = False  # Enable mouse and keyboard polygon editing
-DEVELOPER_MODE_ENABLED = False
+DEBUG_COLLISION = True  # 正式遊玩預設隱藏碰撞校正圖層
+POLYGON_EDITOR_ENABLED = True  # Enable mouse and keyboard polygon editing
+DEVELOPER_MODE_ENABLED = True
 BASE_DIR = Path(__file__).resolve().parent  # 取得目前專案根目錄位置
 
 LEVELS_PATH = (
@@ -466,6 +467,17 @@ def draw_dialogue_background(
         dialogue_controller.dialogue_id
     )
 
+    if dialogue_id == "scene_15":
+        surface.fill((12, 18, 25))
+        background = game_ui.load_image(BRIDGE_BACKGROUND)
+        if background is not None:
+            bridge_rect = game_ui.get_fitted_image_rect(background, surface.get_rect())
+            game_ui.draw_asset(surface, BRIDGE_BACKGROUND, bridge_rect)
+            if 1 <= dialogue_controller.current_index < 6:
+                frame = bridge_animation.frame if dialogue_controller.current_index == 1 else bridge_animation.frames[-1]
+                game_ui.draw_asset(surface, frame, bridge_rect)
+        return
+
     if dialogue_id == "scene_14":
         surface.fill((12, 22, 48))
         return
@@ -779,6 +791,7 @@ UI_ENDING_CODEX = "ending_codex"
 ui_screen = UI_MENU  # 記錄目前主要顯示的UI頁面
 gm_selected_chapter = 1  # 記錄 GM 跳關目前選擇的章節頁籤
 gm_trial_mode = False  # 試玩模式旗標（不寫入存檔）
+bridge_animation = make_bridge_sequence()
 gm_skip_buttons = {}
 ending_codex_buttons = {}
 
@@ -845,6 +858,8 @@ def finish_dialogue_and_open_ready_puzzle():
 
     pending_puzzle_id = story_manager.pending_puzzle_id
     action = story_manager.finish_dialogue_action()
+    if action == "chapter_2_end" and not gm_trial_mode:
+        save_controller.autosave_active_slot(screen.get_size())
     if action == "complete_puzzle":
         interaction_controller.finish_puzzle_success_dialogue(pending_puzzle_id)
     if action in ("first_choice_a", "first_choice_b", "first_choice_c"):
@@ -905,12 +920,13 @@ def toggle_developer_menu():
 
 
 def apply_developer_preset(preset_id):
-    global ui_screen, ui_overlay, last_player_space, last_gameplay_frame
+    global ui_screen, ui_overlay, last_player_space, last_gameplay_frame, gm_trial_mode
     if preset_id is None or not developer_controller.enabled:
         return
     reset_gameplay_ui()
     hotbar_controller.reset()
     if developer_controller.apply_preset(preset_id):
+        gm_trial_mode = True  # 開發測試點沿用試玩存檔限制
         last_player_space = None
         last_gameplay_frame = None
         ui_screen = UI_GAME
@@ -937,6 +953,10 @@ def jump_to_gm_stage(stage_id):
     start_new_game()
     gm_trial_mode = True
 
+    if stage_id.startswith(("chapter2_", "chapter3_")):
+        # 選單與開發工具共用章節前置狀態
+        developer_controller.apply_preset(stage_id, gm=True)
+        return
     if stage_id == "ch1_intro":
         return
 
@@ -1008,6 +1028,10 @@ def jump_to_gm_stage(stage_id):
 
 def open_game_save(return_after_save=False):
     global ui_overlay
+    if gm_trial_mode:
+        if return_after_save:
+            handle_save_action(("menu", None))  # 試玩返回主選單時略過存檔
+        return
     save_controller.open_ingame(last_gameplay_frame, return_after_save)
     settings_controller.stop_volume_drag()
     ui_overlay = "save"
@@ -1049,8 +1073,9 @@ def resize_game_window(width, height):
 
 def restore_loaded_session(session):
     global screen, screen_width, screen_height
-    global ui_screen, ui_overlay, last_player_space, last_gameplay_frame
+    global ui_screen, ui_overlay, last_player_space, last_gameplay_frame, gm_trial_mode
 
+    gm_trial_mode = False  # 正式存檔讀取後結束試玩狀態
     reset_gameplay_ui()
     story_manager.reset_story_state()
     size = session.get("screen_size")
@@ -1079,7 +1104,9 @@ def restore_loaded_session(session):
 
     if game.game_state == DIALOGUE:
         dialogue = session.get("dialogue")
-        if dialogue:
+        if dialogue and dialogue["id"] == "scene_15":
+            story_manager.start_scene_15()  # 讀取數字橋時由起點重新播放
+        elif dialogue:
             dialogue_controller.start(dialogue["id"], dialogue["lines"])
             dialogue_controller.current_index = dialogue["index"]
             dialogue_controller.visible_characters = dialogue["visible_characters"]
@@ -1822,9 +1849,18 @@ while running:
         and interaction_ui.mode != "item_notification"
     ):
 
-        dialogue_controller.update(
-            dt
-        )
+        dialogue_controller.update(dt)
+        if dialogue_controller.dialogue_id == "scene_15" and dialogue_controller.current_index == 1:
+            bridge_animation.update(dt)
+
+    if game.game_state != DIALOGUE or dialogue_controller.dialogue_id != "scene_15" or dialogue_controller.current_index == 0:
+        bridge_animation.reset()
+    if (
+        can_navigate_scene()
+        and ui_layout["spaces"].get(game.current_space, {}).get("hud", {}).get("collapse")
+        and game.collapse.update(dt)
+    ):
+        game.complete_event("collapse_countdown_expired")
 
     if ui_screen == UI_GAME and ui_overlay is None:
         interaction_controller.finish_interaction_sequence()
@@ -2116,7 +2152,10 @@ while running:
 
         elif game.game_state == SUCCESS:
 
-            ending_buttons = game_ui.draw_success_end(screen, mouse_pos)
+            if game.current_scene == "chapter_2_end":
+                ending_buttons = game_ui.draw_chapter2_end(screen, mouse_pos, allow_save=not gm_trial_mode)
+            else:
+                ending_buttons = game_ui.draw_success_end(screen, mouse_pos)
 
 
         # ====================================================
@@ -2144,7 +2183,8 @@ while running:
                     game,
                     hotbar_controller.selected_slot,
                     hotbar_controller.offset,
-                    mouse_pos
+                    mouse_pos,
+                    top=space_hud_buttons["_sidebar_hotbar_top"] if game.current_space == "D1" else None,
                 )
 
 
@@ -2322,6 +2362,7 @@ while running:
         elif ui_screen == UI_MENU:
 
             if menu_buttons.get("start") and menu_buttons["start"].collidepoint(mouse_pos):
+                save_controller.active_save_slot = None  # 新遊戲不承接舊欄位的自動存檔
                 start_new_game()
 
             elif menu_buttons.get("codex") and menu_buttons["codex"].collidepoint(mouse_pos):
@@ -2334,7 +2375,9 @@ while running:
                 settings_controller.volume = 0 if settings_controller.volume > 0 else 50
 
             elif menu_buttons.get("load") and menu_buttons["load"].collidepoint(mouse_pos):
-                print("[Menu] 讀取進度尚未解鎖")
+                save_controller.open_start()
+                save_controller.open_slots("load")  # 主選單接到既有讀檔欄位
+                ui_overlay = "save"
 
             elif menu_buttons.get("gm_skip") and menu_buttons["gm_skip"].collidepoint(mouse_pos):
                 gm_selected_chapter = 1
@@ -2504,7 +2547,11 @@ while running:
 
             elif game.game_state == SUCCESS:
 
-                if ending_buttons[
+                if ending_buttons.get("continue") and ending_buttons["continue"].collidepoint(mouse_pos):
+                    story_manager.start_chapter3()
+                elif ending_buttons.get("save") and ending_buttons["save"].collidepoint(mouse_pos):
+                    open_game_save()
+                elif ending_buttons[
                     "settings"
                 ].collidepoint(
                     mouse_pos

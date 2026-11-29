@@ -492,5 +492,61 @@
                 "text": "護士說，她最近都不再問了。本月缺席：13 次。\n六月：本月缺席：＿＿ 次（還沒到）"
             }
         ]
+    },
+    "d_sink": {
+        "name": "洗手台",
+        "type": "inspectable",
+        "description": "水龍頭少了一個把手。水管通往 D2。",
+        "panel_asset": "assets/素材庫/第三章/UI/洗手台.png",
+        "panel_back": [
+            548,
+            368,
+            91,
+            46
+        ]
+    },
+    "d_ventilator": {
+        "name": "呼吸器",
+        "type": "inspectable",
+        "description": "呼吸器的螢幕全黑，貼紙寫著「需供電」。",
+        "panel_asset": "assets/素材庫/第三章/UI/呼吸器.png",
+        "panel_back": [
+            548,
+            368,
+            91,
+            46
+        ]
+    },
+    "d1_cabinet": {
+        "name": "衣櫃裂隙",
+        "type": "rift",
+        "target_space": "D2",
+        "description": "裂隙通往 D2。",
+        "panel_asset": "assets/素材庫/第三章/UI/衣櫃裂隙.png",
+        "panel_back": [
+            416,
+            368,
+            90,
+            46
+        ],
+        "panel_enter": [
+            516,
+            368,
+            123,
+            46
+        ]
+    },
+    "d1_bed": {
+        "name": "床底裂縫",
+        "type": "rift",
+        "target_space": "D3",
+        "description": "裂隙通往 D3。"
+    },
+    "d_palm": {
+        "name": "掌心的 7",
+        "type": "item",
+        "description": "汗水暈開了其餘墨跡。只有七還看得清楚。",
+        "ui_asset": "assets/素材庫/第三章/UI/出示掌心.png",
+        "ui_asset_crop": [30, 27, 135, 105]
     }
 }

@@ -25,6 +25,13 @@ DEV_PRESETS = {
         ("chapter2_scene13_completed", "Scene 13 · 空間 D 已解鎖"),
         ("chapter2_scene14", "Scene 14 · 結尾對話"),
     ),
+    "Chapter 3": (
+        ("chapter2_end", "第二章章末"),
+        ("chapter3_bridge", "Scene 15 · 數字橋"),
+        ("chapter3_scene16", "Scene 16 · 空間分裂"),
+        ("chapter3_d1_entry", "D1 · 初次進入"),
+        ("chapter3_d1_free", "D1 · 自由探索"),
+    ),
 }
 
 
@@ -69,8 +76,9 @@ class DeveloperController:
         if key in ("up", "down"):
             self.move_focus(1 if key == "down" else -1)
         elif key in ("left", "right"):
-            other = "Chapter 2" if self.category == "Chapter 1" else "Chapter 1"
-            self.select_category(other)
+            chapters = tuple(DEV_PRESETS)
+            delta = 1 if key == "right" else -1
+            self.select_category(chapters[(chapters.index(self.category) + delta) % len(chapters)])
         elif key == "enter":
             return self.presets[self.focused_index][0]
         elif key == "escape":
@@ -88,8 +96,8 @@ class DeveloperController:
             return control
         return None
 
-    def apply_preset(self, preset_id):
-        if not self.enabled or preset_id not in {
+    def apply_preset(self, preset_id, *, gm=False):
+        if not (self.enabled or gm) or preset_id not in {
             key for presets in DEV_PRESETS.values() for key, _ in presets
         }:
             return False
@@ -232,3 +240,23 @@ class DeveloperController:
     def _chapter2_scene14(self):
         self._chapter2_scene13_completed()
         self.story.start_scene_14()
+
+    def _chapter2_end(self):
+        # 沿用Ｄ門測試點的完整前置狀態
+        self._chapter2_scene13_completed()
+        self.story.finish_chapter2()
+
+    def _chapter3_bridge(self):
+        self._chapter2_end()
+        self.story.start_chapter3()
+
+    def _chapter3_scene16(self):
+        self._chapter2_end()
+        self.story.start_scene_16()
+
+    def _chapter3_d1_entry(self):
+        self._chapter3_scene16()
+
+    def _chapter3_d1_free(self):
+        self._chapter3_scene16()
+        self.story.finish_dialogue_action()

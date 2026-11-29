@@ -972,6 +972,10 @@ class InteractionController:
             return
 
         mode = self.interaction_ui.mode
+        panel_close = buttons.get("panel_close")
+        if panel_close is not None and panel_close.collidepoint(mouse_pos):
+            self.return_from_interaction()  # 完整面板的右上角也能返回
+            return
 
         if mode == "dial_password":
             if buttons["confirm"].collidepoint(mouse_pos):

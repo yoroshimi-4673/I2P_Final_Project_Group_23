@@ -151,10 +151,13 @@ class DeveloperModeTests(unittest.TestCase):
             "UI_GAME": "game", "last_player_space": "T3",
         }
         apply = flow.home_function("apply_developer_preset", state)
-        self.assertEqual(sum(map(len, DEV_PRESETS.values())), 19)
+        self.assertEqual(len(DEV_PRESETS["Chapter 1"]), 6)
+        self.assertEqual(len(DEV_PRESETS["Chapter 2"]), 13)
+        self.assertEqual(len(DEV_PRESETS["Chapter 3"]), 5)
         apply("chapter1_space_b")
         reset.assert_called_once_with()
         hotbar.reset.assert_called_once_with()
         self.assertEqual(active_slot.active_save_slot, 2)
         self.assertEqual(state["ui_screen"], "game")
         self.assertIsNone(state["last_player_space"])
+        self.assertTrue(state["gm_trial_mode"])

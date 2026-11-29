@@ -29,7 +29,7 @@ class SaveController:
         operation, slot = action
         if operation == "save":
             try:
-                self._save(slot, screen_size, player_viewport_size)
+                self._save(slot, screen_size, player_viewport_size, screenshot=self.screenshot)
             except (OSError, ValueError, pygame.error):
                 self.complete("save", False)
             else:
@@ -58,7 +58,18 @@ class SaveController:
             return operation
         return None
 
-    def _save(self, slot, screen_size, player_viewport_size):
+    def autosave_active_slot(self, screen_size):
+        # 章末自動存檔只使用目前綁定的欄位
+        if self.active_save_slot is None:
+            return False
+        try:
+            self._save(self.active_save_slot, screen_size, None, screenshot=None)
+        except (OSError, ValueError, pygame.error) as error:
+            print(f"[Save] 章末自動存檔失敗：{error}")
+            return False
+        return True
+
+    def _save(self, slot, screen_size, player_viewport_size, *, screenshot):
         session = {"screen_size": list(screen_size)}
         if player_viewport_size is not None:
             session["player_viewport_size"] = list(player_viewport_size)  # 區分新版與舊版角色座標基準
@@ -73,7 +84,7 @@ class SaveController:
                 "target_space": self.story_manager.pending_target_space,
             }
         save_manager.save_game(
-            self.game, slot, self.player, self.hotbar_controller, self.screenshot, session=session,
+            self.game, slot, self.player, self.hotbar_controller, screenshot, session=session,
         )
 
     def close(self):

@@ -56,11 +56,22 @@ def _read_slot(path):
         value = data.get("player", {}).get(key)
         if value is not None and (type(value) is not int or not -(2**31) <= value < 2**31):
             raise ValueError("Invalid player rectangle")
+    direction = data.get("player", {}).get("direction")
+    if direction is not None and (type(direction) is not int or not 0 <= direction <= 3):
+        raise ValueError("Invalid saved player direction")
     if any(type(data.get("hotbar", {}).get(key, 0)) is not int for key in ("selected_slot", "offset")):
         raise ValueError("Invalid hotbar state")
     for value in (data.get("play_time", 0), data.get("save_metadata", {}).get("play_time", 0)):
         if type(value) not in (int, float) or not 0 <= value <= 2**53 or not math.isfinite(value):
             raise ValueError("Invalid play time")
+    collapse = data.get("collapse")
+    if collapse is not None and (
+        not isinstance(collapse, dict)
+        or type(collapse.get("remaining")) not in (int, float)
+        or not 0 <= collapse["remaining"] <= 2**31
+        or type(collapse.get("paused")) is not bool
+    ):
+        raise ValueError("Invalid collapse countdown")
     session = data.get("session", {})
     for field, label in (("screen_size", "screen size"), ("player_viewport_size", "player viewport size")):
         size = session.get(field)
@@ -293,7 +304,8 @@ def save_game(
         "x": player.rect.x if player else None,
         "y": player.rect.y if player else None,
         "width": player.rect.width if player else None,
-        "height": player.rect.height if player else None
+        "height": player.rect.height if player else None,
+        "direction": getattr(player, "direction", None)  # 記錄角色離開場景前的面向
     },
 
     "hotbar": {
@@ -309,6 +321,8 @@ def save_game(
         )
     }
 }
+    if game.collapse.remaining is not None:
+        save_data["collapse"] = {"remaining": game.collapse.remaining, "paused": game.collapse.paused}
     if session is not None:
         save_data["session"] = session
     thumbnail = get_thumbnail_path(slot).name if screenshot_surface is not None else None
@@ -460,6 +474,9 @@ def load_game(
                 player_y
             )
 
+        direction = player_data.get("direction")
+        if direction is not None:
+            player.direction = direction  # 先還原面向再重設走路動畫
         player.cancel_mouse_movement()
 
     hotbar_data = save_data.get(
@@ -485,6 +502,12 @@ def load_game(
 
         # selected_item可由目前格子重新取得
         hotbar_controller.selected_item = None
+
+    collapse = save_data.get("collapse")
+    game.collapse.remaining = None
+    game.collapse.paused = True
+    if collapse is not None:
+        game.collapse.start(collapse["remaining"], paused=collapse["paused"])
 
     game.session_start = time.time()  # 重新開始計算本次啟動後新增的遊玩時間
 

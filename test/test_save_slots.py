@@ -137,6 +137,20 @@ class SaveSlotTests(unittest.TestCase):
         start_new.assert_called_once_with()
         self.assertEqual(controller.active_save_slot, 1)
 
+    def test_gm_trial_cannot_open_save_and_returns_directly_to_menu(self):
+        controller = Mock()
+        action = Mock()
+        state = {
+            "save_controller": controller, "gm_trial_mode": True, "ui_overlay": "settings",
+            "settings_controller": Mock(), "handle_save_action": action,
+        }
+        open_save = home_function("open_game_save", state)
+        open_save()
+        action.assert_not_called()
+        open_save(return_after_save=True)
+        action.assert_called_once_with(("menu", None))
+        controller.open_ingame.assert_not_called()
+
     def test_execute_action_round_trips_runtime_dialogue_and_window(self):
         pygame.display.init()
         pygame.font.init()
@@ -173,6 +187,7 @@ class SaveSlotTests(unittest.TestCase):
                 dialogue.visible_characters = 3
                 original = pygame.Rect(120, 200, 40, 40)
                 player.rect = original.copy()
+                player.direction = 3
                 controller.open_ingame(None)
                 controller.activate(1)
                 action = controller.activate("yes")
@@ -184,12 +199,16 @@ class SaveSlotTests(unittest.TestCase):
                 self.assertEqual(controller.mode, "saved")
                 dialogue.start("other", [{"text": "Other"}])
                 player.rect.topleft = (0, 0)
+                player.direction = 1
                 controller.open_slots("load")
                 controller.activate(1)
+                state["gm_trial_mode"] = True
                 controller.execute_action(controller.activate("yes"), restore_loaded_session=restore)
+                self.assertFalse(state["gm_trial_mode"])
                 self.assertEqual((state["ui_screen"], state["ui_overlay"]), ("game", None))
                 self.assertEqual(state["screen"].get_size(), expected_size)
                 self.assertEqual(state["last_player_space"], "T7")
+                self.assertEqual(player.direction, 3)
                 self.assertEqual(self.game.game_state, game_state)
                 self.assertEqual(tuple(round(value) for value in player.position), player.rect.topleft)
                 destination_size = game_ui.get_space_viewport_rect(state["screen"]).size

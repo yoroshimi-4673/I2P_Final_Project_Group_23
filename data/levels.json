@@ -29,5 +29,14 @@
             "rift_C_B",
             "exit_door"
         ]
+    },
+    "D1": {
+        "name": "空間 D1",
+        "objects": [
+            "d_sink",
+            "d_ventilator",
+            "d1_cabinet",
+            "d1_bed"
+        ]
     }
 }

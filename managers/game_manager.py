@@ -1,10 +1,12 @@
 import time
 
 from game_states import DIALOGUE, SPACE
+from managers.collapse_countdown import CollapseCountdown
 
 
 class GameManager:
     def __init__(self):
+        self.collapse = CollapseCountdown()  # 重開遊戲時重建倒數狀態
         self.game_state = DIALOGUE  # 記錄目前所處的主要遊戲狀態
         self.current_scene = "intro"  # 記錄目前正在進行的劇情階段
         self.current_space = None  # 記錄玩家目前所在的探索空間
@@ -152,6 +154,7 @@ class GameManager:
     # ======== New Game ======== #
 
     def reset_game(self):  # 將所有遊戲狀態重新恢復成全新遊戲
+        self.collapse = CollapseCountdown()
         self.reset_generation += 1
         self.game_state = DIALOGUE
         self.current_scene = "intro"

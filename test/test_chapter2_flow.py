@@ -74,7 +74,8 @@ class Chapter2FlowTests(unittest.TestCase):
         self.interaction = InteractionController(self.ui, self.story, game, self.puzzle)
         self.finish = home_function("finish_dialogue_and_open_ready_puzzle", {
             "game": game, "story_manager": self.story,
-            "interaction_controller": self.interaction, "SPACE": SPACE
+            "interaction_controller": self.interaction, "SPACE": SPACE,
+            "gm_trial_mode": False, "screen": self.screen, "save_controller": Mock(),
         })
         self.advance = home_function("advance_current_dialogue", {
             "dialogue_controller": self.dialogue,

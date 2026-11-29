@@ -360,6 +360,166 @@
         }
     },
     "spaces": {
+        "D1": {
+            "background": {
+                "asset": "assets/素材庫/第三章/地圖/D1_病房.png",
+                "variants": {
+                    "d_power_ready": "assets/素材庫/第三章/地圖/D1_病房_通電.png"
+                }
+            },
+            "hud": {
+                "chapter": "第三章",
+                "room_title": "病房",
+                "objective": "檢查洗手台和呼吸器，沿著管線找出它們連到哪個房間。",
+                "collapse": true
+            },
+            "player": {
+                "x": 371,
+                "y": 424,
+                "width": 80,
+                "height": 96,
+                "center": [
+                    411,
+                    472
+                ],
+                "direction": 2
+            },
+            "objects": {
+                "d_sink": {
+                    "x": 91,
+                    "y": 201,
+                    "width": 65,
+                    "height": 43,
+                    "render_mode": "background"
+                },
+                "d_ventilator": {
+                    "x": 437,
+                    "y": 193,
+                    "width": 52,
+                    "height": 51,
+                    "render_mode": "background"
+                },
+                "d1_cabinet": {
+                    "x": 672,
+                    "y": 223,
+                    "width": 58,
+                    "height": 48,
+                    "render_mode": "background"
+                },
+                "d1_bed": {
+                    "x": 576,
+                    "y": 364,
+                    "width": 48,
+                    "height": 45,
+                    "render_mode": "background"
+                }
+            },
+            "collision_zones": {
+                "sink": {
+                    "x": 96,
+                    "y": 225,
+                    "width": 78,
+                    "height": 45,
+                    "interaction_object": "d_sink"
+                },
+                "ventilator": {
+                    "x": 432,
+                    "y": 232,
+                    "width": 58,
+                    "height": 47,
+                    "interaction_object": "d_ventilator"
+                },
+                "cabinet": {
+                    "x": 637,
+                    "y": 202,
+                    "width": 122,
+                    "height": 63,
+                    "interaction_object": "d1_cabinet"
+                },
+                "bed": {
+                    "x": 504,
+                    "y": 229,
+                    "width": 132,
+                    "height": 173,
+                    "interaction_object": "d1_bed"
+                }
+            },
+            "walkable_polygon": [
+                [
+                    634,
+                    269
+                ],
+                [
+                    759,
+                    269
+                ],
+                [
+                    774,
+                    554
+                ],
+                [
+                    456,
+                    553
+                ],
+                [
+                    453,
+                    514
+                ],
+                [
+                    342,
+                    514
+                ],
+                [
+                    342,
+                    553
+                ],
+                [
+                    37,
+                    553
+                ],
+                [
+                    41,
+                    241
+                ],
+                [
+                    98,
+                    238
+                ],
+                [
+                    99,
+                    266
+                ],
+                [
+                    175,
+                    266
+                ],
+                [
+                    174,
+                    235
+                ],
+                [
+                    435,
+                    241
+                ],
+                [
+                    435,
+                    276
+                ],
+                [
+                    505,
+                    276
+                ],
+                [
+                    505,
+                    402
+                ],
+                [
+                    635,
+                    402
+                ]
+            ],
+            "entry_spawns": {}
+        },
         "A": {
             "hud": {"chapter": "第一章", "room_title": "病房"},
             "background": {

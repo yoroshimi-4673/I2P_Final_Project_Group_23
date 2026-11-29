@@ -1,4 +1,8 @@
 from pathlib import Path
+from math import ceil
+
+from controllers.developer_controller import DEV_PRESETS
+from controllers.frame_sequence import BRIDGE_BACKGROUND
 
 import pygame
 
@@ -156,6 +160,12 @@ class GameUI:
         if image is None or target.width <= 0 or target.height <= 0:
             return False
 
+        crop = self.get_item_display_value(item_id, f"{asset_key}_crop", game)
+        if crop:
+            source = image.get_rect().clip(pygame.Rect(crop))
+            if not source.width or not source.height:
+                return False
+            image = image.subsurface(source)  # 擷取手掌圖示以保留原始素材
         ratio = min(target.width / image.get_width(), target.height / image.get_height())
         size = (
             max(1, min(target.width, round(image.get_width() * ratio))),
@@ -529,6 +539,21 @@ class GameUI:
         for action, label in (("settings", "設定"), ("menu", "回到主畫面")):
             rect = buttons[action]
             self.draw_button(screen, label, rect, rect.collidepoint(mouse_pos))
+        return buttons
+
+    def draw_chapter2_end(self, screen, mouse_pos, *, allow_save=True):
+        screen.fill((25, 25, 32))
+        cx, cy = screen.get_rect().center
+        title = self.font_title.render("第二章已完成", True, (245, 245, 245))
+        screen.blit(title, title.get_rect(center=(cx, cy - 90)))
+        actions = [("continue", "繼續第三章"), ("settings", "設定"), ("menu", "返回主選單")]
+        if allow_save:
+            actions.insert(1, ("save", "儲存進度"))
+        buttons = {}
+        for index, (action, label) in enumerate(actions):
+            rect = pygame.Rect(cx - 100, cy - 40 + index * 50, 200, 42)
+            self.draw_button(screen, label, rect, rect.collidepoint(mouse_pos))
+            buttons[action] = rect
         return buttons
 
     def _draw_menu_icon(self, screen, icon_type, rect, color):
@@ -1023,6 +1048,9 @@ class GameUI:
 
     def get_space_objective_text(self, game):
         """回傳右側面板「目前目標」的劇情探索指引。"""
+        objective = self._get_space_hud_metadata(game.current_space).get("objective")
+        if objective:
+            return objective
         default_objectives = {
             "A": "調查病床周圍，尋找空間異變的線索。",
             "B": "搜索工作檯與周邊環境，收集殘留線索。",
@@ -1277,6 +1305,15 @@ class GameUI:
                 border_color=(75, 105, 102),
                 icon_type="codex"
             )
+        countdown = getattr(game, "collapse", None)
+        if space_hud.get("collapse") and countdown is not None and countdown.remaining is not None:
+            # 場景列只讀取已計算的剩餘時間
+            clock_box = pygame.Rect(marker_rect.left - 126, sub_rect.centery - 9, 18, 18)
+            if not self.draw_shared_ui_asset(screen, "icons.time", clock_box):
+                pygame.draw.circle(screen, (245, 208, 140), clock_box.center, 7, 1)
+                pygame.draw.line(screen, (245, 208, 140), clock_box.center, clock_box.midtop, 1)
+            timer = self.font_small.render(f"坍縮 {ceil(countdown.remaining)}", True, (245, 208, 140))
+            screen.blit(timer, (clock_box.right + 5, sub_rect.centery - timer.get_height() // 2))
         hud_buttons["toggle_markers"] = marker_rect
         hud_buttons["codex"] = codex_rect
 
@@ -1392,6 +1429,10 @@ class GameUI:
             "asset"
         )
 
+        for event, asset in background.get("variants", {}).items():
+            if game.has_event(event):
+                background_asset = asset  # 保留後續供電事件的背景切換入口
+                break
         background_drawn = (
             self.draw_background_asset(
                 screen,
@@ -1590,7 +1631,9 @@ class GameUI:
         game,
         selected_slot,
         hotbar_offset,
-        mouse_pos
+        mouse_pos,
+        *,
+        top=None,
     ):
         """在右側資訊面板內繪製道具格與檢視按鈕。"""
         sb_rect = self.get_sidebar_rect(screen)
@@ -1603,6 +1646,8 @@ class GameUI:
         visible_inventory = self.get_visible_inventory(game, hotbar_offset)
         start_x = sb_rect.x + pad
         start_y = sb_rect.y + 195
+        if top is not None:
+            start_y = max(start_y, top)  # 長目標文字之後保留道具欄間距
 
         slot_rects = []
         for index in range(visible_slots):
@@ -2155,7 +2200,12 @@ class GameUI:
                 },
             ],
             3: [
-                {"id": "ch3_lock", "title": "第三章 · 開發中", "desc": "尚未開放試玩", "thumb": None, "enabled": False}
+                {
+                    "id": preset_id, "title": label, "desc": "", "enabled": True,
+                    "thumb": BRIDGE_BACKGROUND if preset_id == "chapter3_bridge" else
+                    self.ui_layout["spaces"].get("D1", {}).get("background", {}).get("asset"),
+                }
+                for preset_id, label in DEV_PRESETS["Chapter 3"]
             ],
             4: [
                 {"id": "ch4_lock", "title": "第四章 · 開發中", "desc": "尚未開放試玩", "thumb": None, "enabled": False}

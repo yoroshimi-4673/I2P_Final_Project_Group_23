@@ -660,6 +660,38 @@ class StoryManager:
         self.game.current_space = None
         self.start_dialogue("scene_14", after_action="finish_chapter2")
 
+    def finish_chapter2(self):
+        self.game.complete_chapter(2)
+        self.game.complete_event("chapter_2_completed")
+        self.game.current_scene = "chapter_2_end"
+        self.game.current_space = None
+        self.game.game_state = SUCCESS
+
+    def start_chapter3(self):
+        if self.game.current_scene != "chapter_2_end" or not self.game.has_event("chapter_2_completed"):
+            return False
+        # 開始新章時沿用既有遊戲進度
+        self.start_scene_15()
+        return True
+
+    def start_scene_15(self):
+        self.game.current_space = None
+        self.game.current_scene = "scene_15"
+        self.game.collapse.start(37, paused=True)
+        self.start_dialogue("scene_15", after_action="start_scene_16")
+
+    def start_scene_16(self):
+        # 掌心證據可查看，不提前發放把手
+        self.game.add_item("d_palm")
+        self.game.collapse.start(36, paused=True)
+        self.game.current_space = "D1"
+        self.game.current_scene = "scene_16"
+        self.start_dialogue("scene_16", after_action="enter_d1")
+
+    def enter_d1(self):
+        self.game.current_scene = "exploration"
+        self.game.enter_space("D1")
+
     def inspect_time_door(
         self,
         target_space
@@ -781,11 +813,14 @@ class StoryManager:
             )
 
         elif action == "finish_chapter2":
-            self.game.complete_chapter(2)
-            self.game.complete_event("chapter_2_completed")
-            self.game.current_scene = "chapter_2_end"
-            self.game.current_space = None
-            self.game.game_state = SUCCESS
+            self.finish_chapter2()
+            return "chapter_2_end"
+
+        elif action == "start_scene_16":
+            self.start_scene_16()
+
+        elif action == "enter_d1":
+            self.enter_d1()
 
         elif action == "start_chapter2":
 
