@@ -1,4 +1,5 @@
 from managers.chapter3_story import Chapter3Story
+from managers.chapter4_story import Chapter4Story
 from game_states import (
     DIALOGUE,
     CHOICE,
@@ -26,6 +27,7 @@ class StoryManager:
         self.choice_controller = choice_controller
         self.dialogues = dialogues
         self.chapter3 = Chapter3Story(self)
+        self.chapter4 = Chapter4Story(self)
 
         self.chapter2_space_scenes = {
             "CH2_CORRIDOR": "scene_09_corridor",
@@ -847,6 +849,9 @@ class StoryManager:
         elif action in ("chapter3_finish_A", "chapter3_finish_B", "chapter3_finish_C"):
             if self.chapter3.finish_chapter(action[-1]):
                 return "chapter_3_end"
+
+        elif action in ("chapter4_show_memories", "chapter4_finish_memory", "chapter4_finish_link"):
+            self.chapter4.finish_dialogue(action)
 
         elif action == "start_scene_16":
             self.start_scene_16()

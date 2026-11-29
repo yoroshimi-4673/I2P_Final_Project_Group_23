@@ -158,6 +158,8 @@ class Chapter3FlowTests(unittest.TestCase):
         dev = DeveloperController(self.game, f.story, f.interaction, enabled=True)
         dev.open()
         dev.handle_navigation("left")
+        self.assertEqual(dev.category, "Chapter 4")
+        dev.handle_navigation("left")
         self.assertEqual(dev.category, "Chapter 3")
         dev.enabled = False
         for key, _ in DEV_PRESETS["Chapter 3"]:

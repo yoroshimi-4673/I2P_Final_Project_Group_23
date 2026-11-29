@@ -36,6 +36,18 @@ DEV_PRESETS = {
         ("chapter3_final_choice", "最後一個數字"),
         ("chapter3_d3_ready", "D3 · 白門可開啟"),
     ),
+    "Chapter 4": (
+        ("chapter4_a_intro", "Scene 20-A · 開場"),
+        ("chapter4_a_doors", "三扇記憶門 · 初始"),
+        ("chapter4_a_past", "T-3 · 過去"),
+        ("chapter4_a_present", "T+0 · 現在"),
+        ("chapter4_a_future", "T+7 · 未來"),
+        ("chapter4_a_one", "已完成一扇門"),
+        ("chapter4_a_two", "已完成兩扇門"),
+        ("chapter4_a_all", "三扇門全部完成"),
+        ("chapter4_a_link", "三角刻痕 · 時間聯動"),
+        ("chapter4_a_run", "追上回音 · 待續"),
+    ),
 }
 
 
@@ -402,4 +414,48 @@ class DeveloperController:
 
     def _chapter3_end_c(self):
         self._chapter3_final_c()
+        self.story.finish_dialogue_action()
+
+    def _chapter4_a_intro(self):
+        self._chapter3_end_a()
+        self.game.complete_event("chapter_1_completed")  # 補齊第四章試玩用的前置完成旗標
+        self.story.chapter3.continue_to_chapter4()
+
+    def _chapter4_memory_checkpoint(self, completed=0, active=None):
+        self._chapter4_a_intro()
+        self.story.finish_dialogue_action()
+        # 測試點使用正式門操作及完成流程
+        for key in ("T-3", "T+0", "T+7")[:completed]:
+            self.story.chapter4.open_memory(key)
+            self.story.finish_dialogue_action()
+        if active is not None:
+            self.story.chapter4.open_memory(active)
+
+    def _chapter4_a_doors(self):
+        self._chapter4_memory_checkpoint()
+
+    def _chapter4_a_past(self):
+        self._chapter4_memory_checkpoint(active="T-3")
+
+    def _chapter4_a_present(self):
+        self._chapter4_memory_checkpoint(active="T+0")
+
+    def _chapter4_a_future(self):
+        self._chapter4_memory_checkpoint(active="T+7")
+
+    def _chapter4_a_one(self):
+        self._chapter4_memory_checkpoint(completed=1)
+
+    def _chapter4_a_two(self):
+        self._chapter4_memory_checkpoint(completed=2)
+
+    def _chapter4_a_all(self):
+        self._chapter4_memory_checkpoint(completed=3)
+
+    def _chapter4_a_link(self):
+        self._chapter4_a_all()
+        self.story.chapter4.continue_memories()
+
+    def _chapter4_a_run(self):
+        self._chapter4_a_link()
         self.story.finish_dialogue_action()

@@ -2,6 +2,8 @@ from pathlib import Path
 from math import ceil, cos, tau
 
 from managers.counting_game import HINTS
+from managers.memory_doors import MEMORIES
+from managers.chapter4_story import RUN_PENDING
 
 from managers.chapter3_mechanisms import OBJECT_ROOMS, ROOMS, TANK_HINT
 
@@ -585,6 +587,53 @@ class GameUI:
         panel = text.get_rect(center=(screen.get_width() // 2, 70)).inflate(24, 12)
         pygame.draw.rect(screen, (18, 29, 34), panel, border_radius=4)
         screen.blit(text, text.get_rect(center=panel.center))
+
+    def draw_memory_doors(self, screen, mouse_pos, doors, scene):
+        screen.fill((12, 18, 24))
+        pending = scene == RUN_PENDING
+        background_asset = "assets/素材庫/第四章/地圖/water.jpg"
+        image = None if pending else self.load_image(background_asset)
+        background = self.get_fitted_image_rect(image, screen.get_rect()) if image is not None else None
+        if background is not None:
+            self.draw_asset(screen, background_asset, background)
+        title = self.font_large.render("追上回音——待續" if pending else "未完成的記憶", True, (240, 245, 245))
+        title_y = background.top + round(background.height * 0.085) if background else self.scale_y(screen, 126)
+        screen.blit(title, title.get_rect(center=(screen.get_width() // 2, title_y)))
+        buttons = {}
+        if not pending:
+            door_lefts = (242, 571, 901)
+            for index, (key, (label, _)) in enumerate(MEMORIES.items()):
+                if background is not None:
+                    # 門框座標隨底圖等比例換算
+                    left = door_lefts[index]
+                    rect = pygame.Rect(
+                        background.x + round(left * background.width / 1280),
+                        background.y + round(125 * background.height / 720),
+                        round(140 * background.width / 1280),
+                        round(225 * background.height / 720),
+                    )
+                    if rect.collidepoint(mouse_pos):
+                        pygame.draw.rect(screen, (217, 246, 237), rect, width=1)
+                    caption = self.font_ui.render(f"{key}｜{label}", True, (240, 245, 245))
+                    caption_rect = caption.get_rect(midtop=(rect.centerx, rect.bottom + 5))
+                    screen.blit(caption, caption_rect)
+                    status_top = caption_rect.bottom + 2
+                else:
+                    rect = self.scale_rect(screen, {"x": 76 + index * 220, "y": 203, "width": 208, "height": 151})
+                    self.draw_button(screen, f"{key}｜{label}", rect, rect.collidepoint(mouse_pos))
+                    status_top = rect.bottom - rect.height // 4
+                watched = doors.is_viewed(key)
+                status = self.font_small.render("已完整觀看" if watched else "尚未完整觀看", True, (180, 218, 212))
+                screen.blit(status, status.get_rect(midtop=(rect.centerx, status_top)))
+                buttons[key] = rect
+        rect = self.scale_rect(screen, {"x": 300, "y": 423, "width": 200, "height": 52})
+        enabled = pending or doors.can_continue()
+        self.draw_button(screen, "返回主選單" if pending else "繼續", rect,
+                         rect.collidepoint(mouse_pos), enabled=enabled)
+        # 停用的繼續按鈕不加入點擊區域
+        if enabled:
+            buttons["menu" if pending else "continue"] = rect
+        return buttons
 
     def draw_counting_game(self, screen, mouse_pos, counting):
         self.draw_chapter3_cinematic(screen, "scene_18")
@@ -2350,7 +2399,8 @@ class GameUI:
                 for preset_id, label in DEV_PRESETS["Chapter 3"]
             ],
             4: [
-                {"id": "ch4_lock", "title": "第四章 · 開發中", "desc": "尚未開放試玩", "thumb": None, "enabled": False}
+                {"id": key, "title": label, "desc": "", "thumb": None, "enabled": True}
+                for key, label in DEV_PRESETS["Chapter 4"]
             ],
         }
 
@@ -2364,8 +2414,8 @@ class GameUI:
 
         stages = chapter_stages.get(selected_chapter, [])
         columns = 2
-        if selected_chapter == 3:
-            # 第三章測試點增加後保留返回鈕空間
+        if selected_chapter in (3, 4):
+            # 多列測試點保留底部返回按鈕空間
             row_gap = 4
             col_gap = 8
             card_w = (grid_w - col_gap * (columns - 1)) // columns
@@ -2381,6 +2431,10 @@ class GameUI:
             )
             enabled = stage["enabled"]
             hovered = enabled and card_rect.collidepoint(mouse_pos)
+            if selected_chapter == 4:
+                self.draw_button(screen, stage["title"], card_rect, hovered)
+                buttons["stages"].append((card_rect, stage["id"]))
+                continue
 
             fill = (30, 52, 50) if hovered else ((22, 36, 38) if enabled else (18, 25, 27))
             border = (145, 225, 190) if hovered else ((74, 108, 105) if enabled else (46, 62, 62))

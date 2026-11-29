@@ -11,7 +11,9 @@ from tempfile import NamedTemporaryFile
 from managers.chapter3_mechanisms import Chapter3Mechanisms, ROOMS
 from managers.chapter3_story import SNAPSHOT_DICTS, SNAPSHOT_LISTS
 from managers.counting_game import CountingGame
-from game_states import CHOICE, COUNTING, DIALOGUE, GAME_OVER, PASSWORD, SPACE, SUCCESS
+from managers.chapter4_story import ROUTE_A_SCENES
+from managers.memory_doors import MemoryDoors
+from game_states import CHOICE, COUNTING, DIALOGUE, GAME_OVER, MEMORY_DOORS, PASSWORD, SPACE, SUCCESS
 
 
 BASE_DIR = Path(__file__).resolve().parent  # 取得save_manager.py所在的專案根目錄
@@ -47,7 +49,7 @@ def _read_slot(path):
     for key in ("puzzle_attempts", "scene13_anchor_slots", "player", "hotbar", "session", "save_metadata"):
         if key in data and not isinstance(data[key], dict):
             raise ValueError(f"Invalid save field: {key}")
-    if "game_state" in data and data["game_state"] not in (SPACE, PASSWORD, DIALOGUE, CHOICE, COUNTING, GAME_OVER, SUCCESS):
+    if "game_state" in data and data["game_state"] not in (SPACE, PASSWORD, DIALOGUE, CHOICE, COUNTING, MEMORY_DOORS, GAME_OVER, SUCCESS):
         raise ValueError("Invalid saved game state")
     for key in ("current_scene", "current_space"):
         if data.get(key) is not None and not isinstance(data[key], str):
@@ -68,6 +70,9 @@ def _read_slot(path):
     for value in (data.get("play_time", 0), data.get("save_metadata", {}).get("play_time", 0)):
         if type(value) not in (int, float) or not 0 <= value <= 2**53 or not math.isfinite(value):
             raise ValueError("Invalid play time")
+    doors = data.get("memory_doors")
+    if doors is not None:
+        MemoryDoors.from_dict(doors)
     counting = data.get("counting")
     if counting is not None:
         CountingGame.from_save(counting)
@@ -355,6 +360,8 @@ def save_game(
         )
     }
 }
+    if game.current_scene in ROUTE_A_SCENES:
+        save_data["memory_doors"] = game.memory_doors.to_dict()  # 記憶門進度以識別碼保存
     if game.counting is not None:
         save_data["counting"] = asdict(game.counting)
     if game.chapter4_route is not None:
@@ -546,6 +553,8 @@ def load_game(
         hotbar_controller.selected_item = None
 
     # 舊病房存檔沿用未操作的安全初始狀態
+    doors = save_data.get("memory_doors")
+    game.memory_doors = MemoryDoors.from_dict(doors) if doors is not None else MemoryDoors()
     saved_counting = save_data.get("counting")
     game.counting = CountingGame.from_save(saved_counting) if saved_counting is not None else None
     game.chapter4_route = save_data.get("chapter4_route")

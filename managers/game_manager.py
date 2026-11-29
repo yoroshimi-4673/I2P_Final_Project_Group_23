@@ -2,11 +2,13 @@ import time
 
 from game_states import DIALOGUE, SPACE
 from managers.collapse_countdown import CollapseCountdown
+from managers.memory_doors import MemoryDoors
 from managers.chapter3_mechanisms import Chapter3Mechanisms
 
 
 class GameManager:
     def __init__(self):
+        self.memory_doors = MemoryDoors()
         self.counting = None
         self.chapter4_route = None
         self.chapter3_retry = None
@@ -160,6 +162,7 @@ class GameManager:
     # ======== New Game ======== #
 
     def reset_game(self):  # 將所有遊戲狀態重新恢復成全新遊戲
+        self.memory_doors = MemoryDoors()
         self.counting = None
         self.chapter4_route = None
         self.chapter3_retry = None

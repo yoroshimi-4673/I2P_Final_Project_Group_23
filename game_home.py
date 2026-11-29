@@ -7,6 +7,7 @@ import pygame
 from ui.codex_ui import CodexUI
 from managers.chapter3_mechanisms import ROOMS
 from managers.chapter3_story import EVIDENCE, HANDOFFS
+from managers.chapter4_story import ROUTE_A_SCENES
 from controllers.frame_sequence import BRIDGE_BACKGROUND, make_bridge_sequence
 
 from ui.dialogue_ui import (
@@ -45,6 +46,7 @@ from game_states import (
     PASSWORD,
     SUCCESS,
     COUNTING,
+    MEMORY_DOORS,
     GAME_OVER
 )
 
@@ -470,6 +472,10 @@ def draw_dialogue_background(
     dialogue_id = (
         dialogue_controller.dialogue_id
     )
+
+    if dialogue_id and dialogue_id.startswith(("scene_20_a", "scene_21_a")):
+        surface.fill((12, 18, 24))  # 第四章固定劇情暫用純色底圖
+        return
 
     if dialogue_id and (dialogue_id.startswith(("scene_17", "scene_18", "scene_19")) or dialogue_id in HANDOFFS):
         line = dialogue_controller.get_current_line() or {}
@@ -972,7 +978,7 @@ def jump_to_gm_stage(stage_id):
     start_new_game()
     gm_trial_mode = True
 
-    if stage_id.startswith(("chapter2_", "chapter3_")):
+    if stage_id.startswith(("chapter2_", "chapter3_", "chapter4_")):
         # 選單與開發工具共用章節前置狀態
         developer_controller.apply_preset(stage_id, gm=True)
         interaction_controller.sync_chapter3_evidence()
@@ -1122,7 +1128,9 @@ def restore_loaded_session(session):
     last_player_space = game.current_space if session["has_player_position"] else None
     last_gameplay_frame = None
 
-    if game.current_scene in ("scene_17_evidence_photo", "scene_17_evidence_palm",
+    if game.current_scene in ROUTE_A_SCENES and story_manager.chapter4.restore(session.get("dialogue")):
+        pass
+    elif game.current_scene in ("scene_17_evidence_photo", "scene_17_evidence_palm",
                                "chapter_3_bad_end_pending"):
         story_manager.chapter3.set_node(game.current_scene)
         if game.current_scene.startswith("scene_17_evidence_"):
@@ -1479,6 +1487,7 @@ while running:
     skip_dialogue_button_rect = None
     chapter3_retry_rect = None
     counting_buttons = {}
+    memory_buttons = {}
     counting_input_ready = bool(game.game_state == COUNTING and game.counting.phase == "waiting")
     dialogue_has_hud = False
 
@@ -1749,6 +1758,11 @@ while running:
             # ------------------------------------------------
             # Dialogue
             # ------------------------------------------------
+
+            if ui_screen == UI_GAME and game.game_state == MEMORY_DOORS:
+                if event.key == pygame.K_ESCAPE:
+                    ui_overlay = "settings"
+                continue
 
             if ui_screen == UI_GAME and game.game_state == COUNTING:
                 amount = {pygame.K_1: 1, pygame.K_2: 2, pygame.K_3: 3,
@@ -2038,6 +2052,10 @@ while running:
         # Choice
         # ----------------------------------------------------
 
+        elif game.game_state == MEMORY_DOORS:
+            memory_buttons = game_ui.draw_memory_doors(screen, mouse_pos, game.memory_doors, game.current_scene)
+            settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
+
         elif game.game_state == COUNTING:
             counting_buttons = game_ui.draw_counting_game(screen, mouse_pos, game.counting)
             settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
@@ -2291,7 +2309,7 @@ while running:
 
             if (interaction_ui.mode != "item_notification"
                     and game.current_scene not in EVIDENCE and game.current_scene not in HANDOFFS
-                    and not (game.current_scene or "").startswith(("scene_17", "scene_19"))):
+                    and not (game.current_scene or "").startswith(("scene_17", "scene_19", "scene_20_a", "scene_21_a"))):
                 skip_dialogue_button_rect = game_ui.draw_skip_dialogue_button(
                     screen, mouse_pos, has_hud=dialogue_has_hud,
                 )
@@ -2572,6 +2590,17 @@ while running:
             # =================================================
             # Choice
             # =================================================
+
+            elif game.game_state == MEMORY_DOORS:
+                for action, rect in memory_buttons.items():
+                    if rect.collidepoint(mouse_pos):
+                        if action == "continue":
+                            story_manager.chapter4.continue_memories()
+                        elif action == "menu":
+                            open_game_save(return_after_save=True)
+                        else:
+                            story_manager.chapter4.open_memory(action)
+                        break
 
             elif game.game_state == COUNTING:
                 for action, rect in counting_buttons.items():

@@ -18,6 +18,7 @@ from controllers.navigation_controller import NavigationController
 from controllers.puzzle_controller import PuzzleController
 from game_states import COUNTING, DIALOGUE, GAME_OVER, PASSWORD, SPACE
 from managers.chapter3_story import HANDOFFS
+from managers.chapter4_story import ROUTE_A_SCENES
 from managers.game_manager import GameManager
 from managers.map_manager import MapManager
 from managers.pathfinding_manager import PathfindingManager
@@ -40,6 +41,7 @@ def load_data(name):
 def home_function(name, namespace):
     # 僅載入正式函式，避免測試啟動遊戲常駐迴圈
     namespace.setdefault("HANDOFFS", HANDOFFS)
+    namespace.setdefault("ROUTE_A_SCENES", ROUTE_A_SCENES)
     namespace.setdefault("COUNTING", COUNTING)
     tree = ast.parse((ROOT / "game_home.py").read_text(encoding="utf-8"))
     node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == name)

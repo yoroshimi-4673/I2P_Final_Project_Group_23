@@ -16,14 +16,14 @@ class DeveloperUI:
         self._text(screen, "DEVELOPER MODE", 27, 21, large=True)
         self._text(screen, "測試跳轉不代表正式遊戲進度。", 28, 61, color=(248, 203, 132))
         self._text(screen, "F8 關閉", 683, 28)
-        self._text(screen, f"Chapter {game.chapter}", 28, 254)
+        self._text(screen, f"Chapter {game.chapter}", 28, 285)
         scene_lines = wrap_text(
             f"Scene: {game.current_scene}", self.game_ui.font_small,
             self.game_ui.scale_x(screen, 174),
         )
         for index, line in enumerate(scene_lines):
-            self._text(screen, line, 28, 283 + index * 23)
-        y = 287 + len(scene_lines) * 23
+            self._text(screen, line, 28, 313 + index * 23)
+        y = 317 + len(scene_lines) * 23
         self._text(screen, f"Space: {game.current_space or '—'}", 28, y)
         self._text(screen, f"碰撞除錯：{'ON' if debug_collision else 'OFF'}", 28, y + 27)
 

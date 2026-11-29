@@ -198,7 +198,7 @@ class Chapter3StoryTests(unittest.TestCase):
                 self.assertTrue(save_manager.load_game(restored, 1))
                 self.assertEqual((restored.current_scene, restored.chapter4_route), ("chapter_3_end", route))
                 self.assertTrue(self.story.chapter3.continue_to_chapter4())
-                self.assertEqual(self.game.current_scene, f"chapter_4_{route.lower()}_pending")
+                self.assertEqual(self.game.current_scene, "scene_20_a" if route == "A" else f"chapter_4_{route.lower()}_pending")
 
     def test_counting_checkpoints_and_failed_retry(self):
         states = {
