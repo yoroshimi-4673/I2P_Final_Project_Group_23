@@ -23,10 +23,7 @@ class InteractionTargetManager:
         if len(points) < 3:
             return True
 
-        polygon = [
-            (self.game_ui.scale_x(screen, x), self.game_ui.scale_y(screen, y))
-            for x, y in points
-        ]
+        polygon = [self.game_ui.base_to_viewport(point, screen) for point in points]  # 與地圖共用基準座標換算
         corners = (player_rect.topleft, player_rect.topright,
                    player_rect.bottomleft, player_rect.bottomright)
         if any(player.point_in_polygon(point, polygon) for point in corners):

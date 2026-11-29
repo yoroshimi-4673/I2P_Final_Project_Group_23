@@ -26,7 +26,7 @@ from managers.story_manager import StoryManager
 from player import Player
 import managers.save_manager as save_manager
 from ui.game_ui import GameUI
-from ui.dialogue_ui import DialogueController
+from ui.dialogue_ui import DialogueController, draw_dialogue_box
 from ui.interaction_ui import InteractionUI
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -1191,11 +1191,36 @@ class Chapter2FlowTests(unittest.TestCase):
                 }
             ),
         })
-        draw(self.screen, (0, 0), draw_player=False)
-        game_ui.draw_space.assert_called_once_with(self.screen, self.game, (0, 0))
+        original = player.rect.copy()
+        point = self.game_ui.viewport_to_screen((7, 11), self.screen)
+        self.assertTrue(draw(self.screen, point, draw_player=False))
+        viewport, game, mouse = game_ui.draw_space.call_args.args
+        self.assertIs(viewport.get_parent(), self.screen)
+        self.assertEqual(viewport.get_offset(), self.game_ui.get_space_viewport_rect(self.screen).topleft)
+        self.assertIs(game, self.game)
+        self.assertEqual(mouse, (7, 11))
         player.draw.assert_not_called()
-        draw(self.screen, (0, 0))
-        player.draw.assert_called_once_with(self.screen)
+        draw(self.screen, point)
+        player.draw.assert_called_once_with(game_ui.draw_space.call_args.args[0])
+        self.assertEqual(player.rect, original)
+
+    def test_exploration_dialogue_preserves_sidebar_and_separates_skip_from_sound(self):
+        screen = pygame.Surface((640, 480))
+        self.game.enter_space("T0")
+        ui = self.game_ui
+        buttons = ui.draw_space_hud(screen, self.game)
+        ui.draw_hotbar(screen, self.game, 0, 0, (-1, -1))
+        sidebar = screen.subsurface(ui.get_sidebar_rect(screen))
+        before = pygame.image.tobytes(sidebar, "RGB")
+        self.dialogue.start("scene_10_entry", [{"speaker": "黎念", "text": "這裡是病房。"}])
+        draw_dialogue_box(
+            screen, self.dialogue, ui.font_ui, ui.font_ui,
+            area=ui.get_space_available_rect(screen.get_size()),
+        )
+        self.assertEqual(pygame.image.tobytes(sidebar, "RGB"), before)
+        skip = ui.draw_skip_dialogue_button(screen, (-1, -1), has_hud=True)
+        self.assertFalse(skip.colliderect(buttons["sound"]))
+        self.assertFalse(skip.colliderect(buttons["settings"]))
 
     def test_data_references_and_pending_runtime_exclusion(self):
         represented = set()

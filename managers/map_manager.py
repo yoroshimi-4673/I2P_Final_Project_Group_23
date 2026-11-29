@@ -1,5 +1,7 @@
 """管理探索地圖的版面、碰撞、互動範圍與出生點。"""
 
+from math import ceil
+
 
 class MapManager:
     """將ui_layout中的Space資料轉成遊戲執行時資料。"""
@@ -115,19 +117,8 @@ class MapManager:
             []
         )
 
-        return [
-            (
-                self.game_ui.scale_x(
-                    screen,
-                    point[0]
-                ),
-                self.game_ui.scale_y(
-                    screen,
-                    point[1]
-                )
-            )
-            for point in polygon_layout
-        ]
+        return [self.game_ui.base_to_viewport(point, screen) for point in polygon_layout]
+
 
     def get_interaction_rects(
         self,
@@ -209,6 +200,26 @@ class MapManager:
             "walkable_polygon": walkable_polygon,
             "interaction_rects": interaction_rects
         }
+
+    def correct_resized_player(self, player, space_id, viewport, previous_width):
+        obstacles = list(self.get_collision_rects(space_id, viewport).values())
+        polygon = self.get_walkable_polygon(space_id, viewport)
+        center = player.rect.center
+        if player.is_footprint_walkable(center, obstacles, polygon):
+            return
+
+        # 只在像素取整可能影響的範圍找落腳點
+        radius = ceil(3 * max(1, viewport.get_width() / previous_width))
+        offsets = sorted(
+            ((x, y) for x in range(-radius, radius + 1) for y in range(-radius, radius + 1)
+             if x * x + y * y <= radius * radius),
+            key=lambda offset: offset[0] ** 2 + offset[1] ** 2,
+        )
+        for dx, dy in offsets:
+            candidate = (center[0] + dx, center[1] + dy)
+            if player.is_footprint_walkable(candidate, obstacles, polygon):
+                player.correct_resized_center(candidate)
+                return
 
     def get_spawn_layout(
         self,
@@ -343,10 +354,7 @@ class MapManager:
         )
         center = player_layout.get("center")  # 獨立縮放明確指定的出生中心
         if center is not None:
-            spawn_rect.center = (
-                self.game_ui.scale_x(screen, center[0]),
-                self.game_ui.scale_y(screen, center[1]),
-            )
+            spawn_rect.center = self.game_ui.base_to_viewport(center, screen)
 
         # 角色尺寸跟隨目前Space的Player版面，並縮小至75%
         player_width = int(
@@ -357,10 +365,7 @@ class MapManager:
             spawn_rect.height * 0.75
         )
 
-        player.rect.size = (
-            player_width,
-            player_height
-        )
+        player.set_geometry_size((player_width, player_height))
 
         # 縮小後仍維持原本出生點中心位置
         player.rect.center = (

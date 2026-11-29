@@ -31,7 +31,9 @@ class Player:
         )
 
         # 儲存玩家每秒移動的像素距離
-        self.speed = speed
+        self.base_speed = self.speed = speed
+        self._precise_size = pygame.Vector2(self.rect.size)
+        self._resize_correction = None
 
         # 記錄一般滑鼠點擊的移動目標
         self.mouse_target = None
@@ -52,6 +54,37 @@ class Player:
             self.animations = self._load_sprite_sheet(sprite_path)
 
         self.visual_scale = visual_scale #角色大小放大倍率
+
+    def set_geometry_size(self, size):
+        """套用出生或存檔的角色尺寸。"""
+        self.rect.size = size
+        self._precise_size.update(size)
+        self._resize_correction = None
+
+    def resize_for_surface(self, old_size, new_size):
+        if old_size == new_size:
+            return
+        ratios = pygame.Vector2(new_size[0] / old_size[0], new_size[1] / old_size[1])
+        # 保留浮點中心及尺寸避免來回縮放漂移
+        position = self.position
+        if self._resize_correction is not None:
+            corrected, original = self._resize_correction
+            if position == corrected:
+                position = original
+            self._resize_correction = None
+        offset = pygame.Vector2(self.rect.width // 2, self.rect.height // 2)
+        center = (position + offset).elementwise() * ratios
+        self._precise_size = self._precise_size.elementwise() * ratios
+        self.rect.size = tuple(max(1, round(value)) for value in self._precise_size)
+        self.position.update(center - (self.rect.width // 2, self.rect.height // 2))
+        self.rect.topleft = tuple(round(value) for value in self.position)
+
+    def correct_resized_center(self, center):
+        # 無移動再縮放時沿用原本的相對中心
+        original = self.position.copy()
+        self.rect.center = center
+        self.position.update(self.rect.topleft)
+        self._resize_correction = self.position.copy(), original
 
     def _load_sprite_sheet(self, filename, cols=4, rows=4):
         """保留原始透明影格，缺圖時使用矩形備援。"""

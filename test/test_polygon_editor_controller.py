@@ -4,6 +4,7 @@ from unittest.mock import patch
 import pygame
 
 from controllers.polygon_editor_controller import PolygonEditorController
+from ui.game_ui import GameUI
 
 
 class PolygonEditorControllerTests(unittest.TestCase):
@@ -13,7 +14,9 @@ class PolygonEditorControllerTests(unittest.TestCase):
             "base_resolution": {"width": 800, "height": 600},
             "spaces": {"A": {"walkable_polygon": self.original_polygon}},
         }
-        self.editor = PolygonEditorController(self.layout)
+        pygame.font.init()
+        self.game_ui = GameUI(self.layout, {}, {})
+        self.editor = PolygonEditorController(self.layout, self.game_ui)
         output = patch("builtins.print")
         self.output = output.start()
         self.addCleanup(output.stop)
@@ -31,10 +34,17 @@ class PolygonEditorControllerTests(unittest.TestCase):
 
     def test_mouse_add_updates_cursor_and_rounds_to_base_coordinates(self):
         screen = pygame.Surface((1200, 900))
-        self.editor.add_point_from_screen((151, 302), screen)
-        self.assertEqual(self.editor.cursor, [101, 201])
-        self.assertEqual(self.editor.points, [(101, 201)])
-        self.assertEqual(self.editor.base_to_screen((100, 200), screen), (150, 300))
+        viewport = self.game_ui.get_space_viewport_rect(screen)
+        point = self.editor.base_to_screen((100, 200), screen)
+        self.assertEqual(point, (viewport.x + viewport.width // 8, viewport.y + viewport.height // 3))
+        self.editor.add_point_from_screen(point, screen)
+        self.assertEqual(self.editor.cursor, [100, 200])
+        self.assertEqual(self.editor.points, [(100, 200)])
+
+        for outside in ((0, 0), (viewport.centerx, viewport.top - 1), viewport.topright):
+            self.editor.add_point_from_screen(outside, screen)
+        self.assertEqual(self.editor.cursor, [100, 200])
+        self.assertEqual(self.editor.points, [(100, 200)])
 
     def test_undo_removes_only_last_vertex(self):
         self.editor.add_point()
@@ -87,11 +97,11 @@ class PolygonEditorControllerTests(unittest.TestCase):
 
     def test_enter_applies_runtime_polygon_prints_json_and_closes(self):
         screen = pygame.Surface((800, 600))
-        points = [(30, 50), (60, 50), (60, 80)]
+        points = [(200, 200), (400, 200), (400, 400)]
         for point in points:
-            self.editor.add_point_from_screen(point, screen)
+            self.editor.add_point_from_screen(self.editor.base_to_screen(point, screen), screen)
         self.editor.handle_keydown(pygame.K_RETURN, 0)
-        self.assertEqual(self.layout["spaces"]["A"]["walkable_polygon"], [list(p) for p in points])
+        self.assertEqual(self.layout["spaces"]["A"]["walkable_polygon"], [list(point) for point in points])
         self.assertFalse(self.editor.active)
         self.assertTrue(any(call.args[0].startswith('"walkable_polygon": [')
                             for call in self.output.call_args_list))

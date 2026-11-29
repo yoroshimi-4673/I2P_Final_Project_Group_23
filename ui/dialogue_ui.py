@@ -394,11 +394,15 @@ def draw_dialogue_box(
     screen,
     dialogue_controller,
     font_name,
-    font_text
+    font_text,
+    *,
+    area=None,
 ):
     """繪製通用Dialogue Box。"""
 
-    width, height = screen.get_size()
+    area = screen.get_rect() if area is None else area
+    width = area.width
+    height = screen.get_height()
 
     box_width = int(
         width * 0.88
@@ -409,11 +413,11 @@ def draw_dialogue_box(
     )
 
     box_x = (
-        width - box_width
-    ) // 2
+        area.x + (width - box_width) // 2
+    )
 
     box_y = (
-        height
+        area.bottom
         - box_height
         - 25
     )

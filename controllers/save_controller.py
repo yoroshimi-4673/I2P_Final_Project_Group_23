@@ -20,7 +20,8 @@ class SaveController:
         self.active_save_slot = None
         self.close()
 
-    def execute_action(self, action, *, screen_size=None, restore_loaded_session=None, start_new_game=None):
+    def execute_action(self, action, *, screen_size=None, player_viewport_size=None,
+                       restore_loaded_session=None, start_new_game=None):
         """執行已確認的存讀檔操作，並回傳主畫面切換指令。"""
         if action is None:
             return None
@@ -28,7 +29,7 @@ class SaveController:
         operation, slot = action
         if operation == "save":
             try:
-                self._save(slot, screen_size)
+                self._save(slot, screen_size, player_viewport_size)
             except (OSError, ValueError, pygame.error):
                 self.complete("save", False)
             else:
@@ -57,8 +58,10 @@ class SaveController:
             return operation
         return None
 
-    def _save(self, slot, screen_size):
+    def _save(self, slot, screen_size, player_viewport_size):
         session = {"screen_size": list(screen_size)}
+        if player_viewport_size is not None:
+            session["player_viewport_size"] = list(player_viewport_size)  # 區分新版與舊版角色座標基準
         dialogue = self.dialogue_controller
         if self.game.game_state == DIALOGUE and not dialogue.finished:
             session["dialogue"] = {  # 保留原有對話存檔的欄位與結構

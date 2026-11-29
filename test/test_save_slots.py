@@ -139,8 +139,10 @@ class SaveSlotTests(unittest.TestCase):
 
     def test_execute_action_round_trips_runtime_dialogue_and_window(self):
         pygame.display.init()
+        pygame.font.init()
         self.addCleanup(pygame.quit)
         screen = pygame.display.set_mode((800, 600))
+        game_ui = GameUI({"base_resolution": {"width": 800, "height": 600}}, {}, {})
         player = Player(120, 200)
         hotbar = SimpleNamespace(selected_slot=0, offset=0, selected_item=None)
         dialogue = DialogueController()
@@ -151,16 +153,18 @@ class SaveSlotTests(unittest.TestCase):
         )
         state = {
             "pygame": pygame, "screen": screen, "screen_width": 800, "screen_height": 600,
-            "game": self.game, "player": player, "dialogue_controller": dialogue, "story_manager": story,
+            "game": self.game, "game_ui": game_ui, "player": player,
+            "dialogue_controller": dialogue, "story_manager": story,
             "reset_gameplay_ui": Mock(), "DIALOGUE": DIALOGUE, "SPACE": SPACE, "CHOICE": "choice",
             "UI_GAME": "game", "ui_screen": "menu", "ui_overlay": "save",
         }
         home_function("get_4_3_window_size", state)
         home_function("scale_player_for_window", state)
         restore = home_function("restore_loaded_session", state)
-        for size, expected_size, game_state in (
-            ((1024, 768), (1024, 768), DIALOGUE),
-            ((1000, 600), (1000, 750), SPACE),
+        for size, expected_size, game_state, saved_viewport, source_size in (
+            ((1024, 768), (1024, 768), DIALOGUE, (672, 504), (672, 504)),
+            ((1024, 768), (1024, 768), SPACE, None, (672, 613)),
+            ((1000, 600), (1000, 750), SPACE, None, (655, 472)),
         ):
             with self.subTest(size=size):
                 self.game.game_state = game_state
@@ -174,7 +178,9 @@ class SaveSlotTests(unittest.TestCase):
                 action = controller.activate("yes")
                 if controller.mode == "overwrite":
                     action = controller.activate("yes")
-                controller.execute_action(action, screen_size=size)
+                controller.execute_action(action, screen_size=size, player_viewport_size=saved_viewport)
+                session = json.loads(saves.get_save_path(1).read_text(encoding="utf-8"))["session"]
+                self.assertEqual(session.get("player_viewport_size"), list(saved_viewport) if saved_viewport else None)
                 self.assertEqual(controller.mode, "saved")
                 dialogue.start("other", [{"text": "Other"}])
                 player.rect.topleft = (0, 0)
@@ -185,7 +191,11 @@ class SaveSlotTests(unittest.TestCase):
                 self.assertEqual(state["screen"].get_size(), expected_size)
                 self.assertEqual(state["last_player_space"], "T7")
                 self.assertEqual(self.game.game_state, game_state)
-                self.assertEqual(player.position, pygame.Vector2(player.rect.topleft))
+                self.assertEqual(tuple(round(value) for value in player.position), player.rect.topleft)
+                destination_size = game_ui.get_space_viewport_rect(state["screen"]).size
+                ratios = [new / old for new, old in zip(destination_size, source_size)]
+                self.assertEqual(player.rect.center, tuple(round(v * r) for v, r in zip(original.center, ratios)))
+                self.assertEqual(player.rect.size, tuple(round(v * r) for v, r in zip(original.size, ratios)))
                 if game_state == DIALOGUE:
                     self.assertEqual(player.rect, original)
                     self.assertEqual(
@@ -194,8 +204,6 @@ class SaveSlotTests(unittest.TestCase):
                     )
                     self.assertEqual(story.dialogue_after_action, "enter_selected_space")
                     self.assertEqual(story.pending_target_space, "A")
-                else:
-                    self.assertEqual(player.rect, pygame.Rect(120, 250, 40, 50))
 
     def setUp(self):
         directory = Path(gettempdir()) / f"i2p-save-test-{uuid4().hex}"

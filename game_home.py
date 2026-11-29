@@ -56,9 +56,9 @@ from ui.interaction_ui import InteractionUI
 pygame.init()
 pygame.key.stop_text_input()
 
-DEBUG_COLLISION = True  # 正式遊玩預設隱藏碰撞校正圖層
-POLYGON_EDITOR_ENABLED = True  # Enable mouse and keyboard polygon editing
-DEVELOPER_MODE_ENABLED = True
+DEBUG_COLLISION = False  # 正式遊玩預設隱藏碰撞校正圖層
+POLYGON_EDITOR_ENABLED = False  # Enable mouse and keyboard polygon editing
+DEVELOPER_MODE_ENABLED = False
 BASE_DIR = Path(__file__).resolve().parent  # 取得目前專案根目錄位置
 
 LEVELS_PATH = (
@@ -177,7 +177,7 @@ map_manager = MapManager(
     game_ui,
     game
 )
-polygon_editor_controller = PolygonEditorController(ui_layout)
+polygon_editor_controller = PolygonEditorController(ui_layout, game_ui)
 polygon_editor_ui = PolygonEditorUI(game_ui.font_ui, game_ui.font_small)
 pathfinding_manager = PathfindingManager(game_ui)
 interaction_target_manager = InteractionTargetManager(ui_layout, game_ui, game)  # 提示與按鍵共用同一套目標選擇
@@ -415,12 +415,10 @@ def handle_exploration_click(
         return
 
     # 3. 僅當點擊落在左側探索視窗框內時，換算成視窗內相對座標進行尋路移動
-    vp_rect = game_ui.get_space_viewport_rect(surface)
-    if not vp_rect.collidepoint(position):
+    vp_position = game_ui.screen_to_viewport(position, surface)
+    if vp_position is None:
         return
-
     vp_surface = game_ui.get_space_viewport_surface(surface)
-    vp_position = (position[0] - vp_rect.x, position[1] - vp_rect.y)
     navigation_controller.navigate_to_click(
         vp_position, vp_surface, obstacles, walkable_polygon, object_rects, interaction_rects
     )
@@ -498,26 +496,16 @@ def draw_dialogue_background(
 
         return
 
-    # 只要目前存在正式Space，就直接畫真正場景
-    # 只要目前存在正式Space，就直接畫真正場景（將探索視窗座標換算回全畫面比例）
     if game.current_space is not None:
-
-        game_ui.draw_space(
-            surface,
-            game,
-            mouse_pos
-        )
-
+        # 有地圖的對話保留角色原始畫布座標
+        surface.fill((14, 22, 24))
+        viewport = game_ui.get_space_viewport_surface(surface)
+        viewport_mouse = game_ui.screen_to_viewport(mouse_pos, surface)
+        game_ui.draw_space(viewport, game, viewport_mouse or (-1, -1))
         if draw_player:
-            vp_rect = game_ui.get_space_viewport_rect(surface)
-            saved_topleft = player.rect.topleft
-            player.rect.x = int(saved_topleft[0] * surface.get_width() / max(1, vp_rect.width))
-            player.rect.y = int(saved_topleft[1] * surface.get_height() / max(1, vp_rect.height))
-            player.draw(surface)
-            player.rect.topleft = saved_topleft
-
-        draw_t7_power_outage_overlay(surface)
-        return
+            player.draw(viewport)
+        draw_t7_power_outage_overlay(viewport)
+        return True  # 地圖對話同時保留探索介面
 
     # 沒有Space資料時才使用第一章307備援
     game_ui.draw_room_307(
@@ -1033,28 +1021,27 @@ def get_4_3_window_size(width, height, previous_size=(800, 600)):
     return units * 4, units * 3
 
 
-def scale_player_for_window(old_size, new_size):
-    if old_size == new_size:
-        return
-    scale_x = new_size[0] / old_size[0]
-    scale_y = new_size[1] / old_size[1]
-    center_x, center_y = player.rect.center
-    player.rect.size = (
-        max(1, round(player.rect.width * scale_x)),
-        max(1, round(player.rect.height * scale_y)),
-    )
-    player.rect.center = (round(center_x * scale_x), round(center_y * scale_y))
-    player.position.update(player.rect.topleft)  # 保留角色在場景中的相對位置
+def scale_player_for_window(old_viewport_size, new_viewport_size, *, has_position):
+    # 速度與角色碰撞尺寸皆依畫布縮放
+    player.speed = player.base_speed * game_ui.get_exploration_scale(new_viewport_size[0])
+    if has_position:
+        player.resize_for_surface(old_viewport_size, new_viewport_size)
 
 
 def resize_game_window(width, height):
     global screen, screen_width, screen_height
     old_size = (screen_width, screen_height)
+    old_viewport = game_ui.get_space_viewport_rect_for_size(old_size).size
     size = get_4_3_window_size(width, height, old_size)
     if pygame.display.get_window_size() != size or screen.get_size() != size:
         screen = pygame.display.set_mode(size, pygame.RESIZABLE)  # 只修正尚未符合比例的視窗
-    if game.current_space is not None and last_player_space == game.current_space:
-        scale_player_for_window(old_size, size)
+    new_viewport = game_ui.get_space_viewport_rect(screen).size
+    has_map_position = game.current_space is not None and last_player_space == game.current_space
+    scale_player_for_window(old_viewport, new_viewport, has_position=has_map_position)
+    if has_map_position and old_viewport != new_viewport:
+        map_manager.correct_resized_player(
+            player, game.current_space, game_ui.get_space_viewport_surface(screen), old_viewport[0],
+        )
     screen_width, screen_height = size
     if old_size != size:
         navigation_controller.cancel()  # 清除縮放前的滑鼠導航座標
@@ -1068,13 +1055,25 @@ def restore_loaded_session(session):
     story_manager.reset_story_state()
     size = session.get("screen_size")
     if size:
-        saved_size = tuple(size)
-        corrected_size = get_4_3_window_size(*saved_size)
-        if session["has_player_position"]:
-            scale_player_for_window(saved_size, corrected_size)  # 舊比例存檔保留相對位置
+        corrected_size = get_4_3_window_size(*size)
         if pygame.display.get_window_size() != corrected_size or screen.get_size() != corrected_size:
             screen = pygame.display.set_mode(corrected_size, pygame.RESIZABLE)
         screen_width, screen_height = corrected_size
+
+    # 缺少畫布尺寸時沿用舊版配置推導
+    saved_viewport = session.get("player_viewport_size")
+    if saved_viewport is None:
+        saved_viewport = (
+            game_ui.get_legacy_space_viewport_size(size)
+            if size else (game_ui.base_width, game_ui.base_height)  # 無視窗紀錄的早期存檔使用全畫面
+        )
+    has_map_position = session["has_player_position"] and game.current_space is not None
+    if has_map_position:
+        player.set_geometry_size(player.rect.size)  # 以讀入的碰撞尺寸重設縮放精度
+    scale_player_for_window(
+        tuple(saved_viewport), game_ui.get_space_viewport_rect(screen).size,
+        has_position=has_map_position,
+    )
     last_player_space = game.current_space if session["has_player_position"] else None
     last_gameplay_frame = None
 
@@ -1101,6 +1100,8 @@ def handle_save_action(action):
     global ui_screen, ui_overlay, last_gameplay_frame
     destination = save_controller.execute_action(  # 存讀操作由控制器執行與回報
         action, screen_size=screen.get_size(),
+        player_viewport_size=(game_ui.get_space_viewport_rect(screen).size
+                              if game.current_space is not None and last_player_space == game.current_space else None),
         restore_loaded_session=restore_loaded_session, start_new_game=start_new_game,
     )
     if destination is None:
@@ -1401,6 +1402,7 @@ while running:
     settings_button_rect = None
 
     skip_dialogue_button_rect = None
+    dialogue_has_hud = False
 
     codex_buttons = {}
 
@@ -1915,30 +1917,9 @@ while running:
 
         if game.game_state == DIALOGUE:
 
-            # 場景背景與對話框分開依序繪製
-            draw_dialogue_background(screen, mouse_pos, draw_player=not hide_player_this_frame)
-
-            line = dialogue_controller.get_current_line() or {}  # 取得當前節點的對話框設定
-            if (
-                interaction_ui.mode != "item_notification"
-                and (dialogue_controller.dialogue_id != "intro" or not line.get("hide_dialogue_box", False))
-            ):
-                draw_dialogue_box(  # 純畫面序章節點略過對話框繪製
-                    screen,
-                    dialogue_controller,
-                    game_ui.font_ui,
-                    game_ui.font_ui
-                )
-
-            if interaction_ui.mode != "item_notification":
-                skip_dialogue_button_rect = game_ui.draw_skip_dialogue_button(
-                    screen,
-                    mouse_pos,
-                    has_hud=(game.current_space is not None)
-                )
-
-            if dialogue_controller.dialogue_id != "scene_14":
-                settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
+            dialogue_has_hud = draw_dialogue_background(
+                screen, mouse_pos, draw_player=not hide_player_this_frame,
+            )
 
 
         # ----------------------------------------------------
@@ -1976,9 +1957,8 @@ while running:
         elif game.game_state == SPACE:
 
             screen.fill((14, 22, 24))
-            vp_rect = game_ui.get_space_viewport_rect(screen)
             vp_surface = game_ui.get_space_viewport_surface(screen)
-            vp_mouse_pos = (mouse_pos[0] - vp_rect.x, mouse_pos[1] - vp_rect.y)
+            vp_mouse_pos = game_ui.screen_to_viewport(mouse_pos, screen) or (-1, -1)
 
             game_ui.draw_space(
                 vp_surface,
@@ -2100,9 +2080,8 @@ while running:
         elif game.game_state == PASSWORD:
 
             screen.fill((14, 22, 24))
-            vp_rect = game_ui.get_space_viewport_rect(screen)
             vp_surface = game_ui.get_space_viewport_surface(screen)
-            vp_mouse_pos = (mouse_pos[0] - vp_rect.x, mouse_pos[1] - vp_rect.y)
+            vp_mouse_pos = game_ui.screen_to_viewport(mouse_pos, screen) or (-1, -1)
 
             object_rects = (
                 game_ui.draw_space(
@@ -2146,7 +2125,7 @@ while running:
 
         if (
             game.current_space is not None
-            and game.game_state in (SPACE, PASSWORD)
+            and (game.game_state in (SPACE, PASSWORD) or dialogue_has_hud)
         ):
             space_hud_buttons = game_ui.draw_space_hud(
                 screen,
@@ -2156,7 +2135,7 @@ while running:
                 show_markers=show_interaction_markers
             )
 
-            if game.game_state == SPACE or (
+            if game.game_state == SPACE or dialogue_has_hud or (
                 game.game_state == PASSWORD
                 and interaction_ui.mode not in ("circuit", "circuit_exit_confirmation")
             ):
@@ -2167,6 +2146,29 @@ while running:
                     hotbar_controller.offset,
                     mouse_pos
                 )
+
+
+        if game.game_state == DIALOGUE:
+            # 對話最後疊在左欄以保留道具欄
+            dialogue_area = game_ui.get_space_available_rect(screen.get_size()) if dialogue_has_hud else None
+            line = dialogue_controller.get_current_line() or {}
+            if (
+                interaction_ui.mode != "item_notification"
+                and (dialogue_controller.dialogue_id != "intro" or not line.get("hide_dialogue_box", False))
+            ):
+                draw_dialogue_box(
+                    screen, dialogue_controller, game_ui.font_ui, game_ui.font_ui, area=dialogue_area,
+                )
+
+            if interaction_ui.mode != "item_notification":
+                skip_dialogue_button_rect = game_ui.draw_skip_dialogue_button(
+                    screen, mouse_pos, has_hud=dialogue_has_hud,
+                )
+
+            if dialogue_has_hud:
+                settings_button_rect = space_hud_buttons["settings"]
+            elif dialogue_controller.dialogue_id != "scene_14":
+                settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
 
 
         # ====================================================
@@ -2421,8 +2423,8 @@ while running:
                     and skip_dialogue_button_rect.collidepoint(mouse_pos)
                 ):
                     skip_current_dialogue()
-                else:
-                    advance_current_dialogue()  # 完成一句台詞後檢查道具提示
+                elif not dialogue_has_hud or dialogue_area.collidepoint(mouse_pos):
+                    advance_current_dialogue()  # 只接受左欄內的對話前進點擊
 
 
             # =================================================

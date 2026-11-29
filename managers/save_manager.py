@@ -62,12 +62,13 @@ def _read_slot(path):
         if type(value) not in (int, float) or not 0 <= value <= 2**53 or not math.isfinite(value):
             raise ValueError("Invalid play time")
     session = data.get("session", {})
-    size = session.get("screen_size")
-    if size is not None and (
-        not isinstance(size, list) or len(size) != 2
-        or any(type(value) is not int or not 1 <= value <= 16384 for value in size)
-    ):
-        raise ValueError("Invalid saved screen size")
+    for field, label in (("screen_size", "screen size"), ("player_viewport_size", "player viewport size")):
+        size = session.get(field)
+        if size is not None and (
+            not isinstance(size, list) or len(size) != 2
+            or any(type(value) is not int or not 1 <= value <= 16384 for value in size)
+        ):
+            raise ValueError(f"Invalid saved {label}")
     dialogue = session.get("dialogue")
     if dialogue is not None and (
         not isinstance(dialogue, dict)

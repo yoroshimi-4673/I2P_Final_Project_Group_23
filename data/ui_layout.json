@@ -1,4 +1,65 @@
 {
+    "shared_ui_assets": {
+        "frames": {
+            "codex": "assets/素材庫/UI/UI框/圖鑑框.png",
+            "save_slot": "assets/素材庫/UI/UI框/存檔欄框.png",
+            "dialogue": "assets/素材庫/UI/UI框/對話框.png",
+            "button": "assets/素材庫/UI/UI框/按鍵框.png",
+            "console": "assets/素材庫/UI/UI框/控制台框.png",
+            "warning": "assets/素材庫/UI/UI框/警告框.png",
+            "data_card": "assets/素材庫/UI/UI框/讀取資料卡.png"
+        },
+        "icons": {
+            "gm": "assets/素材庫/UI/UI圖示/GM跳關_準星.png",
+            "lock": "assets/素材庫/UI/UI圖示/上鎖.png",
+            "door": "assets/素材庫/UI/UI圖示/主選單_門.png",
+            "interaction": "assets/素材庫/UI/UI圖示/互動開關.png",
+            "item": "assets/素材庫/UI/UI圖示/取得道具.png",
+            "scene": "assets/素材庫/UI/UI圖示/場景監測.png",
+            "save": "assets/素材庫/UI/UI圖示/存讀檔.png",
+            "time": "assets/素材庫/UI/UI圖示/時間.png",
+            "cursor": "assets/素材庫/UI/UI圖示/滑鼠指標.png",
+            "clue": "assets/素材庫/UI/UI圖示/線索標記.png",
+            "settings": "assets/素材庫/UI/UI圖示/設定.png",
+            "investigate": "assets/素材庫/UI/UI圖示/調查_放大鏡.png",
+            "warning": "assets/素材庫/UI/UI圖示/警告.png",
+            "codex": "assets/素材庫/UI/UI圖示/道具圖鑑.png",
+            "battery": "assets/素材庫/UI/UI圖示/電池.png",
+            "sound": "assets/素材庫/UI/UI圖示/音效開啟.png"
+        },
+        "buttons": {
+            "sound": {
+                "muted": "assets/素材庫/UI/audio_音效.png"
+            },
+            "settings": "assets/素材庫/UI/settings_設定.png",
+            "codex": "assets/素材庫/UI/codex_道具圖鑑.png",
+            "toggle_markers": {
+                "selected": "assets/素材庫/UI/hint-toggle_互動標記_選取.png"
+            },
+            "close": "assets/素材庫/UI/close_返回.png",
+            "ending_codex": "assets/素材庫/UI/ending-codex_結局圖鑑.png",
+            "ending_detail": {
+                "disabled": "assets/素材庫/UI/ending-detail_未解鎖_停用.png"
+            },
+            "load_game": "assets/素材庫/UI/load-game_讀取進度.png",
+            "new_game": "assets/素材庫/UI/new-game_開始遊戲.png",
+            "next": "assets/素材庫/UI/next_繼續.png",
+            "save_slot_1": {
+                "disabled": "assets/素材庫/UI/slot_存檔_1_空白存檔_停用.png"
+            },
+            "save_slot_2": {
+                "disabled": "assets/素材庫/UI/slot_存檔_2_空白存檔_停用.png"
+            },
+            "save_slot_3": {
+                "disabled": "assets/素材庫/UI/slot_存檔_3_空白存檔_停用.png"
+            }
+        },
+        "markers": {
+            "mechanism": "assets/素材庫/UI/互動標記_機關.png",
+            "passage": "assets/素材庫/UI/互動標記_裂隙.png",
+            "locked_door": "assets/素材庫/UI/互動標記_鎖住的門.png"
+        }
+    },
     "chapter2_password_digit_sprites": {
         "reference_size": [
             2172,
@@ -300,6 +361,7 @@
     },
     "spaces": {
         "A": {
+            "hud": {"chapter": "第一章", "room_title": "病房"},
             "background": {
                 "asset": "assets/素材庫/第一章/空間A/background.png",
                 "label": "Space A / 病房"
@@ -458,6 +520,7 @@
             }
         },
         "B": {
+            "hud": {"chapter": "第一章", "room_title": "病房"},
             "background": {
                 "asset": "assets/素材庫/第一章/空間B/background.png",
                 "label": "Space B / 工作區"
@@ -607,6 +670,7 @@
             }
         },
         "C": {
+            "hud": {"chapter": "第一章", "room_title": "病房"},
             "background": {
                 "asset": "assets/素材庫/第一章/空間C/background.png",
                 "label": "Space C / 純白房間"
@@ -730,6 +794,7 @@
             "collision_zones": {}
         },
         "CH2_CORRIDOR": {
+            "hud": {"chapter": "第二章", "name": "白色通道", "room_title": "白色通道"},
             "background": {
                 "asset": "assets/素材庫/第二章/白色通道/the_hall.png",
                 "label": "第二章／白色通道"
@@ -978,6 +1043,7 @@
             }
         },
         "T0": {
+            "hud": {"chapter": "第二章", "name": "T+0 ・ 現在", "room_title": "307 病房"},
             "background": {
                 "asset": "assets/素材庫/第二章/T+0/background_withblack.png",
                 "label": "T+0／307病房"
@@ -1284,6 +1350,7 @@
             }
         },
         "T7": {
+            "hud": {"chapter": "第二章", "name": "T+7 ・ 未來", "room_title": "307 病房"},
             "background": {
                 "asset": "assets/素材庫/第二章/T+7/background_withblack.png",
                 "label": "T+7／307病房"
@@ -1546,6 +1613,7 @@
             "pending_objects": {}
         },
         "T3": {
+            "hud": {"chapter": "第二章", "name": "T-3 ・ 過去", "room_title": "307 病房"},
             "background": {
                 "asset": "assets/素材庫/第二章/T-3/background_withblack.png",
                 "label": "T-3／307病房"
