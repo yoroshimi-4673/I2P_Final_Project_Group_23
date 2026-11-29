@@ -2019,13 +2019,14 @@ while running:
 
                 if not interaction_ui.is_open():
 
-                    player.update(
+                    navigation_controller.update_player(
                         dt,
                         pressed_keys,
                         obstacles,
-                        vp_rect.width,
-                        vp_rect.height,
-                        walkable_polygon
+                        walkable_polygon,
+                        vp_surface,
+                        object_rects,
+                        interaction_rects,
                     )
                     keys = pygame.key.get_pressed()
                     is_moving = (
