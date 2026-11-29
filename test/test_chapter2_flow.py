@@ -587,7 +587,10 @@ class Chapter2FlowTests(unittest.TestCase):
         self.click("t0_pillow")
         self.click("yes")
         self.assertEqual((self.ui.mode, self.ui.notification["item_id"]), ("item_notification", "t0_diary_page_2"))
-        self.click("ok")
+        with patch.object(self.ui, "draw_multiline_text", wraps=self.ui.draw_multiline_text) as draw_text:
+            self.click("ok")
+            draw_text.assert_called_once()
+            self.assertEqual(draw_text.call_args.args[1], self.objects["t0_diary_page_2"]["description"])
         self.assertEqual(self.ui.mode, "container")
         self.ui.close()
         self.assertTrue(g.has_item("t0_diary_page_2"))

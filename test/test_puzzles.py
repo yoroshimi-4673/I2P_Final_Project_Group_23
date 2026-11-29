@@ -325,7 +325,10 @@ class PuzzleTests(unittest.TestCase):
                     self.assertTrue(self.game.has_item(item))
                     if item not in owned:
                         self.assertEqual((ui.mode, ui.notification["item_id"]), ("item_notification", item))
-                        self.click(ui, interaction, "ok")
+                        with patch.object(ui, "draw_multiline_text", wraps=ui.draw_multiline_text) as draw_text:
+                            self.click(ui, interaction, "ok")
+                            draw_text.assert_called_once()
+                            self.assertEqual(draw_text.call_args.args[1], self.objects[item]["description"])
                 self.assertFalse(ui.is_open())
                 self.assertIsNone(interaction.item_notification_result)
 
