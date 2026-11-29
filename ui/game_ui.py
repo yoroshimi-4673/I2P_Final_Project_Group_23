@@ -1,6 +1,8 @@
 from pathlib import Path
 from math import ceil, cos, tau
 
+from managers.counting_game import HINTS
+
 from managers.chapter3_mechanisms import OBJECT_ROOMS, ROOMS, TANK_HINT
 
 from controllers.developer_controller import DEV_PRESETS
@@ -546,27 +548,14 @@ class GameUI:
     def draw_chapter3_cinematic(self, screen, scene, flicker_elapsed=None):
         root = "assets/素材庫/第三章/過場動畫/"
         screen.fill((12, 18, 25))
-        if scene.startswith("scene_17"):
-            image = "Scene17_網站走廊備援.jpg" if flicker_elapsed is not None else "Scene17_網站前室.jpg"
-        else:
-            image = "Scene18_網站病房.jpg"
-        self.draw_asset(screen, root + image, screen.get_rect())
-        if flicker_elapsed is None:
-            return
-        sheet = self.load_image("assets/素材庫/角色/main_character.png")
-        if sheet is None:
-            return
-        # 複製正面站姿後僅調整角色透明度
-        sprite = sheet.subsurface((0, 0, sheet.get_width() // 4, sheet.get_height() // 4)).copy()
+        is_front_room = scene.startswith("scene_17")
+        image = "Scene17_網站前室.jpg" if is_front_room or scene == "scene_19_b" else "Scene18_網站病房.jpg"
         duration, period, minimum = self.CHAPTER3_FLICKER
-        alpha = 255
-        if flicker_elapsed < duration:
-            alpha = round(minimum + (255 - minimum) * (1 + cos(tau * flicker_elapsed / period)) / 2)
-        sprite.set_alpha(alpha)
-        dest = self.scale_rect(screen, {"x": 440, "y": 125, "width": 145, "height": 210})
-        frame = self.scale_image_to_fit(sprite, dest)
-        frame.set_alpha(alpha)
-        screen.blit(frame, frame.get_rect(center=dest.center))
+        opacity = 255
+        if is_front_room and flicker_elapsed is not None and flicker_elapsed < duration:
+            # 以原前室圖整張閃爍並保留快取
+            opacity = round(minimum + (255 - minimum) * (1 + cos(tau * flicker_elapsed / period)) / 2)
+        self.draw_asset(screen, root + image, screen.get_rect(), opacity=opacity)
 
     CHAPTER3_FLICKER = (1.2, 0.24, 55)
 
@@ -588,6 +577,63 @@ class GameUI:
             buttons.append((rect, option))
         return buttons
 
+    def draw_chapter3_final_status(self, screen, remaining, status=None):
+        label = f"坍縮 {remaining:g}"
+        if status:
+            label += f"    {status}"
+        text = self.font_small.render(label, True, (238, 225, 190))
+        panel = text.get_rect(center=(screen.get_width() // 2, 70)).inflate(24, 12)
+        pygame.draw.rect(screen, (18, 29, 34), panel, border_radius=4)
+        screen.blit(text, text.get_rect(center=panel.center))
+
+    def draw_counting_game(self, screen, mouse_pos, counting):
+        self.draw_chapter3_cinematic(screen, "scene_18")
+        panel = self.scale_rect(screen, {"x": 40, "y": 260, "width": 720, "height": 291})
+        pygame.draw.rect(screen, (18, 29, 34), panel, border_radius=6)
+        waiting = counting.phase == "waiting"
+        speaker = {"waiting": "輪到黎琛", "player": "黎琛報數", "nian": "黎念報數",
+                   "failed": "黎念先數到了一百。從病房門口再試一次。"}.get(counting.phase, "")
+        summary = self.font_ui.render(f"{speaker}    {counting.number}    坍縮 {counting.remaining}", True, (240, 245, 240))
+        screen.blit(summary, summary.get_rect(center=(panel.centerx, panel.y + 30)))
+        # 只讀取已播出的數字與目前回合
+        history = "  ".join(f"{'黎琛' if who == 'player' else '黎念'} {n}" for who, n in counting.history[-5:])
+        if not history:
+            history = "黎念數到八十五。每回合數一至三個，跳過含 7 的數字。"
+        log = self.font_small.render(history, True, (190, 218, 215))
+        screen.blit(log, log.get_rect(center=(panel.centerx, panel.y + 64)))
+        buttons = {}
+        if counting.phase == "failed":
+            rect = pygame.Rect(panel.centerx - 90, panel.y + 106, 180, 42)
+            self.draw_button(screen, "回到分支點", rect, rect.collidepoint(mouse_pos))
+            return {"retry": rect}
+        cell = (panel.width - 36) // 3
+        for amount in (1, 2, 3):
+            rect = pygame.Rect(panel.left + 12 + (amount - 1) * (cell + 6), panel.y + 90, cell, 36)
+            enabled = counting.can_submit(amount)
+            preview = "、".join(map(str, counting.upcoming[:amount])) if enabled else ""
+            label = f"數 {amount} 個" + (f"  {preview}" if preview else "")
+            if not enabled or not self._draw_framed_hud_button(
+                screen, label, rect, hovered=rect.collidepoint(mouse_pos),
+            ):
+                self.draw_button(screen, label, rect, rect.collidepoint(mouse_pos), enabled=enabled)
+            if enabled:
+                buttons[amount] = rect
+        if counting.hints:
+            hint = self.font_small.render(HINTS[counting.hints - 1], True, (240, 212, 155))
+            if hint.get_width() > panel.width - 24:
+                hint = self.scale_image_to_fit(hint, pygame.Rect(0, 0, panel.width - 24, 22))
+            screen.blit(hint, hint.get_rect(center=(panel.centerx, panel.y + 149)))
+        if waiting and counting.hints < len(HINTS):
+            asset = "assets/素材庫/第三章/UI/獨立元件/chapter-hint_提示.png"
+            rect = pygame.Rect(panel.centerx - 52, panel.bottom - 49, 104, 35)
+            image = self.load_image(asset)
+            if image is not None:
+                rect = self.get_fitted_image_rect(image, rect)
+            if not self.draw_asset(screen, asset, rect):
+                self.draw_button(screen, "提示", rect, rect.collidepoint(mouse_pos))
+            buttons["hint"] = rect
+        return buttons
+
     def draw_chapter3_handoff(self, screen, mouse_pos, label):
         banner = self.font_large.render(label, True, (240, 245, 247))
         screen.blit(banner, banner.get_rect(center=(screen.get_rect().centerx, screen.get_height() // 2)))
@@ -596,12 +642,17 @@ class GameUI:
         self.draw_button(screen, "重試 Scene 18", rect, rect.collidepoint(mouse_pos))
         return rect
 
-    def draw_chapter2_end(self, screen, mouse_pos, *, allow_save=True):
+    def draw_chapter2_end(self, screen, mouse_pos, *, allow_save=True, chapter=2, route=None, pending=False):
         screen.fill((25, 25, 32))
         cx, cy = screen.get_rect().center
-        title = self.font_title.render("第二章已完成", True, (245, 245, 245))
+        label = "第二章已完成" if chapter == 2 else f"第三章已完成 · 路線 {route}"
+        if pending:
+            label = f"第四章 · 路線 {route} 待續"
+        title = self.font_title.render(label, True, (245, 245, 245))
         screen.blit(title, title.get_rect(center=(cx, cy - 90)))
-        actions = [("continue", "繼續第三章"), ("settings", "設定"), ("menu", "返回主選單")]
+        actions = [("settings", "設定"), ("menu", "返回主選單")]
+        if not pending:
+            actions.insert(0, ("continue", "繼續第三章" if chapter == 2 else "繼續第四章"))
         if allow_save:
             actions.insert(1, ("save", "儲存進度"))
         buttons = {}
@@ -2218,6 +2269,20 @@ class GameUI:
             buttons["chapters"][ch] = tab_rect
 
         # 3. 各章節關卡卡片資料
+        # 兩個跳關介面共用第三章節點清單
+        spaces = self.ui_layout.get("spaces", {})
+        ward = "assets/素材庫/第三章/過場動畫/Scene18_網站病房.jpg"
+        d3_background = spaces.get("D3", {}).get("background", {})
+        chapter3_cards = {
+            "chapter3_bridge": ("第三章開場", BRIDGE_BACKGROUND),
+            "chapter3_d1_free": ("調查水龍頭與呼吸器", spaces.get("D1", {}).get("background", {}).get("asset")),
+            "chapter3_d2_initial": ("調查水槽與發電機", spaces.get("D2", {}).get("background", {}).get("asset")),
+            "chapter3_d3_initial": ("調查排水輪與白門", d3_background.get("asset")),
+            "chapter3_choices": ("直接進入病床前三選項", ward),
+            "chapter3_count_start": ("從 85 開始", ward),
+            "chapter3_final_choice": ("直接測試三個最終選項", ward),
+            "chapter3_d3_ready": ("已供電，可手動開門", d3_background.get("variants", {}).get("d_power_ready")),
+        }
         chapter_stages = {
             1: [
                 {
@@ -2280,11 +2345,8 @@ class GameUI:
                 },
             ],
             3: [
-                {
-                    "id": preset_id, "title": label, "desc": "", "enabled": True,
-                    "thumb": BRIDGE_BACKGROUND if preset_id == "chapter3_bridge" else
-                    self.ui_layout["spaces"].get("D1", {}).get("background", {}).get("asset"),
-                }
+                {"id": preset_id, "title": label, "desc": chapter3_cards[preset_id][0],
+                 "thumb": chapter3_cards[preset_id][1], "enabled": True}
                 for preset_id, label in DEV_PRESETS["Chapter 3"]
             ],
             4: [
@@ -2301,7 +2363,7 @@ class GameUI:
         card_h = max(72, self.scale_y(screen, 82))
 
         stages = chapter_stages.get(selected_chapter, [])
-        columns = 3 if selected_chapter == 3 else 2
+        columns = 2
         if selected_chapter == 3:
             # 第三章測試點增加後保留返回鈕空間
             row_gap = 4
@@ -2329,11 +2391,10 @@ class GameUI:
             thumb_h = max(1, card_h - 16)
             thumb_w = int(thumb_h * 1.35)
             thumb_rect = pygame.Rect(card_rect.x + 8, card_rect.y + 8, thumb_w, thumb_h)
-            if selected_chapter != 3:
-                pygame.draw.rect(screen, (14, 22, 24), thumb_rect, border_radius=2)
-                if not (stage["thumb"] and self.draw_asset(screen, stage["thumb"], thumb_rect)):
-                    self._draw_menu_icon(screen, "start", thumb_rect, (95, 135, 130))
-                pygame.draw.rect(screen, (68, 98, 95), thumb_rect, width=1, border_radius=2)
+            pygame.draw.rect(screen, (14, 22, 24), thumb_rect, border_radius=2)
+            if not (stage["thumb"] and self.draw_asset(screen, stage["thumb"], thumb_rect)):
+                self._draw_menu_icon(screen, "start", thumb_rect, (95, 135, 130))
+            pygame.draw.rect(screen, (68, 98, 95), thumb_rect, width=1, border_radius=2)
 
             # 右側文字
             text_x = thumb_rect.right + 14
@@ -2348,10 +2409,13 @@ class GameUI:
                 (165, 195, 190) if enabled else (95, 110, 110)
             )
             if selected_chapter == 3:
-                area = card_rect.inflate(-8, -2)
-                if st_title.get_width() > area.width or st_title.get_height() > area.height:
-                    st_title = self.scale_image_to_fit(st_title, area)
-                screen.blit(st_title, st_title.get_rect(center=card_rect.center))
+                text_width = card_rect.right - text_x - 8
+                line_height = (card_h - 8) // 2
+                for index, line in enumerate((st_title, st_desc)):
+                    area = pygame.Rect(text_x, card_rect.y + 4 + index * line_height, text_width, line_height)
+                    if line.get_width() > area.width or line.get_height() > area.height:
+                        line = self.scale_image_to_fit(line, area)
+                    screen.blit(line, line.get_rect(midleft=area.midleft))
             else:
                 screen.blit(st_title, (text_x, card_rect.y + 14))
                 screen.blit(st_desc, (text_x, card_rect.y + 42))

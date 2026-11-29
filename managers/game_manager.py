@@ -7,6 +7,8 @@ from managers.chapter3_mechanisms import Chapter3Mechanisms
 
 class GameManager:
     def __init__(self):
+        self.counting = None
+        self.chapter4_route = None
         self.chapter3_retry = None
         self.chapter3_trial = False
         self.chapter3_mechanisms = Chapter3Mechanisms()
@@ -158,6 +160,8 @@ class GameManager:
     # ======== New Game ======== #
 
     def reset_game(self):  # 將所有遊戲狀態重新恢復成全新遊戲
+        self.counting = None
+        self.chapter4_route = None
         self.chapter3_retry = None
         self.chapter3_trial = False
         self.chapter3_mechanisms = Chapter3Mechanisms()

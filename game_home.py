@@ -44,6 +44,7 @@ from game_states import (
     SPACE,
     PASSWORD,
     SUCCESS,
+    COUNTING,
     GAME_OVER
 )
 
@@ -470,8 +471,13 @@ def draw_dialogue_background(
         dialogue_controller.dialogue_id
     )
 
-    if dialogue_id and (dialogue_id.startswith(("scene_17", "scene_18")) or dialogue_id in HANDOFFS):
+    if dialogue_id and (dialogue_id.startswith(("scene_17", "scene_18", "scene_19")) or dialogue_id in HANDOFFS):
+        line = dialogue_controller.get_current_line() or {}
         game_ui.draw_chapter3_cinematic(surface, dialogue_id, flicker_elapsed)
+        if line.get("blackout"):
+            surface.fill((0, 0, 0))
+        if dialogue_id.startswith("scene_19") and not line.get("blackout"):
+            game_ui.draw_chapter3_final_status(surface, game.collapse.remaining, line.get("status"))
         return
 
     if dialogue_id == "scene_15":
@@ -868,7 +874,7 @@ def finish_dialogue_and_open_ready_puzzle():
     action = story_manager.finish_dialogue_action()
     if action == "chapter3_evidence":
         interaction_controller.sync_chapter3_evidence()
-    if action == "chapter_2_end" and not gm_trial_mode:
+    if action in ("chapter_2_end", "chapter_3_end") and not gm_trial_mode:
         save_controller.autosave_active_slot(screen.get_size())
     if action == "complete_puzzle":
         interaction_controller.finish_puzzle_success_dialogue(pending_puzzle_id)
@@ -1117,10 +1123,12 @@ def restore_loaded_session(session):
     last_gameplay_frame = None
 
     if game.current_scene in ("scene_17_evidence_photo", "scene_17_evidence_palm",
-                               "chapter_3_count_pending", "chapter_3_bad_end_pending"):
+                               "chapter_3_bad_end_pending"):
         story_manager.chapter3.set_node(game.current_scene)
         if game.current_scene.startswith("scene_17_evidence_"):
             interaction_controller.sync_chapter3_evidence()
+    elif game.current_scene == "chapter_3_count_pending" or (game.game_state == COUNTING and game.counting is None):
+        story_manager.chapter3.start_counting()
     elif game.current_scene == "chapter_3_front_room_pending":
         story_manager.chapter3.start_front_room()
     elif game.game_state == DIALOGUE:
@@ -1128,7 +1136,12 @@ def restore_loaded_session(session):
         if dialogue and dialogue["id"] == "scene_15":
             story_manager.start_scene_15()  # 讀取數字橋時由起點重新播放
         elif dialogue:
-            dialogue_controller.start(dialogue["id"], dialogue["lines"])
+            lines = dialogue["lines"]
+            if dialogue["id"] == "scene_17_truth":
+                # 舊存檔缺演出標記時依原句補上
+                lines = [dict(line, effect="front_room_flicker")
+                         if line.get("text") == "男人的輪廓閃了一下。" else line for line in lines]
+            dialogue_controller.start(dialogue["id"], lines)
             dialogue_controller.current_index = dialogue["index"]
             dialogue_controller.visible_characters = dialogue["visible_characters"]
             story_manager.dialogue_after_action = dialogue.get("after_action")
@@ -1140,6 +1153,8 @@ def restore_loaded_session(session):
     elif game.game_state == CHOICE:
         if game.current_scene == "scene_18_choice":
             story_manager.chapter3.show_choice()
+        elif game.current_scene == "scene_19_choice":
+            story_manager.chapter3.show_final_choice()
         else:
             story_manager.start_first_choice()
 
@@ -1463,6 +1478,8 @@ while running:
 
     skip_dialogue_button_rect = None
     chapter3_retry_rect = None
+    counting_buttons = {}
+    counting_input_ready = bool(game.game_state == COUNTING and game.counting.phase == "waiting")
     dialogue_has_hud = False
 
     codex_buttons = {}
@@ -1733,6 +1750,17 @@ while running:
             # Dialogue
             # ------------------------------------------------
 
+            if ui_screen == UI_GAME and game.game_state == COUNTING:
+                amount = {pygame.K_1: 1, pygame.K_2: 2, pygame.K_3: 3,
+                          pygame.K_KP1: 1, pygame.K_KP2: 2, pygame.K_KP3: 3}.get(event.key)
+                if amount is not None:
+                    game.counting.submit(amount)
+                elif event.key == pygame.K_ESCAPE:
+                    ui_overlay = "settings"
+                elif event.key == pygame.K_RETURN and game.counting.phase == "failed":
+                    retry_chapter3()
+                continue
+
             if (
                 ui_screen == UI_GAME
                 and game.game_state
@@ -1889,14 +1917,19 @@ while running:
 
     if game.game_state != DIALOGUE or dialogue_controller.dialogue_id != "scene_15" or dialogue_controller.current_index == 0:
         bridge_animation.reset()
-    if (ui_screen == UI_GAME and game.current_scene == "scene_17_truth"
-            and dialogue_controller.current_index >= 2):
-        if flicker_elapsed is None:
-            flicker_elapsed = 0.0
-        elif ui_overlay is None:
+    if ui_screen == UI_GAME and game.current_scene == "scene_17_truth":
+        line = dialogue_controller.get_current_line() or {}
+        if flicker_elapsed is None and line.get("effect") == "front_room_flicker":
+            flicker_elapsed = 0.0  # 依演出標記觸發前室圖閃爍
+        elif flicker_elapsed is not None and ui_overlay is None:
             flicker_elapsed += dt
     else:
         flicker_elapsed = None
+    if ui_screen == UI_GAME and ui_overlay is None:
+        if game.game_state == COUNTING:
+            story_manager.chapter3.update_counting(dt)
+        elif game.game_state == DIALOGUE and game.current_scene in ("scene_19_a", "scene_19_b", "scene_19_c"):
+            story_manager.chapter3.update_finale()
     if can_navigate_scene() and game.current_space in ROOMS:
         game.chapter3_mechanisms.update_exploration(game, dt)
         if game.collapse.update(dt):
@@ -2005,10 +2038,16 @@ while running:
         # Choice
         # ----------------------------------------------------
 
+        elif game.game_state == COUNTING:
+            counting_buttons = game_ui.draw_counting_game(screen, mouse_pos, game.counting)
+            settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
+
         elif game.game_state == CHOICE:
 
-            if choice_controller.choice_id == "scene_18_choice":
-                game_ui.draw_chapter3_cinematic(screen, "scene_18_choice")
+            if choice_controller.choice_id in ("scene_18_choice", "scene_19_choice"):
+                game_ui.draw_chapter3_cinematic(screen, choice_controller.choice_id)
+                if choice_controller.choice_id == "scene_19_choice":
+                    game_ui.draw_chapter3_final_status(screen, game.collapse.remaining)
                 choice_rects = game_ui.draw_chapter3_choices(screen, mouse_pos, choice_controller)
             else:
                 choice_data = story_manager.dialogues.get(choice_controller.choice_id, {})
@@ -2198,6 +2237,11 @@ while running:
 
             if game.current_scene == "chapter_2_end":
                 ending_buttons = game_ui.draw_chapter2_end(screen, mouse_pos, allow_save=not gm_trial_mode)
+            elif game.current_scene in ("chapter_3_end", "chapter_4_a_pending", "chapter_4_b_pending", "chapter_4_c_pending"):
+                ending_buttons = game_ui.draw_chapter2_end(
+                    screen, mouse_pos, allow_save=not gm_trial_mode, chapter=3, route=game.chapter4_route,
+                    pending=game.current_scene != "chapter_3_end",
+                )
             else:
                 ending_buttons = game_ui.draw_success_end(screen, mouse_pos)
 
@@ -2247,7 +2291,7 @@ while running:
 
             if (interaction_ui.mode != "item_notification"
                     and game.current_scene not in EVIDENCE and game.current_scene not in HANDOFFS
-                    and not (game.current_scene or "").startswith("scene_17")):
+                    and not (game.current_scene or "").startswith(("scene_17", "scene_19"))):
                 skip_dialogue_button_rect = game_ui.draw_skip_dialogue_button(
                     screen, mouse_pos, has_hud=dialogue_has_hud,
                 )
@@ -2529,6 +2573,18 @@ while running:
             # Choice
             # =================================================
 
+            elif game.game_state == COUNTING:
+                for action, rect in counting_buttons.items():
+                    if rect.collidepoint(mouse_pos):
+                        if action == "retry":
+                            retry_chapter3()
+                        elif counting_input_ready:
+                            if action == "hint":
+                                game.counting.reveal_hint()
+                            else:
+                                game.counting.submit(action)
+                        break
+
             elif game.game_state == CHOICE:
 
                 for (
@@ -2603,7 +2659,10 @@ while running:
             elif game.game_state == SUCCESS:
 
                 if ending_buttons.get("continue") and ending_buttons["continue"].collidepoint(mouse_pos):
-                    story_manager.start_chapter3()
+                    if game.current_scene == "chapter_3_end":
+                        story_manager.chapter3.continue_to_chapter4()
+                    else:
+                        story_manager.start_chapter3()
                 elif ending_buttons.get("save") and ending_buttons["save"].collidepoint(mouse_pos):
                     open_game_save()
                 elif ending_buttons[

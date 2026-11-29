@@ -559,7 +559,8 @@
         },
         {
             "speaker": "",
-            "text": "男人的輪廓閃了一下。"
+            "text": "男人的輪廓閃了一下。",
+            "effect": "front_room_flicker"
         },
         {
             "speaker": "他",
@@ -643,5 +644,109 @@
             "speaker": "黎念",
             "text": "……九十五、九十六、九十八、九十九……"
         }
-    ]
+    ],
+    "scene_19": [
+        {
+            "speaker": "黎念",
+            "text": "爸爸，你會來看我嗎？我數到一百，你就會來。"
+        },
+        {
+            "speaker": "",
+            "text": "門外，他靠在牆邊，隔著玻璃輕輕搖頭，又點了點頭。"
+        },
+        {
+            "speaker": "",
+            "text": "只剩最後一個數字。黎琛張開嘴，聲音卡在喉嚨。"
+        }
+    ],
+    "scene_19_a": [
+        {
+            "speaker": "黎琛",
+            "text": "念兒，一百。爸爸來了。"
+        },
+        {
+            "speaker": "",
+            "text": "黎琛的輪廓慢慢變白。他的手從黎念的手中穿了過去。",
+            "collapse": 0,
+            "status": "收斂率 100% · 錨點已鎖定"
+        },
+        {
+            "speaker": "黎琛",
+            "text": "這一次，是我數到的。"
+        },
+        {
+            "speaker": "",
+            "text": "你替她數完了。但你自己，還欠一個數字。"
+        }
+    ],
+    "scene_19_b": [
+        {
+            "speaker": "黎琛",
+            "text": "換你。你已經數了太多次了。"
+        },
+        {
+            "speaker": "他",
+            "text": "一百。"
+        },
+        {
+            "speaker": "",
+            "text": "門外的身影化成一點光。病房裡，黎念重新睜開眼睛。",
+            "collapse": 100,
+            "status": "空間 D 收斂率重置 · 倒數 100"
+        },
+        {
+            "speaker": "黎念",
+            "text": "爸爸……你剛才跟我說，一。"
+        },
+        {
+            "speaker": "黎念",
+            "text": "一、二、三……"
+        },
+        {
+            "speaker": "",
+            "text": "這個世界，重新開始了。你，還在裡面。"
+        }
+    ],
+    "scene_19_c": [
+        {
+            "speaker": "黎琛",
+            "text": "我不數了。我陪著你。"
+        },
+        {
+            "speaker": "",
+            "text": "倒數歸零。病房的牆一面一面剝落，白光湧進來。",
+            "collapse": 0
+        },
+        {
+            "speaker": "系統",
+            "text": "共時性座標鎖定失敗。",
+            "status": "共時性座標鎖定失敗 · 世界線偏離率 ∞"
+        },
+        {
+            "speaker": "黎念",
+            "text": "爸爸，你抱得好緊。"
+        },
+        {
+            "speaker": "",
+            "text": "監測儀響了一聲。三個人隨著白光墜進 03:47。",
+            "blackout": true
+        }
+    ],
+    "scene_19_choice": {
+        "prompt": "只剩最後一個數字。",
+        "options": {
+            "A": {
+                "text": "我來說",
+                "asset": "assets/素材庫/第三章/UI/獨立元件/chapter-choice_A_我來說.png"
+            },
+            "B": {
+                "text": "讓他說",
+                "asset": "assets/素材庫/第三章/UI/獨立元件/chapter-choice_B_讓他說.png"
+            },
+            "C": {
+                "text": "抱住她，不說",
+                "asset": "assets/素材庫/第三章/UI/獨立元件/chapter-choice_C_抱住她_不說.png"
+            }
+        }
+    }
 }

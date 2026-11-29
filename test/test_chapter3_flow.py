@@ -162,9 +162,12 @@ class Chapter3FlowTests(unittest.TestCase):
         dev.enabled = False
         for key, _ in DEV_PRESETS["Chapter 3"]:
             self.assertTrue(dev.apply_preset(key, gm=True))
-            self.assertEqual(self.game.chapter, 2)
+            chapter_ended = key in ("chapter3_end_a", "chapter3_end_b", "chapter3_end_c")
+            self.assertEqual(self.game.chapter, 3 if chapter_ended else 2)
             self.assertTrue(self.game.has_event("anchor_verified"))
-            self.assertFalse(self.game.has_event("chapter_3_completed"))
+            self.assertEqual(self.game.has_event("chapter_3_completed"), chapter_ended)
+            self.assertFalse(any(event.endswith("_unlocked") and event.startswith("ending_")
+                                 for event in self.game.story_events))
         self.assertNotIn("save", f.game_ui.draw_chapter2_end(self.screen, (-1, -1), allow_save=False))
         saves = Mock()
         state = {"game": self.game, "story_manager": f.story, "interaction_controller": f.interaction,

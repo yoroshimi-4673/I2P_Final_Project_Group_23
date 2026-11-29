@@ -104,6 +104,9 @@ class StoryManager:
     ):
         """播放玩家選擇之後的結果文字。"""
 
+        if self.game.current_scene == "scene_19_choice":
+            self.chapter3.select_final_branch(selected_option["id"])
+            return
         if self.game.current_scene == "scene_18_choice":
             self.chapter3.select_branch(selected_option["id"])
             return
@@ -832,8 +835,18 @@ class StoryManager:
         elif action == "chapter3_choice":
             self.chapter3.show_choice()
 
-        elif action in ("chapter3_count", "chapter3_bad_end"):
-            self.chapter3.set_node("chapter_3_count_pending" if action == "chapter3_count" else "chapter_3_bad_end_pending")
+        elif action == "chapter3_count":
+            self.chapter3.start_counting()
+
+        elif action == "chapter3_bad_end":
+            self.chapter3.set_node("chapter_3_bad_end_pending")
+
+        elif action == "chapter3_final_choice":
+            self.chapter3.show_final_choice()
+
+        elif action in ("chapter3_finish_A", "chapter3_finish_B", "chapter3_finish_C"):
+            if self.chapter3.finish_chapter(action[-1]):
+                return "chapter_3_end"
 
         elif action == "start_scene_16":
             self.start_scene_16()

@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from controllers.developer_controller import DeveloperController
-from game_states import CHOICE, DIALOGUE, SPACE
+from game_states import CHOICE, COUNTING, DIALOGUE, SPACE
 from managers import save_manager
 from managers.game_manager import GameManager
 from test import test_chapter2_flow as flow
@@ -39,7 +39,7 @@ class Chapter3StoryTests(unittest.TestCase):
         self.f.interaction.handle_click(buttons, buttons[action].center)
 
     def test_manual_white_door_then_both_mandatory_evidence_panels(self):
-        self.assertTrue(self.dev.apply_preset("chapter3_d3_ready"))
+        flow.prepare_developer_fixture(self.dev, "chapter3_d3_ready")
         self.game.add_item("photo_1")
         self.assertFalse(self.story.chapter3.start_front_room())
         self.f.interaction.open_object("d_white_door")
@@ -71,7 +71,7 @@ class Chapter3StoryTests(unittest.TestCase):
         self.assertEqual(self.game.game_state, DIALOGUE)
 
     def test_missing_photo_does_not_advance_or_grant_item(self):
-        self.assertTrue(self.dev.apply_preset("chapter3_photo"))
+        flow.prepare_developer_fixture(self.dev, "chapter3_photo")
         self.game.remove_item("photo_1")
         self.f.interaction.sync_chapter3_evidence()
         self.assertEqual(self.f.ui.draw(self.screen, (-1, -1)), {})
@@ -79,17 +79,22 @@ class Chapter3StoryTests(unittest.TestCase):
         self.assertFalse(self.game.has_item("photo_1"))
 
     def test_choice_art_branch_handoffs_and_retry_keep_permanent_endings(self):
-        self.assertTrue(self.dev.apply_preset("chapter3_choices"))
+        flow.prepare_developer_fixture(self.dev, "chapter3_choices")
         self.assertEqual(self.game.game_state, CHOICE)
         buttons = self.f.game_ui.draw_chapter3_choices(self.screen, (-1, -1), self.story.choice_controller)
         self.assertEqual([opt["text"] for _, opt in buttons], ["走到床邊", "告訴她真相", "轉身離開"])
         self.assertTrue(all(self.f.game_ui.load_image(opt["asset"]) is not None for _, opt in buttons))
-        for key, pending in (("A", "chapter_3_count_pending"), ("B", "chapter_3_count_pending"),
+        for key, pending in (("A", "chapter_3_count"), ("B", "chapter_3_count"),
                              ("C", "chapter_3_bad_end_pending")):
             self.assertTrue(self.story.chapter3.select_branch(key))
             self.assertFalse(self.story.chapter3.select_branch(key))
             self.f.finish()
             self.assertEqual(self.game.current_scene, pending)
+            if key != "C":
+                self.assertEqual(self.game.game_state, COUNTING)
+                self.assertEqual((self.game.counting.number, self.game.counting.phase), (85, "waiting"))
+            else:
+                self.assertIsNone(self.game.counting)
             self.assertEqual(self.game.chapter, 2)
             self.game.add_item("later_item")
             self.game.complete_event("ending_5_unlocked")
@@ -101,22 +106,26 @@ class Chapter3StoryTests(unittest.TestCase):
             self.assertFalse(self.game.has_item("later_item"))
             self.assertTrue(self.game.has_event("ending_5_unlocked"))
 
-    def test_flicker_uses_copied_sprite(self):
-        self.assertTrue(self.dev.apply_preset("chapter3_flicker"))
+    def test_flicker_dims_front_room_and_restores_original_brightness(self):
+        flow.prepare_developer_fixture(self.dev, "chapter3_flicker")
         self.assertEqual(self.f.dialogue.current_index, 2)
         ui = self.f.game_ui
-        image = ui.load_image("assets/素材庫/角色/main_character.png")
+        image = ui.load_image("assets/素材庫/第三章/過場動畫/Scene17_網站前室.jpg")
         original = pygame.image.tobytes(image, "RGBA")
         alpha = image.get_alpha()
-        ui.draw_chapter3_cinematic(self.screen, "scene_17_truth", 0)
+        ui.draw_chapter3_cinematic(self.screen, "scene_17_truth")
         bright = pygame.image.tobytes(self.screen, "RGB")
+        for elapsed in (0, .24, 1.2, 2):
+            with self.subTest(elapsed=elapsed):
+                ui.draw_chapter3_cinematic(self.screen, "scene_17_truth", elapsed)
+                self.assertEqual(pygame.image.tobytes(self.screen, "RGB"), bright)
         ui.draw_chapter3_cinematic(self.screen, "scene_17_truth", .12)
         self.assertNotEqual(pygame.image.tobytes(self.screen, "RGB"), bright)
         self.assertEqual(pygame.image.tobytes(image, "RGBA"), original)
         self.assertEqual(image.get_alpha(), alpha)
 
     def test_save_choice_checkpoint_in_temporary_slot(self):
-        self.assertTrue(self.dev.apply_preset("chapter3_choices"))
+        flow.prepare_developer_fixture(self.dev, "chapter3_choices")
         self.game.chapter3_trial = False
         self.game.chapter3_retry["gm_trial"] = False
         temp = Path(gettempdir()) / f"i2p-story-{uuid4().hex}"
@@ -129,12 +138,12 @@ class Chapter3StoryTests(unittest.TestCase):
             save_manager.save_game(self.game, 1)
             clone = GameManager()
             self.assertTrue(save_manager.load_game(clone, 1))
-            self.assertEqual(clone.current_scene, "chapter_3_count_pending")
+            self.assertEqual(clone.current_scene, "chapter_3_count")
             self.assertTrue(clone.chapter3_mechanisms.powered)
             self.assertEqual(clone.chapter3_retry, self.game.chapter3_retry)
 
     def test_restore_pending_evidence_reopens_required_panel_from_front(self):
-        self.assertTrue(self.dev.apply_preset("chapter3_palm"))
+        flow.prepare_developer_fixture(self.dev, "chapter3_palm")
         state = {
             "game": self.game, "game_ui": self.f.game_ui, "story_manager": self.story,
             "interaction_controller": self.f.interaction, "dialogue_controller": self.f.dialogue,
@@ -156,10 +165,70 @@ class Chapter3StoryTests(unittest.TestCase):
                     "scene18": "scene_18", "choices": "scene_18_choice",
                     "a": "scene_18_a", "b": "scene_18_b", "c": "scene_18_c"}
         for key, scene in expected.items():
-            self.assertTrue(self.dev.apply_preset("chapter3_" + key))
+            flow.prepare_developer_fixture(self.dev, "chapter3_" + key)
             self.assertEqual(self.game.current_scene, scene)
             self.assertTrue(self.game.has_item("photo_1"))
             self.assertTrue(self.game.has_item("d_palm"))
             self.assertTrue(self.game.has_event("d_white_door_opened"))
             self.assertTrue(self.game.chapter3_trial)
             self.assertEqual(self.game.chapter, 2)
+
+    def test_all_scene19_routes_and_chapter_end_save(self):
+        temp = Path(gettempdir()) / f"i2p-count-{uuid4().hex}"
+        temp.mkdir()
+        self.addCleanup(temp.rmdir)
+        self.addCleanup((temp / "slot_1.json").unlink, missing_ok=True)
+        with patch.object(save_manager, "SAVE_DIR", temp):
+            for route in "ABC":
+                flow.prepare_developer_fixture(self.dev, "chapter3_final_choice")
+                self.assertEqual((self.game.counting.number, self.game.collapse.remaining), (99, 1))
+                buttons = self.f.game_ui.draw_chapter3_choices(self.screen, (-1, -1), self.story.choice_controller)
+                self.assertEqual([option["id"] for _, option in buttons], list("ABC"))
+                self.assertTrue(all(self.f.game_ui.load_image(option["asset"]) is not None for _, option in buttons))
+                self.assertTrue(self.story.chapter3.select_final_branch(route))
+                self.assertFalse(self.story.chapter3.select_final_branch(route))
+                self.assertEqual(self.game.chapter, 2)
+                self.f.finish()
+                self.assertEqual((self.game.current_scene, self.game.chapter4_route, self.game.chapter),
+                                 ("chapter_3_end", route, 3))
+                self.assertTrue(self.game.has_event("chapter_3_completed"))
+                self.assertFalse(self.game.has_event("ending_5_unlocked"))
+                save_manager.save_game(self.game, 1)
+                restored = GameManager()
+                self.assertTrue(save_manager.load_game(restored, 1))
+                self.assertEqual((restored.current_scene, restored.chapter4_route), ("chapter_3_end", route))
+                self.assertTrue(self.story.chapter3.continue_to_chapter4())
+                self.assertEqual(self.game.current_scene, f"chapter_4_{route.lower()}_pending")
+
+    def test_counting_checkpoints_and_failed_retry(self):
+        states = {
+            "count_start": (85, "waiting"), "count_wait": (90, "waiting"),
+            "count_nian": (86, "nian"), "count_near": (99, "waiting"),
+            "count_failed": (100, "failed"),
+        }
+        for name, expected in states.items():
+            flow.prepare_developer_fixture(self.dev, "chapter3_" + name)
+            self.assertEqual((self.game.counting.number, self.game.counting.phase), expected)
+            self.assertEqual(self.game.game_state, COUNTING)
+            self.assertTrue(self.game.chapter3_retry["gm_trial"])
+            self.assertTrue(self.game.has_event("d_white_door_opened"))
+        self.assertFalse(self.game.has_event("chapter_3_completed"))
+        self.assertTrue(self.story.chapter3.restore_retry())
+        self.assertIsNone(self.game.counting)
+        self.assertTrue(self.game.has_item("photo_1"))
+        self.assertTrue(self.game.has_item("d_palm"))
+
+    def test_legacy_count_pending_load_enters_playable_game_at_85(self):
+        flow.prepare_developer_fixture(self.dev, "chapter3_choices")
+        self.story.chapter3.set_node("chapter_3_count_pending")
+        state = {
+            "game": self.game, "game_ui": self.f.game_ui, "story_manager": self.story,
+            "interaction_controller": self.f.interaction, "dialogue_controller": self.f.dialogue,
+            "reset_gameplay_ui": self.f.ui.close, "scale_player_for_window": Mock(),
+            "screen": self.screen, "DIALOGUE": DIALOGUE, "SPACE": SPACE, "CHOICE": CHOICE,
+            "UI_GAME": "game",
+        }
+        flow.home_function("restore_loaded_session", state)({"has_player_position": False})
+        self.assertEqual(self.game.game_state, COUNTING)
+        self.assertEqual((self.game.counting.number, self.game.counting.phase), (85, "waiting"))
+        self.assertTrue(self.game.has_item("d_palm"))

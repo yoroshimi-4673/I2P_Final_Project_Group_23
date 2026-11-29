@@ -16,7 +16,7 @@ from controllers.hotbar_controller import HotbarController
 from controllers.interaction_controller import InteractionController
 from controllers.navigation_controller import NavigationController
 from controllers.puzzle_controller import PuzzleController
-from game_states import DIALOGUE, GAME_OVER, PASSWORD, SPACE
+from game_states import COUNTING, DIALOGUE, GAME_OVER, PASSWORD, SPACE
 from managers.chapter3_story import HANDOFFS
 from managers.game_manager import GameManager
 from managers.map_manager import MapManager
@@ -40,10 +40,19 @@ def load_data(name):
 def home_function(name, namespace):
     # 僅載入正式函式，避免測試啟動遊戲常駐迴圈
     namespace.setdefault("HANDOFFS", HANDOFFS)
+    namespace.setdefault("COUNTING", COUNTING)
     tree = ast.parse((ROOT / "game_home.py").read_text(encoding="utf-8"))
     node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == name)
     exec(compile(ast.Module(body=[node], type_ignores=[]), "<game_home>", "exec"), namespace)
     return namespace[name]
+
+
+def prepare_developer_fixture(controller, preset_id):
+    """建立個別回歸場景，不依賴公開跳關清單。"""
+    controller.game.reset_game()
+    controller.story.reset_story_state()
+    controller.game.chapter3_trial = True
+    getattr(controller, "_" + preset_id)()
 
 
 class Chapter2FlowTests(unittest.TestCase):

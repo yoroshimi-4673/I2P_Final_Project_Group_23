@@ -10,7 +10,8 @@ from tempfile import NamedTemporaryFile
 
 from managers.chapter3_mechanisms import Chapter3Mechanisms, ROOMS
 from managers.chapter3_story import SNAPSHOT_DICTS, SNAPSHOT_LISTS
-from game_states import CHOICE, DIALOGUE, GAME_OVER, PASSWORD, SPACE, SUCCESS
+from managers.counting_game import CountingGame
+from game_states import CHOICE, COUNTING, DIALOGUE, GAME_OVER, PASSWORD, SPACE, SUCCESS
 
 
 BASE_DIR = Path(__file__).resolve().parent  # 取得save_manager.py所在的專案根目錄
@@ -46,7 +47,7 @@ def _read_slot(path):
     for key in ("puzzle_attempts", "scene13_anchor_slots", "player", "hotbar", "session", "save_metadata"):
         if key in data and not isinstance(data[key], dict):
             raise ValueError(f"Invalid save field: {key}")
-    if "game_state" in data and data["game_state"] not in (SPACE, PASSWORD, DIALOGUE, CHOICE, GAME_OVER, SUCCESS):
+    if "game_state" in data and data["game_state"] not in (SPACE, PASSWORD, DIALOGUE, CHOICE, COUNTING, GAME_OVER, SUCCESS):
         raise ValueError("Invalid saved game state")
     for key in ("current_scene", "current_space"):
         if data.get(key) is not None and not isinstance(data[key], str):
@@ -67,6 +68,12 @@ def _read_slot(path):
     for value in (data.get("play_time", 0), data.get("save_metadata", {}).get("play_time", 0)):
         if type(value) not in (int, float) or not 0 <= value <= 2**53 or not math.isfinite(value):
             raise ValueError("Invalid play time")
+    counting = data.get("counting")
+    if counting is not None:
+        CountingGame.from_save(counting)
+    route = data.get("chapter4_route")
+    if route is not None and route not in ("A", "B", "C"):
+        raise ValueError("Invalid chapter four route")
     retry = data.get("chapter3_retry")
     if retry is not None:
         if not isinstance(retry, dict):
@@ -348,6 +355,10 @@ def save_game(
         )
     }
 }
+    if game.counting is not None:
+        save_data["counting"] = asdict(game.counting)
+    if game.chapter4_route is not None:
+        save_data["chapter4_route"] = game.chapter4_route
     if game.chapter3_retry is not None:
         save_data["chapter3_retry"] = game.chapter3_retry
     if game.current_space in ROOMS or game.has_event("d_white_door_opened"):
@@ -535,6 +546,9 @@ def load_game(
         hotbar_controller.selected_item = None
 
     # 舊病房存檔沿用未操作的安全初始狀態
+    saved_counting = save_data.get("counting")
+    game.counting = CountingGame.from_save(saved_counting) if saved_counting is not None else None
+    game.chapter4_route = save_data.get("chapter4_route")
     game.chapter3_retry = save_data.get("chapter3_retry")
     game.chapter3_trial = False
     mechanisms = save_data.get("chapter3_mechanisms", {})

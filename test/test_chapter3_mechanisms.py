@@ -194,13 +194,44 @@ class Chapter3MechanismTests(unittest.TestCase):
         for rect, _ in buttons["stages"]:
             self.assertLessEqual(rect.bottom, buttons["back"].top)
         for key, expected in expectations.items():
-            self.assertTrue(developer.apply_preset("chapter3_" + key, gm=True))
+            flow.prepare_developer_fixture(developer, "chapter3_" + key)
             state = self.game.chapter3_mechanisms
             self.assertEqual((self.game.current_space, state.drain_open, state.tank_drained,
                               self.game.has_item("d_handle"), self.game.has_event("d_handle_installed"),
                               state.powered), expected)
             self.assertEqual(self.game.has_event("d_white_door_opened"), key == "d3_open")
             self.assertEqual(self.game.chapter, 2)
+
+    def test_gm_and_f8_share_eight_public_chapter_three_nodes(self):
+        from ui.developer_ui import DeveloperUI
+        from ui.dialogue_ui import ChoiceController
+
+        self.f.story.choice_controller = ChoiceController()
+        developer = DeveloperController(self.game, self.f.story, self.f.interaction, enabled=True)
+        developer.open()
+        developer.select_category("Chapter 3")
+        expected = ["chapter3_bridge", "chapter3_d1_free", "chapter3_d2_initial",
+                    "chapter3_d3_initial", "chapter3_choices", "chapter3_count_start",
+                    "chapter3_final_choice", "chapter3_d3_ready"]
+        screen = pygame.Surface((640, 480))
+        gm = self.f.game_ui.draw_gm_skip_screen(screen, (-1, -1), selected_chapter=3)
+        f8 = DeveloperUI(self.f.game_ui).draw(screen, (-1, -1), developer, self.game, False)
+        self.assertEqual([key for _, key in gm["stages"]], expected)
+        self.assertEqual([key for key in f8 if key.startswith("chapter3_")], expected)
+        self.assertIsNone(developer.handle_click("chapter3_d3_open"))
+        self.assertFalse(developer.apply_preset("chapter3_d3_open", gm=True))
+        for key, room in zip(expected[1:4], ("D1", "D2", "D3")):
+            self.assertTrue(developer.apply_preset(key, gm=True))
+            self.assertEqual(self.game.current_space, room)
+            for field in ("drain_open", "tank_drained", "tap_open", "powered"):
+                self.assertFalse(getattr(self.game.chapter3_mechanisms, field))
+            self.assertFalse(self.game.has_item("d_handle"))
+        self.assertTrue(developer.apply_preset("chapter3_choices"))
+        self.assertEqual(self.game.current_scene, "scene_18_choice")
+        self.assertEqual(len(self.f.story.choice_controller.options), 3)
+        self.assertTrue(developer.apply_preset("chapter3_d3_ready"))
+        self.assertTrue(self.game.chapter3_mechanisms.powered)
+        self.assertFalse(self.game.has_event("d_white_door_opened"))
 
     def test_old_d1_and_new_mechanism_save_round_trip(self):
         temp = Path(gettempdir()) / f"i2p-mechanism-{uuid4().hex}"
@@ -221,7 +252,7 @@ class Chapter3MechanismTests(unittest.TestCase):
             self.assertFalse(old.chapter3_mechanisms.powered)
             self.assertEqual(old.collapse.remaining, 36)
         dev = DeveloperController(self.game, self.f.story, self.f.interaction, enabled=True)
-        self.assertTrue(dev.apply_preset("chapter3_d3_open"))
+        flow.prepare_developer_fixture(dev, "chapter3_d3_open")
         self.game.chapter3_mechanisms.explore_seconds = 42.5
         player = Player(120, 240)
         player.direction = 2

@@ -1,3 +1,4 @@
+from managers.counting_game import STEP_SECONDS
 from managers.interaction_manager import enter_door
 
 
@@ -26,28 +27,14 @@ DEV_PRESETS = {
         ("chapter2_scene14", "Scene 14 · 結尾對話"),
     ),
     "Chapter 3": (
-        ("chapter2_end", "第二章章末"),
-        ("chapter3_bridge", "Scene 15 · 數字橋"),
-        ("chapter3_scene16", "Scene 16 · 空間分裂"),
-        ("chapter3_d1_entry", "D1 · 初次進入"),
-        ("chapter3_d1_free", "D1 · 初始探索"),
-        ("chapter3_d2_initial", "D2 · 初始狀態"),
-        ("chapter3_d2_drained", "D2 · 水槽已排空"),
-        ("chapter3_d2_handle", "D2 · 把手已取得"),
-        ("chapter3_d1_installed", "D1 · 把手已安裝"),
-        ("chapter3_before_power", "D1 · 首次供電前"),
-        ("chapter3_powered", "D1 · 三房間已供電"),
+        ("chapter3_bridge", "數字橋"),
+        ("chapter3_d1_free", "D1 · 病房"),
+        ("chapter3_d2_initial", "D2 · 機房"),
+        ("chapter3_d3_initial", "D3 · 走廊"),
+        ("chapter3_choices", "病床前的選擇"),
+        ("chapter3_count_start", "共同數數"),
+        ("chapter3_final_choice", "最後一個數字"),
         ("chapter3_d3_ready", "D3 · 白門可開啟"),
-        ("chapter3_d3_open", "D3 · 白門已開啟"),
-        ("chapter3_scene17", "Scene 17 開場"),
-        ("chapter3_photo", "Scene 17 出示照片"),
-        ("chapter3_palm", "Scene 17 出示掌心"),
-        ("chapter3_flicker", "Scene 17 閃爍"),
-        ("chapter3_scene18", "Scene 18 開場"),
-        ("chapter3_choices", "Scene 18 三選項"),
-        ("chapter3_a", "Scene 18 A 分支"),
-        ("chapter3_b", "Scene 18 B 分支"),
-        ("chapter3_c", "Scene 18 C 分支"),
     ),
 }
 
@@ -298,6 +285,9 @@ class DeveloperController:
     def _chapter3_d2_initial(self):
         self._chapter3_mechanism_checkpoint(0, "D2")
 
+    def _chapter3_d3_initial(self):
+        self._chapter3_mechanism_checkpoint(0, "D3")
+
     def _chapter3_d2_drained(self):
         self._chapter3_mechanism_checkpoint(1, "D2")
 
@@ -357,3 +347,59 @@ class DeveloperController:
     def _chapter3_c(self):
         self._chapter3_choices()
         self.story.chapter3.select_branch("C")
+
+    def _chapter3_count_start(self):
+        self._chapter3_a()
+        self.story.finish_dialogue_action()
+
+    def _count_round(self, amount, dt=5):
+        self.game.counting.submit(amount)
+        self.story.chapter3.update_counting(dt, roll=lambda _low, _high: 3)
+
+    def _chapter3_count_wait(self):
+        self._chapter3_count_start()
+        self._count_round(1)
+
+    def _chapter3_count_nian(self):
+        self._chapter3_count_start()
+        self._count_round(1, STEP_SECONDS)
+
+    def _chapter3_count_near(self):
+        self._chapter3_count_start()
+        # 以合法回合重播直到剩下最後數字
+        for _ in range(3):
+            self._count_round(1)
+
+    def _chapter3_count_failed(self):
+        self._chapter3_count_start()
+        for amount in (2, 1, 1):
+            self._count_round(amount)
+
+    def _chapter3_final_choice(self):
+        self._chapter3_count_near()
+        self._count_round(1)
+        self.story.finish_dialogue_action()
+
+    def _chapter3_final_a(self):
+        self._chapter3_final_choice()
+        self.story.chapter3.select_final_branch("A")
+
+    def _chapter3_final_b(self):
+        self._chapter3_final_choice()
+        self.story.chapter3.select_final_branch("B")
+
+    def _chapter3_final_c(self):
+        self._chapter3_final_choice()
+        self.story.chapter3.select_final_branch("C")
+
+    def _chapter3_end_a(self):
+        self._chapter3_final_a()
+        self.story.finish_dialogue_action()
+
+    def _chapter3_end_b(self):
+        self._chapter3_final_b()
+        self.story.finish_dialogue_action()
+
+    def _chapter3_end_c(self):
+        self._chapter3_final_c()
+        self.story.finish_dialogue_action()

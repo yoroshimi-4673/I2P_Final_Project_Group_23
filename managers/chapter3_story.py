@@ -1,7 +1,8 @@
 from copy import deepcopy
 from dataclasses import asdict
 
-from game_states import CHOICE, DIALOGUE
+from game_states import CHOICE, COUNTING, DIALOGUE, SUCCESS
+from managers.counting_game import CountingGame
 from managers.chapter3_mechanisms import Chapter3Mechanisms
 
 
@@ -10,7 +11,6 @@ EVIDENCE = {
     "scene_17_evidence_palm": ("d_palm", "scene_17_truth", "chapter3_arrival"),
 }
 HANDOFFS = {
-    "chapter_3_count_pending": "共同數數待續",
     "chapter_3_bad_end_pending": "BAD END 01《數完了》待續",
 }
 SNAPSHOT_LISTS = ("inventory", "discovered_items", "knowledge", "solved_puzzles",
@@ -74,6 +74,58 @@ class Chapter3Story:
         self.play("scene_18_" + key.lower(), "chapter3_bad_end" if key == "C" else "chapter3_count")
         return True
 
+    def start_counting(self):
+        self.set_node("chapter_3_count")
+        self.game.game_state = COUNTING
+        self.game.counting = CountingGame()
+        self.game.collapse.start(15, paused=True)
+
+    def update_counting(self, dt, **kwargs):
+        counting = self.game.counting
+        if self.game.game_state != COUNTING or counting is None:
+            return
+        counting.update(dt, **kwargs)
+        self.game.collapse.remaining = counting.remaining
+        if counting.phase == "final":
+            self.play("scene_19", "chapter3_final_choice")
+
+    def show_final_choice(self):
+        self.game.current_scene = "scene_19_choice"
+        self.game.collapse.start(1, paused=True)
+        self.game.game_state = CHOICE
+        self.story.choice_controller.start("scene_19_choice", self.story.dialogues["scene_19_choice"])
+
+    def select_final_branch(self, key):
+        if (self.game.current_scene != "scene_19_choice" or self.game.game_state != CHOICE
+                or key not in ("A", "B", "C")):
+            return False
+        # 路線先鎖定，對話播完才結算章節
+        self.play("scene_19_" + key.lower(), "chapter3_finish_" + key)
+        return True
+
+    def update_finale(self):
+        line = self.story.dialogue_controller.get_current_line() or {}
+        if "collapse" in line:
+            self.game.collapse.remaining = line["collapse"]
+
+    def finish_chapter(self, key):
+        if self.game.current_scene != "scene_19_" + key.lower() or key not in ("A", "B", "C"):
+            return False
+        self.game.collapse.start(100 if key == "B" else 0, paused=True)
+        self.game.chapter4_route = key
+        self.game.complete_chapter(3)
+        self.game.complete_event("chapter_3_completed")
+        self.game.current_scene = "chapter_3_end"
+        self.game.game_state = SUCCESS
+        return True
+
+    def continue_to_chapter4(self):
+        if self.game.current_scene == "chapter_3_end" and self.game.chapter4_route in ("A", "B", "C"):
+            # 按已完成的路線停在第四章接續點
+            self.game.current_scene = "chapter_4_" + self.game.chapter4_route.lower() + "_pending"
+            return True
+        return False
+
     def restore_retry(self):
         snapshot = self.game.chapter3_retry
         if not snapshot:
@@ -89,6 +141,8 @@ class Chapter3Story:
         self.game.chapter3_mechanisms = Chapter3Mechanisms(**snapshot["mechanisms"])
         timer = snapshot["collapse"]
         self.game.collapse.start(timer["remaining"], paused=timer["paused"])
+        self.game.counting = None
+        self.game.chapter4_route = None
         self.game.chapter3_trial = snapshot["gm_trial"]
         self.story.dialogue_after_action = None
         self.show_choice(capture=False)

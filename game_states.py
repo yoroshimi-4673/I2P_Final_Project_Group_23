@@ -9,3 +9,4 @@ SPACE = "space" #所處空間
 PASSWORD = "password" #密碼
 SUCCESS = "success" #遊戲成功
 GAME_OVER = "game_over" #遊戲結束
+COUNTING = "counting"

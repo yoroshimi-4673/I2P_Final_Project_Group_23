@@ -33,11 +33,11 @@ class DeveloperUI:
             buttons[category] = rect
             self._row(screen, rect, category, category == controller.category, mouse_pos)
 
-        columns = 2 if len(controller.presets) > 13 else 1
+        columns = (len(controller.presets) + 12) // 13
         rows = (len(controller.presets) + columns - 1) // columns
         for index, (preset_id, label) in enumerate(controller.presets):
             column, row = divmod(index, rows)
-            rect = self._rect(screen, 218 + column * 278, 105 + row * 32, 550 // columns - 4, 28)
+            rect = self._rect(screen, 218 + column * (550 // columns), 105 + row * 32, 550 // columns - 4, 28)
             buttons[preset_id] = rect
             self._row(screen, rect, label, index == controller.focused_index, mouse_pos)
 
@@ -58,4 +58,6 @@ class DeveloperUI:
         if focused:
             pygame.draw.rect(screen, (122, 200, 239), rect, width=1, border_radius=4)
         text = self.game_ui.font_small.render(label, True, (235, 245, 251))
-        screen.blit(text, text.get_rect(midleft=(rect.left + 10, rect.centery)))
+        if text.get_width() > rect.width - 15:
+            text = self.game_ui.scale_image_to_fit(text, rect.inflate(-15, -4))
+        screen.blit(text, text.get_rect(midleft=(rect.left + 8, rect.centery)))
