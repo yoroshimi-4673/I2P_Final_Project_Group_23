@@ -1,4 +1,7 @@
 """負責interaction的鍵盤焦點與輸入處理"""
+from managers.chapter3_mechanisms import OBJECT_ROOMS
+from managers.chapter3_story import EVIDENCE
+
 import pygame
 from game_states import DIALOGUE, SPACE
 from managers.interaction_manager import (
@@ -52,6 +55,12 @@ class InteractionController:
                 object_id
             ]
         )
+
+        if object_id in OBJECT_ROOMS and OBJECT_ROOMS[object_id] == self.game.current_space:
+            self.game.inspect_object(object_id)  # 保留既有物件調查進度紀錄
+            self.reset_interaction_focus()
+            self.interaction_ui.open_chapter_mechanism(object_id)
+            return
 
         if (
             object_id == "t0_diary"
@@ -499,6 +508,12 @@ class InteractionController:
         if self.game.current_space == "T3" and not self.game.has_event("t3_capsule_opened"):
             self.story_manager.start_t3_search(object_id)
 
+    def sync_chapter3_evidence(self):
+        entry = EVIDENCE.get(self.game.current_scene)
+        if entry is not None:
+            self.reset_interaction_focus()
+            self.interaction_ui.open_story_evidence(entry[0])
+
     def return_from_interaction(self):
         self.interaction_ui.go_back()
         self.finish_interaction_sequence()
@@ -833,6 +848,9 @@ class InteractionController:
         if not self.interaction_ui.is_open():
             return
 
+        if self.interaction_ui.mode == "story_evidence" and event.key in (pygame.K_ESCAPE, pygame.K_RETURN):
+            return  # 必要證據視窗不接受取消操作
+
         if self.interaction_ui.mode == "dial_password":
             if event.key == pygame.K_ESCAPE:
                 self.close_dial_password()
@@ -975,6 +993,35 @@ class InteractionController:
         panel_close = buttons.get("panel_close")
         if panel_close is not None and panel_close.collidepoint(mouse_pos):
             self.return_from_interaction()  # 完整面板的右上角也能返回
+            return
+
+        if mode == "story_evidence":
+            flip = buttons.get("flip")
+            present = buttons.get("present")
+            if flip and flip.collidepoint(mouse_pos):
+                self.interaction_ui.photo_side = "back" if self.interaction_ui.photo_side == "front" else "front"
+            elif present and present.collidepoint(mouse_pos):
+                if self.story_manager.chapter3.present_evidence(self.interaction_ui.current_object_id):
+                    self.interaction_ui.close()
+                    self.reset_interaction_focus()
+            return
+
+        if mode == "chapter_mechanism":
+            operation = buttons.get("operate")
+            if operation is not None and operation.collidepoint(mouse_pos):
+                obj = self.interaction_ui.current_object_id
+                action = self.interaction_ui.result["action"]
+                if self.game.chapter3_mechanisms.operate(self.game, obj, action):
+                    if obj == "d_tank":
+                        self.interaction_ui.open_object("d_handle")
+                    elif obj == "d_white_door":
+                        self.interaction_ui.close()
+                        self.story_manager.chapter3.start_front_room()
+                    else:
+                        self.interaction_ui.open_chapter_mechanism(obj)
+                self.reset_interaction_focus()
+            elif buttons["back"].collidepoint(mouse_pos):
+                self.return_from_interaction()
             return
 
         if mode == "dial_password":

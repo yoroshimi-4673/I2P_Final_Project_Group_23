@@ -30,7 +30,24 @@ DEV_PRESETS = {
         ("chapter3_bridge", "Scene 15 · 數字橋"),
         ("chapter3_scene16", "Scene 16 · 空間分裂"),
         ("chapter3_d1_entry", "D1 · 初次進入"),
-        ("chapter3_d1_free", "D1 · 自由探索"),
+        ("chapter3_d1_free", "D1 · 初始探索"),
+        ("chapter3_d2_initial", "D2 · 初始狀態"),
+        ("chapter3_d2_drained", "D2 · 水槽已排空"),
+        ("chapter3_d2_handle", "D2 · 把手已取得"),
+        ("chapter3_d1_installed", "D1 · 把手已安裝"),
+        ("chapter3_before_power", "D1 · 首次供電前"),
+        ("chapter3_powered", "D1 · 三房間已供電"),
+        ("chapter3_d3_ready", "D3 · 白門可開啟"),
+        ("chapter3_d3_open", "D3 · 白門已開啟"),
+        ("chapter3_scene17", "Scene 17 開場"),
+        ("chapter3_photo", "Scene 17 出示照片"),
+        ("chapter3_palm", "Scene 17 出示掌心"),
+        ("chapter3_flicker", "Scene 17 閃爍"),
+        ("chapter3_scene18", "Scene 18 開場"),
+        ("chapter3_choices", "Scene 18 三選項"),
+        ("chapter3_a", "Scene 18 A 分支"),
+        ("chapter3_b", "Scene 18 B 分支"),
+        ("chapter3_c", "Scene 18 C 分支"),
     ),
 }
 
@@ -107,6 +124,7 @@ class DeveloperController:
         else:
             self.game.reset_game()
             self.story.reset_story_state()
+            self.game.chapter3_trial = True  # 測試點快照保留試玩識別
             getattr(self, f"_{preset_id}")()
         self.close()
         return True
@@ -260,3 +278,82 @@ class DeveloperController:
     def _chapter3_d1_free(self):
         self._chapter3_scene16()
         self.story.finish_dialogue_action()
+
+    def _chapter3_mechanism_checkpoint(self, stage, room):
+        self._chapter3_d1_free()
+        operations = (
+            ("D3", "d_valve", "打開排水輪"),
+            ("D2", "d_tank", "拾取金屬把手"),
+            ("D1", "d_sink", "裝上把手"),
+            ("D3", "d_valve", "關閉排水輪"),
+            ("D1", "d_sink", "打開水龍頭"),
+            ("D3", "d_white_door", "開啟白門"),
+        )
+        for space, object_id, action in operations[:stage]:
+            # 測試點重播和正式遊玩相同的操作
+            self.game.enter_space(space)
+            self.game.chapter3_mechanisms.operate(self.game, object_id, action)
+        self.game.enter_space(room)
+
+    def _chapter3_d2_initial(self):
+        self._chapter3_mechanism_checkpoint(0, "D2")
+
+    def _chapter3_d2_drained(self):
+        self._chapter3_mechanism_checkpoint(1, "D2")
+
+    def _chapter3_d2_handle(self):
+        self._chapter3_mechanism_checkpoint(2, "D2")
+
+    def _chapter3_d1_installed(self):
+        self._chapter3_mechanism_checkpoint(3, "D1")
+
+    def _chapter3_before_power(self):
+        self._chapter3_mechanism_checkpoint(4, "D1")
+
+    def _chapter3_powered(self):
+        self._chapter3_mechanism_checkpoint(5, "D1")
+
+    def _chapter3_d3_ready(self):
+        self._chapter3_mechanism_checkpoint(5, "D3")
+
+    def _chapter3_d3_open(self):
+        self._chapter3_mechanism_checkpoint(6, "D3")
+
+    def _chapter3_scene17(self):
+        self._chapter3_d3_open()
+        self.game.add_item("photo_1")
+        self.story.chapter3.start_front_room()
+
+    def _chapter3_photo(self):
+        self._chapter3_scene17()
+        self.story.finish_dialogue_action()
+
+    def _chapter3_palm(self):
+        self._chapter3_photo()
+        self.story.chapter3.present_evidence("photo_1")
+        self.story.finish_dialogue_action()
+
+    def _chapter3_flicker(self):
+        self._chapter3_palm()
+        self.story.chapter3.present_evidence("d_palm")
+        self.story.dialogue_controller.current_index = 2
+
+    def _chapter3_scene18(self):
+        self._chapter3_flicker()
+        self.story.finish_dialogue_action()
+
+    def _chapter3_choices(self):
+        self._chapter3_scene18()
+        self.story.finish_dialogue_action()
+
+    def _chapter3_a(self):
+        self._chapter3_choices()
+        self.story.chapter3.select_branch("A")
+
+    def _chapter3_b(self):
+        self._chapter3_choices()
+        self.story.chapter3.select_branch("B")
+
+    def _chapter3_c(self):
+        self._chapter3_choices()
+        self.story.chapter3.select_branch("C")

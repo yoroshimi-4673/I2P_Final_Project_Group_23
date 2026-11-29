@@ -1,5 +1,6 @@
 """Save, load, and play-time management."""
 
+from dataclasses import asdict
 import json
 import math
 import time
@@ -7,6 +8,8 @@ from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from managers.chapter3_mechanisms import Chapter3Mechanisms, ROOMS
+from managers.chapter3_story import SNAPSHOT_DICTS, SNAPSHOT_LISTS
 from game_states import CHOICE, DIALOGUE, GAME_OVER, PASSWORD, SPACE, SUCCESS
 
 
@@ -64,6 +67,30 @@ def _read_slot(path):
     for value in (data.get("play_time", 0), data.get("save_metadata", {}).get("play_time", 0)):
         if type(value) not in (int, float) or not 0 <= value <= 2**53 or not math.isfinite(value):
             raise ValueError("Invalid play time")
+    retry = data.get("chapter3_retry")
+    if retry is not None:
+        if not isinstance(retry, dict):
+            raise ValueError("Invalid chapter three checkpoint")
+        progress, timer, state = retry.get("progress"), retry.get("collapse"), retry.get("mechanisms")
+        if (retry.get("scene") != "scene_18_choice" or retry.get("choice_id") != "scene_18_choice"
+                or type(retry.get("gm_trial")) is not bool or not isinstance(progress, dict)
+                or any(not isinstance(progress.get(key), list) for key in SNAPSHOT_LISTS)
+                or any(not isinstance(progress.get(key), dict) for key in SNAPSHOT_DICTS)
+                or not isinstance(timer, dict) or type(timer.get("paused")) is not bool
+                or type(timer.get("remaining")) not in (int, float) or not 0 <= timer["remaining"] <= 2**31
+                or not isinstance(state, dict) or set(state) != set(asdict(Chapter3Mechanisms()))
+                or any(type(state[key]) is not bool for key in ("drain_open", "tank_drained", "tap_open"))
+                or type(state.get("explore_seconds")) not in (int, float)
+                or not 0 <= state["explore_seconds"] <= 2**53):
+            raise ValueError("Invalid chapter three checkpoint")
+    mechanisms = data.get("chapter3_mechanisms")
+    if mechanisms is not None:
+        keys = ("drain_open", "tank_drained", "tap_open")
+        if (not isinstance(mechanisms, dict)
+                or any(type(mechanisms.get(key)) is not bool for key in keys)
+                or type(mechanisms.get("explore_seconds")) not in (int, float)
+                or not 0 <= mechanisms["explore_seconds"] <= 2**53):
+            raise ValueError("Invalid chapter three mechanisms")
     collapse = data.get("collapse")
     if collapse is not None and (
         not isinstance(collapse, dict)
@@ -321,6 +348,10 @@ def save_game(
         )
     }
 }
+    if game.chapter3_retry is not None:
+        save_data["chapter3_retry"] = game.chapter3_retry
+    if game.current_space in ROOMS or game.has_event("d_white_door_opened"):
+        save_data["chapter3_mechanisms"] = asdict(game.chapter3_mechanisms)
     if game.collapse.remaining is not None:
         save_data["collapse"] = {"remaining": game.collapse.remaining, "paused": game.collapse.paused}
     if session is not None:
@@ -503,6 +534,13 @@ def load_game(
         # selected_item可由目前格子重新取得
         hotbar_controller.selected_item = None
 
+    # 舊病房存檔沿用未操作的安全初始狀態
+    game.chapter3_retry = save_data.get("chapter3_retry")
+    game.chapter3_trial = False
+    mechanisms = save_data.get("chapter3_mechanisms", {})
+    game.chapter3_mechanisms = Chapter3Mechanisms(
+        **{key: mechanisms[key] for key in asdict(Chapter3Mechanisms()) if key in mechanisms}
+    )
     collapse = save_data.get("collapse")
     game.collapse.remaining = None
     game.collapse.paused = True

@@ -249,6 +249,8 @@ class ChoiceController:
                         ""
                     ),
 
+                    "asset": option_data.get("asset"),
+
                     "target_space": option_data.get(
                         "target_space"
                     )

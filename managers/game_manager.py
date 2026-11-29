@@ -2,10 +2,14 @@ import time
 
 from game_states import DIALOGUE, SPACE
 from managers.collapse_countdown import CollapseCountdown
+from managers.chapter3_mechanisms import Chapter3Mechanisms
 
 
 class GameManager:
     def __init__(self):
+        self.chapter3_retry = None
+        self.chapter3_trial = False
+        self.chapter3_mechanisms = Chapter3Mechanisms()
         self.collapse = CollapseCountdown()  # 重開遊戲時重建倒數狀態
         self.game_state = DIALOGUE  # 記錄目前所處的主要遊戲狀態
         self.current_scene = "intro"  # 記錄目前正在進行的劇情階段
@@ -154,6 +158,9 @@ class GameManager:
     # ======== New Game ======== #
 
     def reset_game(self):  # 將所有遊戲狀態重新恢復成全新遊戲
+        self.chapter3_retry = None
+        self.chapter3_trial = False
+        self.chapter3_mechanisms = Chapter3Mechanisms()
         self.collapse = CollapseCountdown()
         self.reset_generation += 1
         self.game_state = DIALOGUE

@@ -698,6 +698,8 @@ class InteractionUI:
             "container": self.draw_container,
             "searchable": self.draw_searchable,
             "inspectable": self.draw_inspectable,
+            "chapter_mechanism": self.draw_chapter_mechanism,
+            "story_evidence": self.draw_story_evidence,
             "rift": self.draw_rift,
             "password": self.draw_password,
             "dial_password": self.draw_dial_password,
@@ -910,6 +912,94 @@ class InteractionUI:
     # Inspectable
     # ========================================================
 
+    def open_story_evidence(self, item_id):
+        self.mode = "story_evidence"
+        self.current_object_id = item_id
+        self.photo_side = "front"
+
+    def draw_story_evidence(self, screen, mouse_pos):
+        item = self.current_object_id
+        palm = item == "d_palm"
+        owned = self.game.has_item(item)
+        root = "assets/素材庫/第三章/UI/"
+        if palm and owned:
+            path = root + "出示掌心.png"
+            art = self.game_ui.load_image(path)
+            if art is not None:
+                area = self.draw_modal_base(screen, width=700, height=200, show_panel=False)
+                bounds = self.game_ui.get_fitted_image_rect(art, area)
+                self.game_ui.draw_asset(screen, path, bounds)
+                # 完整掌心面板沿用圖中出示按鈕
+                sx, sy = bounds.width / art.get_width(), bounds.height / art.get_height()
+                return {"present": pygame.Rect(bounds.x + round(709 * sx), bounds.y + round(150 * sy),
+                                                round(139 * sx), round(46 * sy))}
+        modal = self.draw_modal_base(screen, width=540, height=350)
+        if not owned:
+            self.draw_multiline_text(screen, "缺少必要證據，請讀取備有該道具的進度。",
+                                     modal.x + 25, modal.y + 30, modal.width - 50)
+            return {}
+
+        if palm:
+            self.draw_multiline_text(screen, self.objects[item]["description"],
+                                     modal.x + 25, modal.y + 30, modal.width - 50)
+        else:
+            asset_key = "ui_asset" if self.photo_side == "front" else "ui_back_asset"
+            self.game_ui.draw_item_asset(screen, item, modal.inflate(-48, -86).move(0, -24), asset_key=asset_key)
+        area = pygame.Rect(modal.right - 205, modal.bottom - 64, 180, 48)
+        label = "給他看掌心" if palm else "給他看照片"
+        path = root + f"獨立元件/chapter-evidence_{label}.png"
+        art = self.game_ui.load_image(path)
+        if art is not None:
+            present = self.game_ui.get_fitted_image_rect(art, area)
+            self.game_ui.draw_asset(screen, path, present)
+        else:
+            present = area
+            self.game_ui.draw_button(screen, label, present, present.collidepoint(mouse_pos))
+        buttons = {"present": present}
+        if not palm:
+            flip = pygame.Rect(modal.x + 25, present.y, 115, present.height)
+            self.game_ui.draw_button(screen, "翻面", flip, flip.collidepoint(mouse_pos))
+            buttons["flip"] = flip
+        return buttons
+
+    def open_chapter_mechanism(self, object_id):
+        self.current_object_id = object_id
+        self.mode = "chapter_mechanism"
+        text, action, full_panel = self.game.chapter3_mechanisms.view(self.game, object_id)
+        self.result = {"name": self.objects[object_id]["name"], "description": text,
+                       "action": action, "full_panel": full_panel}
+
+    def draw_chapter_mechanism(self, screen, mouse_pos):
+        if self.result["full_panel"]:
+            buttons = self.draw_object_panel_asset(screen)
+            if buttons is not None:
+                return buttons
+
+        modal = self.draw_modal_base(screen, width=520, height=290)
+        name = self.game_ui.font_large.render(self.result["name"], True, (255, 220, 140))
+        screen.blit(name, (modal.x + 25, modal.y + 20))
+        text_left = modal.x + 25
+        obj = self.objects[self.current_object_id]
+        panel = self.game_ui.load_image(obj.get("panel_asset"))
+        if panel is not None:
+            # 動態版本取用正式面板內的物件圖示
+            icon = panel.subsurface((130, 193, 158, 156))
+            box = pygame.Rect(text_left, modal.y + 79, 98, 98)
+            fitted = self.game_ui.scale_image_to_fit(icon, box)
+            screen.blit(fitted, fitted.get_rect(center=box.center))
+            text_left = box.right + 15
+        self.draw_multiline_text(screen, self.result["description"], text_left, modal.y + 84,
+                                 modal.right - 25 - text_left)
+        back = pygame.Rect(modal.x + 25, modal.bottom - 60, 120, 38)
+        self.game_ui.draw_button(screen, "返回", back, back.collidepoint(mouse_pos))
+        buttons = {"back": back}
+        if action := self.result["action"]:
+            operate = pygame.Rect(modal.right - 185, back.y, 160, back.height)
+            if not (action == "打開排水輪" and self.game_ui.draw_asset(screen, obj.get("operate_asset"), operate)):
+                self.game_ui.draw_button(screen, action, operate, operate.collidepoint(mouse_pos))
+            buttons["operate"] = operate
+        return buttons
+
     def draw_object_panel_asset(self, screen):
         obj = self.objects.get(self.current_object_id, {})
         panel = self.game_ui.load_image(obj.get("panel_asset"))
@@ -929,7 +1019,10 @@ class InteractionUI:
         close = control_rect((598, 119, 41, 40))
         back = control_rect(obj["panel_back"])
         if self.mode != "rift":
-            return {"back": back, "panel_close": close}
+            buttons = {"back": back, "panel_close": close}
+            if self.mode == "chapter_mechanism" and self.result["action"] and "panel_operate" in obj:
+                buttons["operate"] = control_rect(obj["panel_operate"])
+            return buttons
         enter = control_rect(obj["panel_enter"])
         if self.result["status"] != "rift_available":
             self.game_ui.draw_button(screen, "尚未開放", enter, False, enabled=False)

@@ -38,5 +38,24 @@
             "d1_cabinet",
             "d1_bed"
         ]
+    },
+    "D2": {
+        "name": "空間 D2",
+        "objects": [
+            "d_tank",
+            "d_wheel",
+            "d_drain",
+            "d2_cabinet",
+            "d2_pipe"
+        ]
+    },
+    "D3": {
+        "name": "空間 D3",
+        "objects": [
+            "d_valve",
+            "d_white_door",
+            "d3_door_rift",
+            "d3_valve_rift"
+        ]
     }
 }

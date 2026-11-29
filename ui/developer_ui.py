@@ -33,8 +33,11 @@ class DeveloperUI:
             buttons[category] = rect
             self._row(screen, rect, category, category == controller.category, mouse_pos)
 
+        columns = 2 if len(controller.presets) > 13 else 1
+        rows = (len(controller.presets) + columns - 1) // columns
         for index, (preset_id, label) in enumerate(controller.presets):
-            rect = self._rect(screen, 218, 105 + index * 33, 550, 29)
+            column, row = divmod(index, rows)
+            rect = self._rect(screen, 218 + column * 278, 105 + row * 32, 550 // columns - 4, 28)
             buttons[preset_id] = rect
             self._row(screen, rect, label, index == controller.focused_index, mouse_pos)
 

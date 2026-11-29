@@ -5,6 +5,8 @@ from pathlib import Path
 import pygame
 
 from ui.codex_ui import CodexUI
+from managers.chapter3_mechanisms import ROOMS
+from managers.chapter3_story import EVIDENCE, HANDOFFS
 from controllers.frame_sequence import BRIDGE_BACKGROUND, make_bridge_sequence
 
 from ui.dialogue_ui import (
@@ -459,13 +461,18 @@ def draw_t7_power_outage_overlay(surface):
 def draw_dialogue_background(
     surface,
     mouse_pos,
-    draw_player=True
+    draw_player=True,
+    flicker_elapsed=None
 ):
     """依目前場景繪製背景，Dialogue Box再獨立疊上。"""
 
     dialogue_id = (
         dialogue_controller.dialogue_id
     )
+
+    if dialogue_id and (dialogue_id.startswith(("scene_17", "scene_18")) or dialogue_id in HANDOFFS):
+        game_ui.draw_chapter3_cinematic(surface, dialogue_id, flicker_elapsed)
+        return
 
     if dialogue_id == "scene_15":
         surface.fill((12, 18, 25))
@@ -792,6 +799,7 @@ ui_screen = UI_MENU  # 記錄目前主要顯示的UI頁面
 gm_selected_chapter = 1  # 記錄 GM 跳關目前選擇的章節頁籤
 gm_trial_mode = False  # 試玩模式旗標（不寫入存檔）
 bridge_animation = make_bridge_sequence()
+flicker_elapsed = None
 gm_skip_buttons = {}
 ending_codex_buttons = {}
 
@@ -858,6 +866,8 @@ def finish_dialogue_and_open_ready_puzzle():
 
     pending_puzzle_id = story_manager.pending_puzzle_id
     action = story_manager.finish_dialogue_action()
+    if action == "chapter3_evidence":
+        interaction_controller.sync_chapter3_evidence()
     if action == "chapter_2_end" and not gm_trial_mode:
         save_controller.autosave_active_slot(screen.get_size())
     if action == "complete_puzzle":
@@ -927,6 +937,9 @@ def apply_developer_preset(preset_id):
     hotbar_controller.reset()
     if developer_controller.apply_preset(preset_id):
         gm_trial_mode = True  # 開發測試點沿用試玩存檔限制
+        scene = developer_controller.game.current_scene
+        if scene and scene.startswith(("scene_17", "scene_18")):
+            interaction_controller.sync_chapter3_evidence()
         last_player_space = None
         last_gameplay_frame = None
         ui_screen = UI_GAME
@@ -956,6 +969,7 @@ def jump_to_gm_stage(stage_id):
     if stage_id.startswith(("chapter2_", "chapter3_")):
         # 選單與開發工具共用章節前置狀態
         developer_controller.apply_preset(stage_id, gm=True)
+        interaction_controller.sync_chapter3_evidence()
         return
     if stage_id == "ch1_intro":
         return
@@ -1102,7 +1116,14 @@ def restore_loaded_session(session):
     last_player_space = game.current_space if session["has_player_position"] else None
     last_gameplay_frame = None
 
-    if game.game_state == DIALOGUE:
+    if game.current_scene in ("scene_17_evidence_photo", "scene_17_evidence_palm",
+                               "chapter_3_count_pending", "chapter_3_bad_end_pending"):
+        story_manager.chapter3.set_node(game.current_scene)
+        if game.current_scene.startswith("scene_17_evidence_"):
+            interaction_controller.sync_chapter3_evidence()
+    elif game.current_scene == "chapter_3_front_room_pending":
+        story_manager.chapter3.start_front_room()
+    elif game.game_state == DIALOGUE:
         dialogue = session.get("dialogue")
         if dialogue and dialogue["id"] == "scene_15":
             story_manager.start_scene_15()  # 讀取數字橋時由起點重新播放
@@ -1117,10 +1138,22 @@ def restore_loaded_session(session):
         else:
             story_manager.start_dialogue("intro", after_action="start_first_choice")
     elif game.game_state == CHOICE:
-        story_manager.start_first_choice()
+        if game.current_scene == "scene_18_choice":
+            story_manager.chapter3.show_choice()
+        else:
+            story_manager.start_first_choice()
 
     ui_screen = UI_GAME
     ui_overlay = None
+
+
+def retry_chapter3():
+    global gm_trial_mode, ui_overlay
+    if story_manager.chapter3.restore_retry():
+        reset_gameplay_ui()
+        hotbar_controller.reset()
+        gm_trial_mode = game.chapter3_trial  # 重試保留試玩模式的存檔限制
+        ui_overlay = None
 
 
 def handle_save_action(action):
@@ -1429,6 +1462,7 @@ while running:
     settings_button_rect = None
 
     skip_dialogue_button_rect = None
+    chapter3_retry_rect = None
     dialogue_has_hud = False
 
     codex_buttons = {}
@@ -1855,12 +1889,18 @@ while running:
 
     if game.game_state != DIALOGUE or dialogue_controller.dialogue_id != "scene_15" or dialogue_controller.current_index == 0:
         bridge_animation.reset()
-    if (
-        can_navigate_scene()
-        and ui_layout["spaces"].get(game.current_space, {}).get("hud", {}).get("collapse")
-        and game.collapse.update(dt)
-    ):
-        game.complete_event("collapse_countdown_expired")
+    if (ui_screen == UI_GAME and game.current_scene == "scene_17_truth"
+            and dialogue_controller.current_index >= 2):
+        if flicker_elapsed is None:
+            flicker_elapsed = 0.0
+        elif ui_overlay is None:
+            flicker_elapsed += dt
+    else:
+        flicker_elapsed = None
+    if can_navigate_scene() and game.current_space in ROOMS:
+        game.chapter3_mechanisms.update_exploration(game, dt)
+        if game.collapse.update(dt):
+            game.complete_event("collapse_countdown_expired")
 
     if ui_screen == UI_GAME and ui_overlay is None:
         interaction_controller.finish_interaction_sequence()
@@ -1955,7 +1995,10 @@ while running:
 
             dialogue_has_hud = draw_dialogue_background(
                 screen, mouse_pos, draw_player=not hide_player_this_frame,
+                flicker_elapsed=flicker_elapsed,
             )
+            if label := HANDOFFS.get(game.current_scene):
+                chapter3_retry_rect = game_ui.draw_chapter3_handoff(screen, mouse_pos, label)
 
 
         # ----------------------------------------------------
@@ -1964,19 +2007,20 @@ while running:
 
         elif game.game_state == CHOICE:
 
-            choice_data = story_manager.dialogues.get(choice_controller.choice_id, {})  # 讀取目前選擇場景的版面資料
-            if not game_ui.draw_background_asset(screen, choice_data.get("background")):
-                game_ui.draw_room_307(screen)  # 無背景素材時沿用病房畫面
-
-            choice_rects = (
-                draw_choice_panel(
+            if choice_controller.choice_id == "scene_18_choice":
+                game_ui.draw_chapter3_cinematic(screen, "scene_18_choice")
+                choice_rects = game_ui.draw_chapter3_choices(screen, mouse_pos, choice_controller)
+            else:
+                choice_data = story_manager.dialogues.get(choice_controller.choice_id, {})
+                if not game_ui.draw_background_asset(screen, choice_data.get("background")):
+                    game_ui.draw_room_307(screen)
+                choice_rects = draw_choice_panel(
                     screen,
                     choice_controller,
                     game_ui.font_large,
                     game_ui.font_ui,
                     mouse_pos
                 )
-            )
 
             settings_button_rect = (
                 game_ui.draw_settings_button(
@@ -2184,7 +2228,7 @@ while running:
                     hotbar_controller.selected_slot,
                     hotbar_controller.offset,
                     mouse_pos,
-                    top=space_hud_buttons["_sidebar_hotbar_top"] if game.current_space == "D1" else None,
+                    top=space_hud_buttons["_sidebar_hotbar_top"] if game.current_space in ROOMS else None,
                 )
 
 
@@ -2193,14 +2237,17 @@ while running:
             dialogue_area = game_ui.get_space_available_rect(screen.get_size()) if dialogue_has_hud else None
             line = dialogue_controller.get_current_line() or {}
             if (
-                interaction_ui.mode != "item_notification"
+                game.current_scene not in EVIDENCE and game.current_scene not in HANDOFFS
+                and interaction_ui.mode != "item_notification"
                 and (dialogue_controller.dialogue_id != "intro" or not line.get("hide_dialogue_box", False))
             ):
                 draw_dialogue_box(
                     screen, dialogue_controller, game_ui.font_ui, game_ui.font_ui, area=dialogue_area,
                 )
 
-            if interaction_ui.mode != "item_notification":
+            if (interaction_ui.mode != "item_notification"
+                    and game.current_scene not in EVIDENCE and game.current_scene not in HANDOFFS
+                    and not (game.current_scene or "").startswith("scene_17")):
                 skip_dialogue_button_rect = game_ui.draw_skip_dialogue_button(
                     screen, mouse_pos, has_hud=dialogue_has_hud,
                 )
@@ -2429,12 +2476,18 @@ while running:
             # Interaction優先於所有底層遊戲點擊
             # =================================================
 
-            if interaction_ui.is_open():
+            if (interaction_ui.mode == "story_evidence" and settings_button_rect
+                    and settings_button_rect.collidepoint(mouse_pos)):
+                ui_overlay = "settings"  # 可讀取其他進度但不略過證據
+            elif interaction_ui.is_open():
 
                 interaction_controller.handle_click(
                     interaction_buttons,
                     mouse_pos
                 )
+                if game.current_scene == "scene_17":
+                    pressed_keys.clear()
+                    navigation_controller.cancel()
 
 
             # =================================================
@@ -2461,7 +2514,9 @@ while running:
 
             elif game.game_state == DIALOGUE:
 
-                if (
+                if chapter3_retry_rect and chapter3_retry_rect.collidepoint(mouse_pos):
+                    retry_chapter3()
+                elif (
                     skip_dialogue_button_rect is not None
                     and skip_dialogue_button_rect.collidepoint(mouse_pos)
                 ):

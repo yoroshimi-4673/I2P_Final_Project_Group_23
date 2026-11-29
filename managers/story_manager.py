@@ -1,3 +1,4 @@
+from managers.chapter3_story import Chapter3Story
 from game_states import (
     DIALOGUE,
     CHOICE,
@@ -24,6 +25,7 @@ class StoryManager:
         self.dialogue_controller = dialogue_controller
         self.choice_controller = choice_controller
         self.dialogues = dialogues
+        self.chapter3 = Chapter3Story(self)
 
         self.chapter2_space_scenes = {
             "CH2_CORRIDOR": "scene_09_corridor",
@@ -101,6 +103,10 @@ class StoryManager:
         selected_option
     ):
         """播放玩家選擇之後的結果文字。"""
+
+        if self.game.current_scene == "scene_18_choice":
+            self.chapter3.select_branch(selected_option["id"])
+            return
 
         self.pending_target_space = (
             selected_option.get(
@@ -815,6 +821,19 @@ class StoryManager:
         elif action == "finish_chapter2":
             self.finish_chapter2()
             return "chapter_2_end"
+
+        elif action in ("chapter3_require_photo", "chapter3_require_palm"):
+            self.chapter3.set_node("scene_17_evidence_photo" if action.endswith("photo") else "scene_17_evidence_palm")
+            return "chapter3_evidence"
+
+        elif action == "chapter3_arrival":
+            self.chapter3.play("scene_18", "chapter3_choice")
+
+        elif action == "chapter3_choice":
+            self.chapter3.show_choice()
+
+        elif action in ("chapter3_count", "chapter3_bad_end"):
+            self.chapter3.set_node("chapter_3_count_pending" if action == "chapter3_count" else "chapter_3_bad_end_pending")
 
         elif action == "start_scene_16":
             self.start_scene_16()

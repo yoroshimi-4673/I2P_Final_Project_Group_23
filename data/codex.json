@@ -27,7 +27,7 @@
         {
             "id": "chapter_3",
             "title": "Chapter 3",
-            "items": ["d_palm"]
+            "items": ["d_palm", "d_handle"]
         }
     ]
 }

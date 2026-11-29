@@ -548,5 +548,94 @@
         "description": "汗水暈開了其餘墨跡。只有七還看得清楚。",
         "ui_asset": "assets/素材庫/第三章/UI/出示掌心.png",
         "ui_asset_crop": [30, 27, 135, 105]
+    },
+    "d_tank": {
+        "name": "水槽",
+        "type": "inspectable",
+        "description": "水槽是滿的，水底有金屬反光。現在太深，伸手也夠不到。",
+        "panel_asset": "assets/素材庫/第三章/UI/水槽.png",
+        "panel_back": [
+            548,
+            368,
+            91,
+            46
+        ]
+    },
+    "d_wheel": {
+        "name": "水車與發電機",
+        "type": "inspectable",
+        "description": "水車停著。標籤寫著「水流經過時，才會發電」。電線通往 D1 和 D3。",
+        "panel_asset": "assets/素材庫/第三章/UI/水車與發電機.png",
+        "panel_back": [
+            548,
+            368,
+            91,
+            46
+        ]
+    },
+    "d_drain": {
+        "name": "排水口與鐵鏈",
+        "type": "inspectable",
+        "description": "排水口封著。一條鐵鏈穿牆通往 D3。"
+    },
+    "d_valve": {
+        "name": "排水輪",
+        "type": "inspectable",
+        "description": "排水輪現在是「關」。牆上標著「↓ D2」。",
+        "panel_asset": "assets/素材庫/第三章/UI/排水輪.png",
+        "panel_back": [
+            400,
+            368,
+            92,
+            46
+        ],
+        "panel_operate": [
+            497,
+            366,
+            145,
+            51
+        ],
+        "operate_asset": "assets/素材庫/第三章/UI/獨立元件/chapter-mechanism_打開排水輪.png"
+    },
+    "d_white_door": {
+        "name": "白色的門",
+        "type": "inspectable",
+        "description": "面板閃了一下又滅掉。還沒有電。",
+        "panel_asset": "assets/素材庫/第三章/UI/白色的門.png",
+        "panel_back": [
+            548,
+            368,
+            91,
+            46
+        ]
+    },
+    "d_handle": {
+        "name": "金屬把手",
+        "type": "item",
+        "description": "從 D2 的水槽底找到的把手。尺寸正好合乎 D1 的水龍頭。"
+    },
+    "d2_cabinet": {
+        "name": "配電櫃裂隙",
+        "type": "rift",
+        "target_space": "D1",
+        "description": "裂隙通往 D1。"
+    },
+    "d2_pipe": {
+        "name": "天花板管道",
+        "type": "rift",
+        "target_space": "D3",
+        "description": "裂隙通往 D3。"
+    },
+    "d3_door_rift": {
+        "name": "門邊空氣裂隙",
+        "type": "rift",
+        "target_space": "D1",
+        "description": "裂隙通往 D1。"
+    },
+    "d3_valve_rift": {
+        "name": "牆壁裂縫",
+        "type": "rift",
+        "target_space": "D2",
+        "description": "裂隙通往 D2。"
     }
 }

@@ -108,7 +108,7 @@ class Chapter3FlowTests(unittest.TestCase):
                     nav.update_player(.02, set(), obstacles, polygon, viewport, data["object_rects"], regions)
                 ui_controller.open_object.assert_called_once_with(object_id)
 
-    def test_d1_panels_and_absent_rifts(self):
+    def test_d1_panels_and_two_way_rifts(self):
         f = self.f
         f.story.start_scene_16()
         f.finish()
@@ -119,16 +119,20 @@ class Chapter3FlowTests(unittest.TestCase):
             self.assertIn("back", f.ui.draw(self.screen, (-1, -1)))
             f.interaction.handle_key(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
             self.assertFalse(f.ui.is_open())
-        for key, target in (("d1_cabinet", "D2"), ("d1_bed", "D3")):
+        for key, target, reverse in (("d1_cabinet", "D2", "d2_cabinet"), ("d1_bed", "D3", "d3_door_rift")):
             f.interaction.open_object(key)
             self.assertEqual(f.ui.result["target_space"], target)
-            self.assertEqual(f.ui.result["status"], "invalid_target")
+            self.assertEqual(f.ui.result["status"], "rift_available")
+            buttons = f.ui.draw(self.screen, (-1, -1))
+            f.interaction.handle_click(buttons, buttons["enter"].center)
+            self.assertEqual(self.game.current_space, target)
+            self.assertEqual(f.interaction.pending_entry_rift, key)
+
+            f.interaction.open_object(reverse)
             buttons = f.ui.draw(self.screen, (-1, -1))
             f.interaction.handle_click(buttons, buttons["enter"].center)
             self.assertEqual(self.game.current_space, "D1")
-            closer = buttons.get("panel_close", buttons["cancel"])
-            f.interaction.handle_click(buttons, closer.center)
-            self.assertFalse(f.ui.is_open())
+            self.assertEqual(f.interaction.pending_entry_rift, reverse)
         f.ui.open_object("d_palm")
         self.assertIn("七", f.ui.result["description"])
 

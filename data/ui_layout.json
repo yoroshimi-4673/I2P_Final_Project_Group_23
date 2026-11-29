@@ -518,7 +518,337 @@
                     402
                 ]
             ],
-            "entry_spawns": {}
+            "entry_spawns": {
+                "d2_cabinet": {"center": [699, 323], "direction": 2},
+                "d3_door_rift": {"center": [613, 463], "direction": 2}
+            }
+        },
+        "D2": {
+            "background": {
+                "asset": "assets/素材庫/第三章/地圖/D2_機房.png",
+                "variants": {
+                    "d_power_ready": "assets/素材庫/第三章/地圖/D2_機房_空水槽通電.png",
+                    "d_tank_empty_taken": "assets/素材庫/第三章/地圖/D2_機房_排空取走把手.png",
+                    "d_tank_drained": "assets/素材庫/第三章/地圖/D2_機房_排空.png"
+                }
+            },
+            "hud": {
+                "chapter": "第三章",
+                "room_title": "機房",
+                "objective": "看看水槽裡有什麼，並找出水車怎麼發電。",
+                "collapse": true
+            },
+            "player": {
+                "x": 371,
+                "y": 424,
+                "width": 80,
+                "height": 96,
+                "center": [
+                    411,
+                    472
+                ],
+                "direction": 2
+            },
+            "objects": {
+                "d_tank": {
+                    "x": 170,
+                    "y": 254,
+                    "width": 60,
+                    "height": 38,
+                    "render_mode": "background"
+                },
+                "d_wheel": {
+                    "x": 465,
+                    "y": 248,
+                    "width": 52,
+                    "height": 38,
+                    "render_mode": "background"
+                },
+                "d_drain": {
+                    "x": 196,
+                    "y": 315,
+                    "width": 46,
+                    "height": 38,
+                    "render_mode": "background"
+                },
+                "d2_cabinet": {
+                    "x": 684,
+                    "y": 241,
+                    "width": 53,
+                    "height": 38,
+                    "render_mode": "background"
+                },
+                "d2_pipe": {
+                    "x": 317,
+                    "y": 205,
+                    "width": 53,
+                    "height": 38,
+                    "render_mode": "background"
+                }
+            },
+            "collision_zones": {
+                "tank": {
+                    "x": 72,
+                    "y": 182,
+                    "width": 290,
+                    "height": 102,
+                    "interaction_object": "d_tank"
+                },
+                "wheel": {
+                    "x": 391,
+                    "y": 180,
+                    "width": 175,
+                    "height": 108,
+                    "interaction_object": "d_wheel"
+                },
+                "cabinet": {
+                    "x": 681,
+                    "y": 177,
+                    "width": 74,
+                    "height": 80,
+                    "interaction_object": "d2_cabinet"
+                }
+            },
+            "walkable_polygon": [
+                [
+                    30,
+                    290
+                ],
+                [
+                    66,
+                    290
+                ],
+                [
+                    66,
+                    319
+                ],
+                [
+                    92,
+                    319
+                ],
+                [
+                    92,
+                    311
+                ],
+                [
+                    369,
+                    311
+                ],
+                [
+                    369,
+                    276
+                ],
+                [
+                    386,
+                    275
+                ],
+                [
+                    386,
+                    304
+                ],
+                [
+                    657,
+                    304
+                ],
+                [
+                    657,
+                    276
+                ],
+                [
+                    676,
+                    276
+                ],
+                [
+                    766,
+                    276
+                ],
+                [
+                    786,
+                    574
+                ],
+                [
+                    23,
+                    571
+                ]
+            ],
+            "entry_spawns": {
+                "d1_cabinet": {
+                    "center": [
+                        692,
+                        323
+                    ],
+                    "direction": 2
+                },
+                "d3_valve_rift": {
+                    "center": [
+                        334,
+                        326
+                    ],
+                    "direction": 2
+                }
+            }
+        },
+        "D3": {
+            "background": {
+                "asset": "assets/素材庫/第三章/地圖/D3_走廊.png",
+                "variants": {
+                    "d_power_ready": "assets/素材庫/第三章/地圖/D3_走廊_通電.png"
+                }
+            },
+            "hud": {
+                "chapter": "第三章",
+                "room_title": "走廊",
+                "objective": "設法讓白色的門通電。",
+                "collapse": true
+            },
+            "player": {
+                "x": 371,
+                "y": 424,
+                "width": 80,
+                "height": 96,
+                "center": [
+                    411,
+                    472
+                ],
+                "direction": 2
+            },
+            "objects": {
+                "d_valve": {
+                    "x": 142,
+                    "y": 213,
+                    "width": 45,
+                    "height": 38,
+                    "render_mode": "background"
+                },
+                "d_white_door": {
+                    "x": 365,
+                    "y": 215,
+                    "width": 75,
+                    "height": 38,
+                    "render_mode": "background"
+                },
+                "d3_door_rift": {
+                    "x": 664,
+                    "y": 239,
+                    "width": 49,
+                    "height": 38,
+                    "render_mode": "background"
+                },
+                "d3_valve_rift": {
+                    "x": 73,
+                    "y": 414,
+                    "width": 52,
+                    "height": 38,
+                    "render_mode": "background"
+                }
+            },
+            "collision_zones": {},
+            "walkable_polygon": [
+                [
+                    58,
+                    255
+                ],
+                [
+                    126,
+                    255
+                ],
+                [
+                    141,
+                    256
+                ],
+                [
+                    141,
+                    259
+                ],
+                [
+                    158,
+                    259
+                ],
+                [
+                    158,
+                    256
+                ],
+                [
+                    649,
+                    256
+                ],
+                [
+                    649,
+                    233
+                ],
+                [
+                    747,
+                    233
+                ],
+                [
+                    772,
+                    391
+                ],
+                [
+                    772,
+                    565
+                ],
+                [
+                    759,
+                    565
+                ],
+                [
+                    759,
+                    572
+                ],
+                [
+                    44,
+                    572
+                ],
+                [
+                    44,
+                    565
+                ],
+                [
+                    29,
+                    565
+                ],
+                [
+                    29,
+                    505
+                ],
+                [
+                    108,
+                    505
+                ],
+                [
+                    108,
+                    523
+                ],
+                [
+                    122,
+                    523
+                ],
+                [
+                    122,
+                    376
+                ],
+                [
+                    26,
+                    376
+                ]
+            ],
+            "entry_spawns": {
+                "d1_bed": {
+                    "center": [
+                        665,
+                        319
+                    ],
+                    "direction": 2
+                },
+                "d2_pipe": {
+                    "center": [
+                        146,
+                        437
+                    ],
+                    "direction": 3
+                }
+            }
         },
         "A": {
             "hud": {"chapter": "第一章", "room_title": "病房"},
