@@ -2033,7 +2033,9 @@ class InteractionUI:
     ):
         """繪製新物品取得通知。"""
 
-        description = self.notification.get("display_description")
+        description = self.notification.get(
+            "display_description", self.notification.get("description")
+        )
         modal = self.draw_modal_base(
             screen,
             width=460 if description else 380,

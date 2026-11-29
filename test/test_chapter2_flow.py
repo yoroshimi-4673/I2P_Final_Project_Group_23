@@ -587,7 +587,10 @@ class Chapter2FlowTests(unittest.TestCase):
         self.click("t0_pillow")
         self.click("yes")
         self.assertEqual((self.ui.mode, self.ui.notification["item_id"]), ("item_notification", "t0_diary_page_2"))
-        self.click("ok")
+        with patch.object(self.ui, "draw_multiline_text", wraps=self.ui.draw_multiline_text) as draw_text:
+            self.click("ok")
+            draw_text.assert_called_once()
+            self.assertEqual(draw_text.call_args.args[1], self.objects["t0_diary_page_2"]["description"])
         self.assertEqual(self.ui.mode, "container")
         self.ui.close()
         self.assertTrue(g.has_item("t0_diary_page_2"))
@@ -973,10 +976,12 @@ class Chapter2FlowTests(unittest.TestCase):
     def test_exploration_click_blocks_open_ui_and_uses_resized_object_geometry(self):
         self.game.enter_space("A")
         surface = pygame.Surface((1024, 768))
+        viewport_rect = self.game_ui.get_space_viewport_rect(surface)
+        viewport = self.game_ui.get_space_viewport_surface(surface)
         manager = MapManager(self.layout, self.game_ui, self.game)
-        data = manager.build_space_runtime_data("A", surface)
+        data = manager.build_space_runtime_data("A", viewport)
         player = Player(0, 0)
-        manager.place_player(player, "A", surface)
+        manager.place_player(player, "A", viewport)
         targets = InteractionTargetManager(self.layout, self.game_ui, self.game)
         navigation = NavigationController(
             PathfindingManager(self.game_ui), player, self.game, targets, self.interaction
@@ -984,14 +989,17 @@ class Chapter2FlowTests(unittest.TestCase):
         namespace = {
             "game": self.game, "ui_screen": "game", "UI_GAME": "game", "SPACE": SPACE,
             "ui_overlay": None, "interaction_ui": self.ui,
+            "space_hud_buttons": {}, "game_ui": self.game_ui,
             "polygon_editor_controller": types.SimpleNamespace(active=False),
             "navigation_controller": navigation, "handle_hotbar_click": Mock(return_value=False),
         }
         home_function("can_navigate_scene", namespace)
         click = home_function("handle_exploration_click", namespace)
         rects, regions = data["object_rects"], data["interaction_rects"]
+        target_rect = rects["floor_rift_A"]
         args = (
-            rects["floor_rift_A"].center, surface, list(data["collision_rects"].values()),
+            target_rect.move(viewport_rect.x, viewport_rect.y).center,
+            surface, list(data["collision_rects"].values()),
             data["walkable_polygon"], rects, regions, None, False,
         )
         with patch.object(self.interaction, "open_object", wraps=self.interaction.open_object) as open_object:
@@ -1012,7 +1020,8 @@ class Chapter2FlowTests(unittest.TestCase):
             self.assertIsNone(navigation.pending_interaction)
             open_object.assert_not_called()
         self.ui.close()
-        original_center = manager.get_object_rects("A", self.screen)["floor_rift_A"].center
+        original_viewport = self.game_ui.get_space_viewport_surface(self.screen)
+        original_center = manager.get_object_rects("A", original_viewport)["floor_rift_A"].center
         self.assertFalse(rects["floor_rift_A"].collidepoint(original_center))
         click(*args)
         self.assertEqual(navigation.pending_interaction, ("A", "floor_rift_A"))
@@ -1169,8 +1178,9 @@ class Chapter2FlowTests(unittest.TestCase):
             self.assertEqual(corrected[0] * 3, corrected[1] * 4)
 
     def test_dialogue_background_can_hide_player_without_hiding_space(self):
-        player = Mock()
-        game_ui = Mock()
+        player = Mock(rect=pygame.Rect(32, 48, 20, 20))
+        game_ui = Mock(wraps=self.game_ui)
+        game_ui.draw_space = Mock()
         self.game.enter_space("T0")
         draw = home_function("draw_dialogue_background", {
             "game": self.game, "game_ui": game_ui, "player": player,
