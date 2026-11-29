@@ -498,132 +498,255 @@ class GameUI:
             self.draw_button(screen, label, rect, rect.collidepoint(mouse_pos))
         return buttons
 
+    def _draw_menu_icon(self, screen, icon_type, rect, color):
+        """在尚未放入外部圖示素材時，繪製主選單按鈕內建向量小圖示。"""
+        pass
+
+    def _draw_styled_menu_button(
+        self,
+        screen,
+        text,
+        rect,
+        hovered=False,
+        bg_color=(28, 42, 42),
+        border_color=(82, 112, 110),
+        text_color=(228, 238, 236),
+        icon_type=None,
+        icon_asset=None,
+        enabled=True
+    ):
+        """繪製深色科幻懸疑風格的主選單按鈕。"""
+        if not enabled:
+            fill = (24, 32, 34)
+            border = (56, 72, 72)
+            fg = (115, 130, 128)
+        elif hovered:
+            fill = (
+                min(bg_color[0] + 18, 255),
+                min(bg_color[1] + 22, 255),
+                min(bg_color[2] + 22, 255)
+            )
+            border = (145, 225, 185)
+            fg = (255, 255, 255)
+        else:
+            fill = bg_color
+            border = border_color
+            fg = text_color
+
+        panel = pygame.Surface(rect.size, pygame.SRCALPHA)
+        panel.fill((*fill, 225))
+        screen.blit(panel, rect.topleft)
+        pygame.draw.rect(screen, border, rect, width=1, border_radius=3)
+
+        font = self.font_small if rect.height <= 34 else self.font_ui
+        text_surf = font.render(text, True, fg)
+
+        has_icon = icon_type is not None or icon_asset is not None
+        icon_size = 18
+        gap = 8 if has_icon else 0
+        total_w = (icon_size if has_icon else 0) + gap + text_surf.get_width()
+        start_x = rect.centerx - total_w // 2
+
+        if has_icon:
+            icon_rect = pygame.Rect(start_x, rect.centery - icon_size // 2, icon_size, icon_size)
+            if not (icon_asset and self.draw_asset(screen, icon_asset, icon_rect)):
+                self._draw_menu_icon(screen, icon_type, icon_rect, fg)
+            start_x += icon_size + gap
+
+        screen.blit(text_surf, (start_x, rect.centery - text_surf.get_height() // 2))
+
     def draw_main_menu(
         self,
         screen,
-        mouse_pos
+        mouse_pos,
+        sound_enabled=True
     ):
-        """繪製遊戲主選單。"""
+        """繪製《數到100》主選單畫面。"""
+        screen_width, screen_height = screen.get_size()
+        screen.fill((14, 22, 24))
 
-        screen_width, screen_height = (
-            screen.get_size()
-        )
+        # 1. 頂部工具列高度
+        topbar_h = max(44, self.scale_y(screen, 48))
+        content_rect = pygame.Rect(0, topbar_h, screen_width, screen_height - topbar_h)
 
-        screen.fill(
-            (22, 23, 31)
-        )
-
-        title_surface = self.font_title.render(
-            "數到100",
-            True,
-            (245, 245, 250)
-        )
-
-        screen.blit(
-            title_surface,
-            title_surface.get_rect(
-                center=(
-                    screen_width // 2,
-                    110
-                )
+        # 2. 主視覺背景圖（之後把圖放進 assets/素材庫/主選單/menu_bg.png 就會自動顯示）
+        bg_image = self.load_image("assets/素材庫/主選單/menu_bg.png")
+        if bg_image is not None and content_rect.height > 0:
+            iw, ih = bg_image.get_size()
+            scale = max(content_rect.width / iw, content_rect.height / ih)
+            scaled_w = max(1, int(iw * scale))
+            scaled_h = max(1, int(ih * scale))
+            scaled_bg = pygame.transform.smoothscale(bg_image, (scaled_w, scaled_h))
+            bg_pos = (
+                content_rect.centerx - scaled_w // 2,
+                content_rect.centery - scaled_h // 2
             )
+            screen.blit(scaled_bg, bg_pos)
+        else:
+            pygame.draw.rect(screen, (18, 28, 30), content_rect)
+            glow_x = int(screen_width * 0.72)
+            glow_rect = pygame.Rect(glow_x - 70, topbar_h + 40, 140, content_rect.height - 80)
+            pygame.draw.rect(screen, (26, 46, 44), glow_rect)
+            pygame.draw.rect(screen, (52, 88, 82), glow_rect, width=1)
+
+        # 3. 左側漸層暗幕
+        gradient_w = int(screen_width * 0.62)
+        if gradient_w > 0 and content_rect.height > 0:
+            grad_strip = pygame.Surface((gradient_w, 1), pygame.SRCALPHA)
+            for gx in range(gradient_w):
+                ratio = 1.0 - (gx / gradient_w)
+                alpha = int(215 * (ratio ** 1.35))
+                grad_strip.set_at((gx, 0), (10, 16, 18, alpha))
+            grad_overlay = pygame.transform.scale(grad_strip, (gradient_w, content_rect.height))
+            screen.blit(grad_overlay, content_rect.topleft)
+
+        pygame.draw.rect(screen, (58, 82, 82), content_rect.inflate(-8, -8), width=1)
+
+        # 4. 頂部導覽列
+        pygame.draw.rect(screen, (13, 20, 22), (0, 0, screen_width, topbar_h))
+        pygame.draw.line(screen, (55, 78, 78), (0, topbar_h - 1), (screen_width, topbar_h - 1), 1)
+
+        logo_box = pygame.Rect(16, (topbar_h - 26) // 2, 26, 26)
+        pygame.draw.rect(screen, (28, 44, 44), logo_box, border_radius=3)
+        pygame.draw.rect(screen, (88, 130, 125), logo_box, width=1, border_radius=3)
+        if not self.draw_asset(screen, "assets/素材庫/主選單/logo_icon.png", logo_box.inflate(-4, -4)):
+            self._draw_menu_icon(screen, "start", logo_box, (155, 240, 195))
+
+        mini_title = self.font_small.render("數到100", True, (235, 242, 240))
+        mini_sub = pygame.font.SysFont("consolas", 11).render("C O U N T   T O   1 0 0", True, (135, 165, 160))
+        screen.blit(mini_title, (logo_box.right + 10, topbar_h // 2 - 15))
+        screen.blit(mini_sub, (logo_box.right + 10, topbar_h // 2 + 3))
+
+        top_btn_h = 28
+        top_btn_y = (topbar_h - top_btn_h) // 2
+        settings_rect = pygame.Rect(screen_width - 96, top_btn_y, 80, top_btn_h)
+        sound_rect = pygame.Rect(settings_rect.x - 108, top_btn_y, 100, top_btn_h)
+
+        sound_label = "音效開啟" if sound_enabled else "音效關閉"
+        sound_asset = (
+            "assets/素材庫/主選單/icon_sound_on.png"
+            if sound_enabled
+            else "assets/素材庫/主選單/icon_sound_off.png"
+        )
+        self._draw_styled_menu_button(
+            screen,
+            sound_label,
+            sound_rect,
+            hovered=sound_rect.collidepoint(mouse_pos),
+            bg_color=(24, 38, 38),
+            border_color=(75, 105, 102),
+            text_color=(165, 225, 195) if sound_enabled else (175, 185, 185),
+            icon_type="sound",
+            icon_asset=sound_asset
         )
 
-        button_width = 190
-        button_height = 44
-
-        button_x = (
-            screen_width // 2
-            - button_width // 2
+        self._draw_styled_menu_button(
+            screen,
+            "設定",
+            settings_rect,
+            hovered=settings_rect.collidepoint(mouse_pos),
+            bg_color=(24, 38, 38),
+            border_color=(75, 105, 102),
+            icon_type="settings",
+            icon_asset="assets/素材庫/主選單/icon_settings.png"
         )
 
-        start_y = 190
-        gap = 58
+        # 5. 左側主標題與劇情標語區塊
+        left_x = self.scale_x(screen, 62)
+        tag_y = topbar_h + self.scale_y(screen, 52)
+
+        pygame.draw.lines(
+            screen,
+            (110, 150, 145),
+            False,
+            [(left_x, tag_y + 14), (left_x, tag_y), (left_x + 14, tag_y)],
+            width=1
+        )
+        tag_surf = self.font_small.render("劇 情 探 索 解 謎", True, (165, 195, 190))
+        screen.blit(tag_surf, (left_x + 22, tag_y - 3))
+
+        hero_font_size = max(44, self.scale_y(screen, 64))
+        hero_font = pygame.font.SysFont("microsoftjhenghei", hero_font_size, bold=True)
+        title_y = tag_y + self.scale_y(screen, 26)
+
+        part1 = hero_font.render("數到", True, (242, 246, 245))
+        part2 = hero_font.render("100", True, (158, 242, 196))
+        screen.blit(part1, (left_x, title_y))
+        screen.blit(part2, (left_x + part1.get_width() + 2, title_y))
+
+        sub_y = title_y + part1.get_height() + self.scale_y(screen, 8)
+        eng_font = pygame.font.SysFont("consolas", max(14, self.scale_y(screen, 17)), bold=True)
+        eng_surf = eng_font.render("C O U N T   T O   1 0 0", True, (195, 210, 208))
+        screen.blit(eng_surf, (left_x + 2, sub_y))
+
+        lore_y = sub_y + eng_surf.get_height() + self.scale_y(screen, 22)
+        lore_lines = [
+            "一扇門，三個時間。",
+            "黎琛循著女兒的聲音，走向 307 病房。"
+        ]
+        for idx, line in enumerate(lore_lines):
+            lore_surf = self.font_small.render(line, True, (185, 200, 198))
+            screen.blit(lore_surf, (left_x + 2, lore_y + idx * self.scale_y(screen, 26)))
+
+        # 6. 左下方功能按鈕群
+        btn_y1 = lore_y + self.scale_y(screen, 74)
+        btn_w = max(108, self.scale_x(screen, 118))
+        btn_h = max(36, self.scale_y(screen, 40))
+        btn_gap_x = max(10, self.scale_x(screen, 12))
+        btn_gap_y = max(10, self.scale_y(screen, 12))
 
         buttons = {
-            "start": pygame.Rect(
-                button_x,
-                start_y,
-                button_width,
-                button_height
-            ),
-
-            "codex": pygame.Rect(
-                button_x,
-                start_y + gap,
-                button_width,
-                button_height
-            ),
-
-            "settings": pygame.Rect(
-                button_x,
-                start_y + gap * 2,
-                button_width,
-                button_height
-            ),
-
-            "exit": pygame.Rect(
-                button_x,
-                start_y + gap * 3,
-                button_width,
-                button_height
-            )
+            "sound": sound_rect,
+            "settings": settings_rect,
+            "start": pygame.Rect(left_x, btn_y1, btn_w, btn_h),
+            "load": pygame.Rect(left_x + (btn_w + btn_gap_x), btn_y1, btn_w, btn_h),
+            "gm_skip": pygame.Rect(left_x + (btn_w + btn_gap_x) * 2, btn_y1, btn_w, btn_h),
+            "codex": pygame.Rect(left_x, btn_y1 + btn_h + btn_gap_y, btn_w, btn_h),
         }
 
-        self.draw_button(
+        self._draw_styled_menu_button(
             screen,
             "開始遊戲",
             buttons["start"],
-            buttons["start"].collidepoint(
-                mouse_pos
-            )
+            hovered=buttons["start"].collidepoint(mouse_pos),
+            bg_color=(82, 58, 34),
+            border_color=(175, 132, 82),
+            text_color=(250, 238, 215),
+            icon_type="start",
+            icon_asset="assets/素材庫/主選單/icon_start.png"
         )
 
-        self.draw_button(
+        self._draw_styled_menu_button(
             screen,
-            "圖鑑",
+            "讀取進度",
+            buttons["load"],
+            hovered=buttons["load"].collidepoint(mouse_pos),
+            bg_color=(26, 40, 40),
+            border_color=(76, 106, 104),
+            icon_type="load",
+            icon_asset="assets/素材庫/主選單/icon_load.png"
+        )
+
+        self._draw_styled_menu_button(
+            screen,
+            "GM 跳關",
+            buttons["gm_skip"],
+            hovered=buttons["gm_skip"].collidepoint(mouse_pos),
+            bg_color=(26, 40, 40),
+            border_color=(76, 106, 104),
+            icon_type="gm",
+            icon_asset="assets/素材庫/主選單/icon_gm.png"
+        )
+
+        self._draw_styled_menu_button(
+            screen,
+            "結局圖鑑",
             buttons["codex"],
-            buttons["codex"].collidepoint(
-                mouse_pos
-            )
-        )
-
-        self.draw_button(
-            screen,
-            "設定",
-            buttons["settings"],
-            buttons["settings"].collidepoint(
-                mouse_pos
-            )
-        )
-
-        self.draw_button(
-            screen,
-            "退出遊戲",
-            buttons["exit"],
-            buttons["exit"].collidepoint(
-                mouse_pos
-            ),
-            bg_color=(100, 55, 60)
-        )
-
-        version_surface = self.font_small.render(
-            "Prototype v0.1",
-            True,
-            (130, 130, 140)
-        )
-
-        screen.blit(
-            version_surface,
-            (
-                screen_width
-                - version_surface.get_width()
-                - 15,
-
-                screen_height
-                - version_surface.get_height()
-                - 12
-            )
+            hovered=buttons["codex"].collidepoint(mouse_pos),
+            bg_color=(26, 40, 40),
+            border_color=(76, 106, 104),
+            icon_type="codex",
+            icon_asset="assets/素材庫/主選單/icon_codex.png"
         )
 
         return buttons
@@ -735,210 +858,379 @@ class GameUI:
 
 
     # ========================================================
-    # Settings Button
+    # Space Layout & HUD（雙欄式探索介面）
     # ========================================================
 
-    def get_settings_button_rect(
-        self,
-        screen
-    ):
-        """取得設定按鈕位置。"""
+    def get_space_viewport_rect(self, screen):
+        """計算左側探索視窗框的螢幕區域。"""
+        sw, sh = screen.get_size()
+        topbar_h = max(44, self.scale_y(screen, 48))
+        subbar_h = max(46, self.scale_y(screen, 50))
+        margin = max(10, self.scale_x(screen, 12))
+        sidebar_w = max(230, int(sw * 0.30))
 
-        layout_data = self.ui_layout[
-            "hud"
-        ]["settings_button"]
+        top = topbar_h + subbar_h + margin
+        width = max(200, sw - sidebar_w - margin * 3)
+        height = max(160, sh - top - margin)
+        return pygame.Rect(margin, top, width, height)
 
-        return self.scale_rect(
-            screen,
-            layout_data
-        )
+    def get_space_viewport_surface(self, screen):
+        """取得左側探索視窗的子畫布。"""
+        rect = self.get_space_viewport_rect(screen).clip(screen.get_rect())
+        if rect.width <= 0 or rect.height <= 0:
+            return screen
+        return screen.subsurface(rect)
 
+    def get_sidebar_rect(self, screen):
+        """計算右側資訊與道具欄面板區域。"""
+        vp = self.get_space_viewport_rect(screen)
+        margin = max(10, self.scale_x(screen, 12))
+        sw = screen.get_width()
+        return pygame.Rect(vp.right + margin, vp.top, max(180, sw - vp.right - margin * 2), vp.height)
 
-    def draw_settings_button(
-        self,
-        screen,
-        mouse_pos
-    ):
-        """繪製遊戲中的設定按鈕。"""
+    def get_settings_button_rect(self, screen):
+        """取得頂部設定按鈕位置。"""
+        sw = screen.get_width()
+        topbar_h = max(44, self.scale_y(screen, 48))
+        btn_h = 28
+        return pygame.Rect(sw - 96, (topbar_h - btn_h) // 2, 80, btn_h)
 
-        rect = self.get_settings_button_rect(
-            screen
-        )
-
-        self.draw_button(
+    def draw_settings_button(self, screen, mouse_pos):
+        """繪製非探索畫面（對話、選項）右上角的設定按鈕。"""
+        rect = self.get_settings_button_rect(screen)
+        self._draw_styled_menu_button(
             screen,
             "設定",
             rect,
-            rect.collidepoint(
-                mouse_pos
-            ),
-            bg_color=(70, 70, 90)
+            hovered=rect.collidepoint(mouse_pos),
+            bg_color=(24, 38, 38),
+            border_color=(75, 105, 102),
+            icon_type="settings",
+            icon_asset="assets/素材庫/主選單/icon_settings.png"
         )
-
         return rect
 
+    def draw_skip_dialogue_button(self, screen, mouse_pos, has_hud=False):
+        """在劇情對話畫面右上角繪製「跳過劇情」按鈕（位於設定按鈕左側）。"""
+        settings_rect = self.get_settings_button_rect(screen)
+        btn_w = 112
+        rect = pygame.Rect(
+            settings_rect.x - btn_w - 10,
+            settings_rect.y,
+            btn_w,
+            settings_rect.height
+        )
+        self._draw_styled_menu_button(
+            screen,
+            "跳過劇情 >>",
+            rect,
+            hovered=rect.collidepoint(mouse_pos),
+            bg_color=(20, 30, 34),
+            border_color=(115, 165, 160),
+            text_color=(230, 245, 240)
+        )
+        return rect
 
-    # ========================================================
-    # Space HUD
-    # ========================================================
+    def get_space_display_name(self, space_id):
+        """回傳顯示在上方副標題與右側「位置」欄的空間名稱。"""
+        display_names = {
+            "CH2_CORRIDOR": "白色通道",
+            "T0": "T+0 ・ 現在",
+            "T7": "T+7 ・ 未來",
+            "T3": "T-3 ・ 過去",
+        }
+        if space_id in display_names:
+            return display_names[space_id]
+        return self.levels.get(space_id, {}).get("name", f"空間 {space_id}")
+
+    def get_space_objective_text(self, game):
+        """回傳右側面板「目前目標」的劇情探索指引。"""
+        default_objectives = {
+            "A": "調查病床周圍，尋找空間異變的線索。",
+            "B": "搜索工作檯與周邊環境，收集殘留線索。",
+            "C": "確認三個空間的數字線索，解開出口門密碼。",
+            "CH2_CORRIDOR": "調查時間終端機，確認三個時間的通行條件。",
+            "T0": "調查床邊、書桌和窗台，找出病房留下的線索。",
+            "T7": "接通電路，恢復病房的照明。",
+            "T3": "聽聽黎念說過的話，找出她要找的盒子。"
+        }
+        return default_objectives.get(game.current_space, "探索周圍環境，尋找離開的線索。")
 
     def get_current_tutorial_text(self, game):
-        """依序回傳目前階段的新手教學文字（共 4 步）；全部完成則回傳 None。"""
-        if game.current_space not in ("A", "B", "C"):
+        """依序回傳五階段新手教學提示；全部完成或切換至下個空間則回傳 None。"""
+        if game.current_space not in ("A", "B", "C") or game.has_event("tutorial_closed"):
             return None
 
         if not game.has_event("tutorial_move_done"):
-            return "【操作提示 1/4】\n使用 WASD 鍵或點擊地板移動"
+            return "【操作提示 1/5】\n使用 WASD 鍵或點擊地板移動"
+
+        if not game.has_event("tutorial_marker_done"):
+            return "【操作提示 2/5】\n點擊上方「互動標記」可切換顯示所有可互動物件位置\n（關閉時靠近才顯示）"
 
         if not game.has_event("tutorial_interact_done"):
-            return "【操作提示 2/4】\n靠近物件時，按 [E] 鍵進行調查"
+            return "【操作提示 3/5】\n靠近物件時，按 [E] 鍵進行調查"
 
         if len(game.inventory) > 0 and not game.has_event("tutorial_hotbar_done"):
-            return "【操作提示 3/4】\n點擊下方道具欄或按 Enter 鍵\n檢視物品"
+            return "【操作提示 4/5】\n點擊右側道具欄或按 Enter 鍵\n檢視物品"
 
         if game.has_event("tutorial_hotbar_done") and not game.has_event("tutorial_codex_done"):
-            return "【操作提示 4/4】\n點擊左上角「設定」開啟「圖鑑」\n查看已收集的物品"
+            return "【操作提示 5/5】\n點擊「道具圖鑑」\n查看已收集的物品"
 
         return None
 
     def draw_tutorial_hint(self, screen, game):
-        """在右上角繪製半透明連貫新手教學框。"""
+        """將新手教學提示框繪製在右側面板下方的空白區域。"""
         hint_text = self.get_current_tutorial_text(game)
         if not hint_text:
             return
 
-        lines = hint_text.split("\n")
-        layout = dict(self.ui_layout.get("hud", {}).get(
-            "tutorial_box",
-            {"x": 530, "y": 20, "width": 250, "height": 76}
-        ))
-        layout["height"] = max(layout.get("height", 76), 24 + len(lines) * 24)
-        box_rect = self.scale_rect(screen, layout)
+        sb_rect = self.get_sidebar_rect(screen)
+        pad = 14
+
+        visible_slots = self.ui_layout["hotbar"].get("visible_slots", 5)
+        inner_w = sb_rect.width - pad * 2
+        slot_size = max(34, (inner_w - 6 * (visible_slots - 1)) // visible_slots)
+        top_y = sb_rect.y + 195 + slot_size + 12 + 34 + 14
+        avail_h = sb_rect.bottom - pad - top_y
+        if avail_h < 56:
+            return
+
+        from ui.dialogue_ui import wrap_text
+        raw_lines = hint_text.split("\n")
+        wrapped_lines = []
+        for idx, raw in enumerate(raw_lines):
+            if idx == 0:
+                wrapped_lines.append(raw)
+            else:
+                wrapped_lines.extend(wrap_text(raw, self.font_small, inner_w - 20))
+
+        line_gap = 21
+        box_h = min(avail_h, 20 + len(wrapped_lines) * line_gap)
+        box_rect = pygame.Rect(sb_rect.x + pad, top_y, inner_w, box_h)
 
         panel = pygame.Surface(box_rect.size, pygame.SRCALPHA)
-        panel.fill((18, 22, 30, 205))
+        panel.fill((22, 34, 36, 235))
         screen.blit(panel, box_rect.topleft)
-        pygame.draw.rect(screen, (140, 175, 220), box_rect, width=2, border_radius=8)
+        pygame.draw.rect(screen, (95, 155, 145), box_rect, width=1, border_radius=4)
 
-        padding_x = self.scale_x(screen, 12)
-        padding_y = self.scale_y(screen, 10)
-        line_gap = self.scale_y(screen, 24)
+        cur_y = box_rect.y + 10
+        for idx, line in enumerate(wrapped_lines):
+            if cur_y + line_gap > box_rect.bottom - 4:
+                break
+            color = (255, 225, 130) if idx == 0 else (230, 240, 238)
+            txt_surf = self.font_small.render(line, True, color)
+            screen.blit(txt_surf, (box_rect.x + 10, cur_y))
+            cur_y += line_gap
 
-        for idx, line in enumerate(lines):
-            color = (255, 225, 130) if idx == 0 else (240, 244, 250)
-            text_surf = self.font_small.render(line, True, color)
-            screen.blit(
-                text_surf,
-                (box_rect.left + padding_x, box_rect.top + padding_y + idx * line_gap)
-            )
+    def draw_interaction_markers(
+        self,
+        viewport_surface,
+        game,
+        object_rects,
+        player=None,
+        interaction_rects=None,
+        show_all=True
+    ):
+        """開啟時顯示全部可互動物件準星；關閉時僅在角色靠近物件才顯示。"""
+        space_objects = self.ui_layout.get("spaces", {}).get(game.current_space, {}).get("objects", {})
+        for obj_id, rect in object_rects.items():
+            obj_layout = space_objects.get(obj_id, {})
+            req_event = obj_layout.get("visible_after_event")
+            if req_event and not game.has_event(req_event):
+                continue
+
+            if not show_all:
+                if player is None:
+                    continue
+                inter_rect = (interaction_rects or {}).get(obj_id, rect)
+                # 關閉狀態下，角色進入互動範圍外擴 70px 內才顯示準星
+                if not inter_rect.inflate(70, 70).colliderect(player.rect):
+                    continue
+
+            cx, cy = rect.center
+            box = pygame.Rect(cx - 12, cy - 12, 24, 24)
+            bg = pygame.Surface(box.size, pygame.SRCALPHA)
+            bg.fill((16, 28, 30, 210))
+            viewport_surface.blit(bg, box.topleft)
+            pygame.draw.rect(viewport_surface, (130, 225, 190), box, width=1, border_radius=3)
+            pygame.draw.circle(viewport_surface, (155, 240, 200), (cx, cy), 5, width=1)
+            pygame.draw.line(viewport_surface, (155, 240, 200), (cx - 8, cy), (cx + 8, cy), 1)
+            pygame.draw.line(viewport_surface, (155, 240, 200), (cx, cy - 8), (cx, cy + 8), 1)
 
     def draw_space_hud(
         self,
         screen,
-        game
+        game,
+        mouse_pos=(0, 0),
+        sound_enabled=True,
+        show_markers=True
     ):
-        """顯示目前空間名稱與收斂率。"""
+        """繪製探索畫面的頂部雙層導覽列、視窗外框與右側資訊面板。"""
+        sw, sh = screen.get_size()
+        topbar_h = max(44, self.scale_y(screen, 48))
+        subbar_h = max(46, self.scale_y(screen, 50))
+        margin = max(10, self.scale_x(screen, 12))
 
-        if game.current_space is None:
-            return
+        hud_buttons = {}
 
-        current_level = self.levels.get(
-            game.current_space
-        )
+        # 1. 最頂層導覽列
+        pygame.draw.rect(screen, (13, 20, 22), (0, 0, sw, topbar_h))
+        pygame.draw.line(screen, (55, 78, 78), (0, topbar_h - 1), (sw, topbar_h - 1), 1)
 
-        if current_level is None:
-            return
+        logo_box = pygame.Rect(16, (topbar_h - 26) // 2, 26, 26)
+        pygame.draw.rect(screen, (28, 44, 44), logo_box, border_radius=3)
+        pygame.draw.rect(screen, (88, 130, 125), logo_box, width=1, border_radius=3)
+        if not self.draw_asset(screen, "assets/素材庫/主選單/logo_icon.png", logo_box.inflate(-4, -4)):
+            self._draw_menu_icon(screen, "start", logo_box, (155, 240, 195))
 
-        # 依照片劇情事件顯示更新收斂率
-        if game.has_event("photo_back_seen"):
-            updated_rates = {"A": 81, "B": 55, "C": 37}
-            if game.current_space in updated_rates:
-                current_level = dict(current_level)
-                current_level["convergence_rate"] = updated_rates[game.current_space]
+        mini_title = self.font_small.render("數到100", True, (235, 242, 240))
+        mini_sub = pygame.font.SysFont("consolas", 11).render("C O U N T   T O   1 0 0", True, (135, 165, 160))
+        screen.blit(mini_title, (logo_box.right + 10, topbar_h // 2 - 15))
+        screen.blit(mini_sub, (logo_box.right + 10, topbar_h // 2 + 3))
 
-        hud_data = self.ui_layout[
-            "hud"
-        ]["space_info"]
+        top_btn_h = 28
+        top_btn_y = (topbar_h - top_btn_h) // 2
+        settings_rect = pygame.Rect(sw - 96, top_btn_y, 80, top_btn_h)
+        sound_rect = pygame.Rect(settings_rect.x - 108, top_btn_y, 100, top_btn_h)
 
-        hud_rect = self.scale_rect(
+        self._draw_styled_menu_button(
             screen,
-            hud_data
+            "音效開啟" if sound_enabled else "音效關閉",
+            sound_rect,
+            hovered=sound_rect.collidepoint(mouse_pos),
+            bg_color=(24, 38, 38),
+            border_color=(75, 105, 102),
+            text_color=(165, 225, 195) if sound_enabled else (175, 185, 185),
+            icon_type="sound"
         )
-
-        hud_surface = pygame.Surface(
-            (
-                hud_rect.width,
-                hud_rect.height
-            ),
-            pygame.SRCALPHA
+        self._draw_styled_menu_button(
+            screen,
+            "設定",
+            settings_rect,
+            hovered=settings_rect.collidepoint(mouse_pos),
+            bg_color=(24, 38, 38),
+            border_color=(75, 105, 102),
+            icon_type="settings"
         )
+        hud_buttons["sound"] = sound_rect
+        hud_buttons["settings"] = settings_rect
 
-        hud_surface.fill(
-            (15, 15, 20, 190)
+        # 2. 第二層場景標題列
+        sub_rect = pygame.Rect(margin, topbar_h + 6, sw - margin * 2, subbar_h - 6)
+        pygame.draw.rect(screen, (18, 28, 30), sub_rect, border_radius=3)
+        pygame.draw.rect(screen, (62, 88, 86), sub_rect, width=1, border_radius=3)
+
+        current_level = self.levels.get(game.current_space, {})
+        space_label = self.get_space_display_name(game.current_space)
+        chapter_tag = "第二章" if game.current_space in ("CH2_CORRIDOR", "T0", "T7", "T3") else "第一章"
+
+        badge = pygame.Rect(sub_rect.x + 12, sub_rect.centery - 14, 28, 28)
+        pygame.draw.rect(screen, (30, 48, 48), badge, border_radius=3)
+        pygame.draw.rect(screen, (95, 145, 138), badge, width=1, border_radius=3)
+        self._draw_menu_icon(screen, "start", badge, (165, 240, 200))
+
+        chap_surf = pygame.font.SysFont("microsoftjhenghei", 12).render(
+            f"{chapter_tag} ・ {space_label}", True, (150, 185, 180)
         )
-
-        screen.blit(
-            hud_surface,
-            hud_rect.topleft
+        if game.current_space == "CH2_CORRIDOR":
+            room_title = "白色通道"
+        elif game.current_space in ("T0", "T7", "T3"):
+            room_title = "307 病房"
+        else:
+            room_title = "病房"
+        room_surf = pygame.font.SysFont("microsoftjhenghei", 20, bold=True).render(
+            room_title, True, (240, 246, 244)
         )
+        screen.blit(chap_surf, (badge.right + 10, sub_rect.y + 5))
+        screen.blit(room_surf, (badge.right + 10, sub_rect.y + 20))
 
-        y = hud_rect.y + 10
+        sub_btn_h = 30
+        sub_btn_y = sub_rect.centery - sub_btn_h // 2
+        codex_rect = pygame.Rect(sub_rect.right - 116, sub_btn_y, 104, sub_btn_h)
+        marker_rect = pygame.Rect(codex_rect.x - 134, sub_btn_y, 124, sub_btn_h)
 
-        name_surface = self.font_ui.render(
-            current_level["name"],
-            True,
-            (245, 245, 245)
+        self._draw_styled_menu_button(
+            screen,
+            "互動標記:開" if show_markers else "互動標記:關",
+            marker_rect,
+            hovered=marker_rect.collidepoint(mouse_pos),
+            bg_color=(32, 66, 60) if show_markers else (20, 28, 30),
+            border_color=(135, 225, 190) if show_markers else (62, 82, 80),
+            text_color=(185, 250, 218) if show_markers else (145, 160, 160),
+            icon_type="gm"
         )
-
-        screen.blit(
-            name_surface,
-            (
-                hud_rect.x + 12,
-                y
-            )
+        self._draw_styled_menu_button(
+            screen,
+            "道具圖鑑",
+            codex_rect,
+            hovered=codex_rect.collidepoint(mouse_pos),
+            bg_color=(24, 38, 38),
+            border_color=(75, 105, 102),
+            icon_type="codex"
         )
+        hud_buttons["toggle_markers"] = marker_rect
+        hud_buttons["codex"] = codex_rect
 
-        y += 26
+        # 3. 左側遊戲視窗邊框
+        vp_rect = self.get_space_viewport_rect(screen)
+        pygame.draw.rect(screen, (68, 96, 94), vp_rect.inflate(4, 4), width=2, border_radius=3)
 
+        # 4. 右側資訊面板
+        sb_rect = self.get_sidebar_rect(screen)
+        pygame.draw.rect(screen, (18, 27, 29), sb_rect, border_radius=4)
+        pygame.draw.rect(screen, (64, 92, 90), sb_rect, width=1, border_radius=4)
+
+        pad = 14
+        cur_y = sb_rect.y + pad
+
+        obj_header = self.font_small.render("● 目前目標", True, (155, 225, 190))
+        screen.blit(obj_header, (sb_rect.x + pad, cur_y))
+        cur_y += 24
+
+        from ui.dialogue_ui import wrap_text
+        goal_text = self.get_space_objective_text(game)
+        for line in wrap_text(goal_text, self.font_small, sb_rect.width - pad * 2):
+            line_surf = self.font_small.render(line, True, (225, 235, 232))
+            screen.blit(line_surf, (sb_rect.x + pad, cur_y))
+            cur_y += 21
+
+        cur_y += 8
+
+        loc_box = pygame.Rect(sb_rect.x + pad, cur_y, sb_rect.width - pad * 2, 42)
+        pygame.draw.rect(screen, (24, 36, 38), loc_box, border_radius=3)
+        pygame.draw.rect(screen, (58, 84, 82), loc_box, width=1, border_radius=3)
+
+        loc_icon = pygame.Rect(loc_box.x + 8, loc_box.centery - 11, 22, 22)
+        pygame.draw.rect(screen, (34, 52, 52), loc_icon, border_radius=2)
+        self._draw_menu_icon(screen, "start", loc_icon, (165, 235, 195))
+
+        loc_lbl = self.font_small.render("位置", True, (150, 175, 172))
+        screen.blit(loc_lbl, (loc_icon.right + 8, loc_box.centery - loc_lbl.get_height() // 2))
+
+        rate_str = ""
         if "convergence_rate" in current_level:
+            rate = current_level["convergence_rate"]
+            if game.has_event("photo_back_seen") and game.current_space in ("A", "B", "C"):
+                rate = {"A": 81, "B": 55, "C": 37}[game.current_space]
+            rate_str = f" ({rate}%)"
 
-            rate_surface = self.font_small.render(
-                (
-                    f"收斂率："
-                    f"{current_level['convergence_rate']}%"
-                ),
-                True,
-                (225, 225, 225)
-            )
+        loc_val = pygame.font.SysFont("microsoftjhenghei", 15, bold=True).render(
+            f"{space_label}{rate_str}", True, (240, 246, 244)
+        )
+        screen.blit(loc_val, (loc_box.right - loc_val.get_width() - 10, loc_box.centery - loc_val.get_height() // 2))
 
-            screen.blit(
-                rate_surface,
-                (
-                    hud_rect.x + 12,
-                    y
-                )
-            )
+        cur_y = loc_box.bottom + 14
+        pygame.draw.line(screen, (48, 68, 68), (sb_rect.x + pad, cur_y), (sb_rect.right - pad, cur_y), 1)
+        cur_y += 12
 
-            y += 23
+        inv_title = self.font_small.render("道具欄", True, (185, 215, 210))
+        inv_count = self.font_small.render(f"{len(game.inventory)} 件", True, (145, 175, 170))
+        screen.blit(inv_title, (sb_rect.x + pad, cur_y))
+        screen.blit(inv_count, (sb_rect.right - pad - inv_count.get_width(), cur_y))
 
-        if "warning" in current_level:
-
-            warning_surface = (
-                self.font_small.render(
-                    current_level["warning"],
-                    True,
-                    (255, 180, 120)
-                )
-            )
-
-            screen.blit(
-                warning_surface,
-                (
-                    hud_rect.x + 12,
-                    y
-                )
-            )
-        self.draw_tutorial_hint(screen, game)    
+        hud_buttons["_sidebar_hotbar_top"] = cur_y + 26
+        self.draw_tutorial_hint(screen, game)
+        return hud_buttons    
 
     # ========================================================
     # Exploration
@@ -1188,220 +1480,78 @@ class GameUI:
         hotbar_offset,
         mouse_pos
     ):
-        """依照真正的game.inventory繪製Hotbar。"""
+        """在右側資訊面板內繪製道具格與檢視按鈕。"""
+        sb_rect = self.get_sidebar_rect(screen)
+        pad = 14
+        visible_slots = self.ui_layout["hotbar"].get("visible_slots", 5)
+        gap = 6
+        inner_w = sb_rect.width - pad * 2
+        slot_size = max(34, (inner_w - gap * (visible_slots - 1)) // visible_slots)
 
-        hotbar_data = self.ui_layout[
-            "hotbar"
-        ]
-
-        visible_slots = hotbar_data.get(
-            "visible_slots",
-            5
-        )
-
-        slot_size = hotbar_data.get(
-            "slot_size",
-            55
-        )
-
-        padding = hotbar_data.get(
-            "slot_padding",
-            8
-        )
-
-        bottom_margin = hotbar_data.get(
-            "bottom_margin",
-            30
-        )
-
-        show_arrows = hotbar_data.get(
-            "show_arrows",
-            True
-        )
-
-        visible_inventory = (
-            self.get_visible_inventory(
-                game,
-                hotbar_offset
-            )
-        )
-
-        total_width = (
-            visible_slots * slot_size
-            + (visible_slots - 1) * padding
-        )
-
-        if show_arrows:
-            total_width += 80
-
-        start_x = (
-            screen.get_width()
-            - total_width
-        ) // 2
-
-        start_y = (
-            screen.get_height()
-            - slot_size
-            - bottom_margin
-        )
-
-        current_x = start_x
-
-        arrow_left = None
-        arrow_right = None
-        last_offset = self.get_hotbar_max_offset(game)
-        hotbar_offset = max(0, min(hotbar_offset, last_offset))
-
-        if show_arrows:
-
-            arrow_left = pygame.Rect(
-                current_x,
-                start_y,
-                32,
-                slot_size
-            )
-
-            self.draw_button(
-                screen,
-                "◀",
-                arrow_left,
-                arrow_left.collidepoint(
-                    mouse_pos
-                ),
-                enabled=hotbar_offset > 0,
-                bg_color=(55, 55, 65)
-            )
-
-            current_x += 40
+        visible_inventory = self.get_visible_inventory(game, hotbar_offset)
+        start_x = sb_rect.x + pad
+        start_y = sb_rect.y + 195
 
         slot_rects = []
-
-        for index in range(
-            visible_slots
-        ):
-
+        for index in range(visible_slots):
             rect = pygame.Rect(
-                current_x
-                + index
-                * (slot_size + padding),
-
+                start_x + index * (slot_size + gap),
                 start_y,
                 slot_size,
                 slot_size
             )
-
+            is_selected = (index == selected_slot)
+            pygame.draw.rect(screen, (26, 38, 40), rect, border_radius=3)
             pygame.draw.rect(
                 screen,
-                (105, 105, 110),
+                (155, 235, 195) if is_selected else (64, 90, 88),
                 rect,
-                border_radius=5
+                width=2 if is_selected else 1,
+                border_radius=3
             )
 
-            if index == selected_slot:
-                border_color = (
-                    255,
-                    255,
-                    255
-                )
+            num_surf = pygame.font.SysFont("consolas", 11).render(str(index + 1), True, (130, 155, 152))
+            screen.blit(num_surf, (rect.x + 4, rect.y + 2))
 
-                border_width = 4
+            if index < len(visible_inventory):
+                item_id = visible_inventory[index]
+                item_name = self.objects.get(item_id, {}).get("name", item_id)
+                if not self.draw_item_asset(screen, item_id, rect, padding=6, game=game):
+                    txt = self.font_small.render(item_name[:3], True, (240, 245, 242))
+                    screen.blit(txt, txt.get_rect(center=rect.center))
 
-            else:
-                border_color = (
-                    55,
-                    55,
-                    60
-                )
+            slot_rects.append(rect)
 
-                border_width = 2
-
-            pygame.draw.rect(
+        selected_item_id = (
+            visible_inventory[selected_slot]
+            if 0 <= selected_slot < len(visible_inventory)
+            else None
+        )
+        inspect_rect = pygame.Rect(start_x, start_y + slot_size + 12, inner_w, 34)
+        if selected_item_id:
+            item_name = self.objects.get(selected_item_id, {}).get("name", selected_item_id)
+            self._draw_styled_menu_button(
                 screen,
-                border_color,
-                rect,
-                width=border_width,
-                border_radius=5
+                f"查看 {item_name}",
+                inspect_rect,
+                hovered=inspect_rect.collidepoint(mouse_pos),
+                bg_color=(32, 58, 56),
+                border_color=(115, 185, 165),
+                text_color=(215, 248, 232)
             )
-
-            if index < len(
-                visible_inventory
-            ):
-
-                item_id = visible_inventory[
-                    index
-                ]
-
-                item_name = self.objects.get(
-                    item_id,
-                    {}
-                ).get(
-                    "name",
-                    item_id
-                )
-
-                if not self.draw_item_asset(screen, item_id, rect, padding=8, game=game):
-                    text_surface = (
-                        self.font_small.render(
-                            item_name[:4],
-                            True,
-                            (245, 245, 245)
-                        )
-                    )
-
-                    screen.blit(
-                        text_surface,
-                        text_surface.get_rect(
-                            center=rect.center
-                        )
-                    )
-
-                number_surface = (
-                    self.font_small.render(
-                        str(index + 1),
-                        True,
-                        (40, 40, 40)
-                    )
-                )
-
-                screen.blit(
-                    number_surface,
-                    (
-                        rect.x + 4,
-                        rect.y + 2
-                    )
-                )
-
-            slot_rects.append(
-                rect
-            )
-
-        if show_arrows:
-
-            arrow_right = pygame.Rect(
-                current_x
-                + visible_slots
-                * (slot_size + padding),
-
-                start_y,
-                32,
-                slot_size
-            )
-
-            self.draw_button(
+        else:
+            self._draw_styled_menu_button(
                 screen,
-                "▶",
-                arrow_right,
-                arrow_right.collidepoint(
-                    mouse_pos
-                ),
-                enabled=hotbar_offset < last_offset,
-                bg_color=(55, 55, 65)
+                "尚無道具",
+                inspect_rect,
+                enabled=False
             )
 
         return {
             "slots": slot_rects,
-            "left": arrow_left,
-            "right": arrow_right,
+            "left": None,
+            "right": None,
+            "inspect": inspect_rect if selected_item_id else None,
             "visible_items": visible_inventory
         }
 
@@ -1709,8 +1859,8 @@ class GameUI:
         overlay.fill((0, 0, 0, 185))
         screen.blit(overlay, (0, 0))
 
-        modal_width = min(520, screen_width - 50)
-        modal_height = min(410, screen_height - 50)
+        modal_width = min(540, screen_width - 50)
+        modal_height = min(430, screen_height - 50)
         modal_rect = pygame.Rect(
             (screen_width - modal_width) // 2,
             (screen_height - modal_height) // 2,
@@ -1740,24 +1890,25 @@ class GameUI:
         screen.blit(
             title_surface,
             title_surface.get_rect(
-                center=(modal_rect.centerx, modal_rect.y + 36)
+                center=(modal_rect.centerx, modal_rect.y + 30)
             )
         )
 
         steps = [
             ("1. 角色移動", "使用 WASD 鍵，或直接點擊地板移動"),
-            ("2. 調查物件", "靠近可互動物件時，按 [E] 鍵進行調查"),
-            ("3. 檢視道具", "點擊下方道具欄（或按數字鍵 / Enter）查看物品"),
-            ("4. 圖鑑紀錄", "於設定開啟圖鑑，點擊物品卡查看詳情、ESC 返回"),
+            ("2. 互動標記", "點擊上方「互動標記」可顯示全部可互動物件（關閉時靠近才顯示）"),
+            ("3. 調查物件", "靠近可互動物件時，按 [E] 鍵進行調查"),
+            ("4. 檢視道具", "點擊右側道具欄（或按數字鍵 / Enter）查看物品"),
+            ("5. 道具圖鑑", "點擊上方「道具圖鑑」查看已收集的物品詳情"),
         ]
 
-        y = modal_rect.y + 78
+        y = modal_rect.y + 62
         for step_title, step_desc in steps:
             t_surf = self.font_ui.render(step_title, True, (150, 205, 255))
             d_surf = self.font_small.render(step_desc, True, (235, 238, 245))
             screen.blit(t_surf, (modal_rect.x + 36, y))
-            screen.blit(d_surf, (modal_rect.x + 54, y + 26))
-            y += 62
+            screen.blit(d_surf, (modal_rect.x + 54, y + 23))
+            y += 53
 
         close_rect = pygame.Rect(
             modal_rect.centerx - 70,
@@ -1774,7 +1925,356 @@ class GameUI:
         )
 
         return {"close": close_rect}
-    
+
+    # ========================================================
+    # GM 跳關畫面
+    # ========================================================
+
+    def draw_gm_skip_screen(self, screen, mouse_pos, selected_chapter=1):
+        """繪製測試模式「GM 跳關」選單畫面。"""
+        sw, sh = screen.get_size()
+        screen.fill((12, 20, 22))
+
+        margin = max(16, self.scale_x(screen, 22))
+        frame_rect = pygame.Rect(margin, margin, sw - margin * 2, sh - margin * 2)
+        pygame.draw.rect(screen, (16, 26, 28), frame_rect, border_radius=4)
+        pygame.draw.rect(screen, (62, 92, 90), frame_rect, width=1, border_radius=4)
+
+        pad_x = frame_rect.x + max(24, self.scale_x(screen, 32))
+        cur_y = frame_rect.y + max(22, self.scale_y(screen, 26))
+
+        # 1. 頂部標題區塊
+        icon_box = pygame.Rect(pad_x, cur_y, 50, 50)
+        pygame.draw.rect(screen, (24, 42, 42), icon_box, border_radius=4)
+        pygame.draw.rect(screen, (105, 165, 155), icon_box, width=1, border_radius=4)
+        self.draw_asset(screen, "assets/素材庫/主選單/icon_gm.png", icon_box.inflate(-10, -10))
+
+        sub_tag = self.font_small.render("測 試 模 式", True, (150, 185, 180))
+        title_font = pygame.font.SysFont("microsoftjhenghei", 30, bold=True)
+        title_surf = title_font.render("GM 跳關", True, (242, 248, 246))
+        screen.blit(sub_tag, (icon_box.right + 14, cur_y - 2))
+        screen.blit(title_surf, (icon_box.right + 14, cur_y + 18))
+
+        cur_y += 66
+        desc_surf = self.font_small.render(
+            "選擇關卡即可試玩。試玩進度不會寫入存檔。",
+            True,
+            (185, 205, 202)
+        )
+        screen.blit(desc_surf, (pad_x, cur_y))
+
+        # 2. 章節切換頁籤（第一章 ~ 第四章）
+        cur_y += 34
+        buttons = {"chapters": {}, "stages": [], "back": None}
+        tab_w = max(84, self.scale_x(screen, 92))
+        tab_h = 34
+        tab_gap = 10
+
+        for ch in range(1, 5):
+            tab_rect = pygame.Rect(pad_x + (ch - 1) * (tab_w + tab_gap), cur_y, tab_w, tab_h)
+            is_active = (ch == selected_chapter)
+            ch_names = {1: "第一章", 2: "第二章", 3: "第三章", 4: "第四章"}
+            self._draw_styled_menu_button(
+                screen,
+                ch_names[ch],
+                tab_rect,
+                hovered=tab_rect.collidepoint(mouse_pos),
+                bg_color=(34, 62, 58) if is_active else (22, 34, 36),
+                border_color=(135, 225, 190) if is_active else (66, 92, 90),
+                text_color=(215, 252, 232) if is_active else (175, 195, 192)
+            )
+            buttons["chapters"][ch] = tab_rect
+
+        # 3. 各章節關卡卡片資料
+        chapter_stages = {
+            1: [
+                {
+                    "id": "ch1_intro",
+                    "title": "序章",
+                    "desc": "從第一段劇情開始",
+                    "thumb": "assets/素材庫/主選單/menu_bg.png",
+                    "enabled": True
+                },
+                {
+                    "id": "ch1_space_a",
+                    "title": "空間 A · 病房",
+                    "desc": "探索起點",
+                    "thumb": self.ui_layout.get("spaces", {}).get("A", {}).get("background", {}).get("asset"),
+                    "enabled": True
+                },
+                {
+                    "id": "ch1_space_b",
+                    "title": "空間 B · 工作區",
+                    "desc": "調查工作檯",
+                    "thumb": self.ui_layout.get("spaces", {}).get("B", {}).get("background", {}).get("asset"),
+                    "enabled": True
+                },
+                {
+                    "id": "ch1_space_c",
+                    "title": "空間 C · 出口密碼",
+                    "desc": "已取得兩塊密碼碎片",
+                    "thumb": self.ui_layout.get("spaces", {}).get("C", {}).get("background", {}).get("asset"),
+                    "enabled": True
+                },
+            ],
+            2: [
+                {
+                    "id": "ch2_corridor",
+                    "title": "白色通道",
+                    "desc": "第二章開場",
+                    "thumb": self.ui_layout.get("spaces", {}).get("CH2_CORRIDOR", {}).get("background", {}).get("asset"),
+                    "enabled": True
+                },
+                {
+                    "id": "ch2_t0",
+                    "title": "T+0·現在",
+                    "desc": "調查病房內的日記與線索",
+                    "thumb": self.ui_layout.get("spaces", {}).get("T0", {}).get("background", {}).get("asset"),
+                    "enabled": True
+                },
+                {
+                    "id": "ch2_t7",
+                    "title": "T+7·未來",
+                    "desc": "尋找遺留的信件與刻痕",
+                    "thumb": self.ui_layout.get("spaces", {}).get("T7", {}).get("background", {}).get("asset"),
+                    "enabled": True
+                },
+                {
+                    "id": "ch2_t3",
+                    "title": "T-3·過去",
+                    "desc": "探索過去的病房線索",
+                    "thumb": self.ui_layout.get("spaces", {}).get("T3", {}).get("background", {}).get("asset"),
+                    "enabled": True
+                },
+            ],
+            3: [
+                {"id": "ch3_lock", "title": "第三章 · 開發中", "desc": "尚未開放試玩", "thumb": None, "enabled": False}
+            ],
+            4: [
+                {"id": "ch4_lock", "title": "第四章 · 開發中", "desc": "尚未開放試玩", "thumb": None, "enabled": False}
+            ],
+        }
+
+        # 4. 繪製 2×2 關卡卡片網格
+        cur_y += tab_h + 18
+        grid_w = frame_rect.right - 32 - pad_x
+        col_gap = 16
+        row_gap = 14
+        card_w = (grid_w - col_gap) // 2
+        card_h = max(72, self.scale_y(screen, 82))
+
+        stages = chapter_stages.get(selected_chapter, [])
+        for idx, stage in enumerate(stages):
+            col = idx % 2
+            row = idx // 2
+            card_rect = pygame.Rect(
+                pad_x + col * (card_w + col_gap),
+                cur_y + row * (card_h + row_gap),
+                card_w,
+                card_h
+            )
+            enabled = stage["enabled"]
+            hovered = enabled and card_rect.collidepoint(mouse_pos)
+
+            fill = (30, 52, 50) if hovered else ((22, 36, 38) if enabled else (18, 25, 27))
+            border = (145, 225, 190) if hovered else ((74, 108, 105) if enabled else (46, 62, 62))
+            pygame.draw.rect(screen, fill, card_rect, border_radius=4)
+            pygame.draw.rect(screen, border, card_rect, width=1, border_radius=4)
+
+            # 左側縮圖框
+            thumb_h = card_h - 16
+            thumb_w = int(thumb_h * 1.35)
+            thumb_rect = pygame.Rect(card_rect.x + 8, card_rect.y + 8, thumb_w, thumb_h)
+            pygame.draw.rect(screen, (14, 22, 24), thumb_rect, border_radius=2)
+            if not (stage["thumb"] and self.draw_asset(screen, stage["thumb"], thumb_rect)):
+                self._draw_menu_icon(screen, "start", thumb_rect, (95, 135, 130))
+            pygame.draw.rect(screen, (68, 98, 95), thumb_rect, width=1, border_radius=2)
+
+            # 右側文字
+            text_x = thumb_rect.right + 14
+            st_title = pygame.font.SysFont("microsoftjhenghei", 18, bold=True).render(
+                stage["title"],
+                True,
+                (242, 248, 246) if enabled else (120, 135, 135)
+            )
+            st_desc = self.font_small.render(
+                stage["desc"],
+                True,
+                (165, 195, 190) if enabled else (95, 110, 110)
+            )
+            screen.blit(st_title, (text_x, card_rect.y + 14))
+            screen.blit(st_desc, (text_x, card_rect.y + 42))
+
+            if enabled:
+                buttons["stages"].append((card_rect, stage["id"]))
+
+        # 5. 右下角「返回」按鈕
+        back_w = 104
+        back_h = 38
+        back_rect = pygame.Rect(
+            frame_rect.right - 32 - back_w,
+            frame_rect.bottom - 22 - back_h,
+            back_w,
+            back_h
+        )
+        self._draw_styled_menu_button(
+            screen,
+            "返回",
+            back_rect,
+            hovered=back_rect.collidepoint(mouse_pos),
+            bg_color=(24, 38, 38),
+            border_color=(78, 108, 105),
+            icon_type="load",
+            icon_asset="assets/素材庫/主選單/icon_back.png"
+        )
+        buttons["back"] = back_rect
+
+        return buttons
+
+    # ========================================================
+    # 結局圖鑑畫面
+    # ========================================================
+
+    def _draw_lock_icon(self, screen, rect):
+        """繪製未解鎖結局卡片左側的紅鎖頭圖示。"""
+        cx, cy = rect.center
+        # 鎖環（銀灰色圓弧）
+        shackle_rect = pygame.Rect(cx - 7, cy - 12, 14, 14)
+        pygame.draw.arc(screen, (150, 162, 165), shackle_rect, 0, 3.1416, 3)
+        pygame.draw.line(screen, (150, 162, 165), (shackle_rect.left + 1, cy - 5), (shackle_rect.left + 1, cy - 1), 3)
+        pygame.draw.line(screen, (150, 162, 165), (shackle_rect.right - 2, cy - 5), (shackle_rect.right - 2, cy - 1), 3)
+        # 鎖身（暗紅色方塊）
+        body_rect = pygame.Rect(cx - 10, cy - 2, 20, 16)
+        pygame.draw.rect(screen, (135, 58, 62), body_rect, border_radius=3)
+        pygame.draw.rect(screen, (185, 90, 95), body_rect, width=1, border_radius=3)
+        # 鎖孔
+        pygame.draw.circle(screen, (42, 20, 22), (cx, cy + 5), 2)
+        pygame.draw.line(screen, (42, 20, 22), (cx, cy + 5), (cx, cy + 10), 2)
+
+    def draw_ending_codex_screen(self, screen, game, mouse_pos):
+        """繪製主選單「結局圖鑑」畫面（無右上角按鈕）。"""
+        sw, sh = screen.get_size()
+        screen.fill((12, 20, 22))
+
+        margin = max(16, self.scale_x(screen, 22))
+        frame_rect = pygame.Rect(margin, margin, sw - margin * 2, sh - margin * 2)
+        pygame.draw.rect(screen, (16, 26, 28), frame_rect, border_radius=4)
+        pygame.draw.rect(screen, (62, 92, 90), frame_rect, width=1, border_radius=4)
+
+        pad_x = frame_rect.x + max(24, self.scale_x(screen, 32))
+        cur_y = frame_rect.y + max(22, self.scale_y(screen, 26))
+
+        # 5 個結局定義（可依實際劇情事件名稱調整 event 欄位）
+        endings = [
+            {"id": "ending_1", "event": "ending_1_unlocked", "title": "結局一 · 永恆封鎖", "desc": "空間 C 徹底關閉，時間停滯於 307 病房。"},
+            {"id": "ending_2", "event": "ending_2_unlocked", "title": "結局二 · 錯位迴圈", "desc": "未能校準時間錨點，再次回到白色通道。"},
+            {"id": "ending_3", "event": "ending_3_unlocked", "title": "結局三 · 殘響", "desc": "聽見了黎念的聲音，卻沒能趕上最後一刻。"},
+            {"id": "ending_4", "event": "ending_4_unlocked", "title": "結局四 · 代價", "desc": "以自身時間為代價，換取過去的改寫。"},
+            {"id": "ending_5", "event": "ending_5_unlocked", "title": "結局五 · 數到 100", "desc": "跨越三個時間，在 307 病房重逢。"},
+        ]
+
+        unlocked_set = getattr(game, "unlocked_endings", set())
+        for item in endings:
+            if game.has_event(item["event"]) or item["id"] in unlocked_set:
+                item["unlocked"] = True
+            else:
+                item["unlocked"] = False
+
+        unlocked_count = sum(1 for item in endings if item["unlocked"])
+
+        # 1. 左上角標題區塊（不繪製右上角按鈕）
+        icon_box = pygame.Rect(pad_x, cur_y, 50, 50)
+        pygame.draw.rect(screen, (24, 42, 42), icon_box, border_radius=4)
+        pygame.draw.rect(screen, (105, 165, 155), icon_box, width=1, border_radius=4)
+        if not self.draw_asset(screen, "assets/素材庫/主選單/icon_codex.png", icon_box.inflate(-14, -14)):
+            self._draw_menu_icon(screen, "codex", icon_box, (165, 245, 205))
+
+        sub_tag = self.font_small.render(f"已解鎖  {unlocked_count} / {len(endings)}", True, (175, 215, 200))
+        title_font = pygame.font.SysFont("microsoftjhenghei", 30, bold=True)
+        title_surf = title_font.render("結局圖鑑", True, (242, 248, 246))
+        screen.blit(sub_tag, (icon_box.right + 14, cur_y - 2))
+        screen.blit(title_surf, (icon_box.right + 14, cur_y + 18))
+
+        # 標題下方分隔線
+        cur_y += 66
+        pygame.draw.line(
+            screen,
+            (54, 80, 78),
+            (pad_x, cur_y),
+            (frame_rect.right - 32, cur_y),
+            1
+        )
+
+        # 2. 繪製 2 欄 × 3 列（共 5 張）結局卡片
+        cur_y += 20
+        grid_w = frame_rect.right - 32 - pad_x
+        col_gap = 18
+        row_gap = 14
+        card_w = (grid_w - col_gap) // 2
+        card_h = max(68, self.scale_y(screen, 76))
+
+        for idx, item in enumerate(endings):
+            col = idx % 2
+            row = idx // 2
+            card_rect = pygame.Rect(
+                pad_x + col * (card_w + col_gap),
+                cur_y + row * (card_h + row_gap),
+                card_w,
+                card_h
+            )
+            unlocked = item["unlocked"]
+            hovered = unlocked and card_rect.collidepoint(mouse_pos)
+
+            fill = (28, 48, 46) if hovered else ((22, 36, 38) if unlocked else (19, 29, 31))
+            border = (140, 220, 185) if hovered else ((76, 112, 108) if unlocked else (52, 74, 72))
+            pygame.draw.rect(screen, fill, card_rect, border_radius=3)
+            pygame.draw.rect(screen, border, card_rect, width=1, border_radius=3)
+
+            # 左側圖示區
+            left_icon_rect = pygame.Rect(card_rect.x + 18, card_rect.centery - 18, 36, 36)
+            text_x = left_icon_rect.right + 18
+
+            if unlocked:
+                pygame.draw.rect(screen, (30, 52, 50), left_icon_rect, border_radius=4)
+                pygame.draw.rect(screen, (95, 155, 145), left_icon_rect, width=1, border_radius=4)
+                self._draw_menu_icon(screen, "codex", left_icon_rect, (165, 245, 205))
+
+                t_surf = pygame.font.SysFont("microsoftjhenghei", 18, bold=True).render(
+                    item["title"], True, (242, 248, 246)
+                )
+                d_surf = self.font_small.render(item["desc"], True, (170, 200, 195))
+                screen.blit(t_surf, (text_x, card_rect.y + 13))
+                screen.blit(d_surf, (text_x, card_rect.y + 41))
+            else:
+                self._draw_lock_icon(screen, left_icon_rect)
+                lock_lbl = self.font_small.render("未解鎖", True, (130, 155, 152))
+                q_surf = pygame.font.SysFont("microsoftjhenghei", 20, bold=True).render(
+                    "？？？", True, (220, 232, 230)
+                )
+                screen.blit(lock_lbl, (text_x, card_rect.y + 13))
+                screen.blit(q_surf, (text_x, card_rect.y + 38))
+
+        # 3. 右下角「返回」按鈕
+        back_w = 104
+        back_h = 38
+        back_rect = pygame.Rect(
+            frame_rect.right - 32 - back_w,
+            frame_rect.bottom - 22 - back_h,
+            back_w,
+            back_h
+        )
+        self._draw_styled_menu_button(
+            screen,
+            "返回",
+            back_rect,
+            hovered=back_rect.collidepoint(mouse_pos),
+            bg_color=(24, 38, 38),
+            border_color=(78, 108, 105),
+            icon_type="load"
+        )
+
+        return {"back": back_rect}
+
     # ========================================================
     # Codex 暫時畫面
     # ========================================================

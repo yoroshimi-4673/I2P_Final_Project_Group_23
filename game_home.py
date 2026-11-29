@@ -242,7 +242,7 @@ player = Player(
     y=100,
     width=40,
     height=40,
-    speed=300,
+    speed=200,
     sprite_path=BASE_DIR / "assets" / "素材庫" / "角色" / "main_character.png",
     visual_scale = 1.5
 )
@@ -386,16 +386,43 @@ def handle_exploration_click(
     position, surface, obstacles, walkable_polygon, object_rects, interaction_rects,
     hotbar_data, hide_player_this_frame,
 ):
+    global show_interaction_markers
+
+    # 1. 優先處理頂部導覽列按鈕（互動標記、道具圖鑑、音效開關）
+    if space_hud_buttons.get("toggle_markers") and space_hud_buttons["toggle_markers"].collidepoint(position):
+        show_interaction_markers = not show_interaction_markers
+        if not game.has_event("tutorial_marker_done"):
+            game.complete_event("tutorial_marker_done")
+        return
+    if space_hud_buttons.get("codex") and space_hud_buttons["codex"].collidepoint(position):
+        open_codex(from_settings=False)
+        return
+    if space_hud_buttons.get("sound") and space_hud_buttons["sound"].collidepoint(position):
+        settings_controller.volume = 0 if settings_controller.volume > 0 else 50
+        return
+
     if hide_player_this_frame or not can_navigate_scene():
         return
-    # 第二章道具欄可能蓋住房門，優先接收點擊
-    hotbar_first = game.chapter >= 2 or not any(
-        rect.collidepoint(position) for rect in object_rects.values()
-    )
-    if hotbar_first and handle_hotbar_click(hotbar_data, position):
+
+    # 2. 處理右側面板「查看 [道具名]」按鈕與道具格點擊
+    if hotbar_data is not None:
+        inspect_btn = hotbar_data.get("inspect")
+        if inspect_btn is not None and inspect_btn.collidepoint(position):
+            hotbar_controller.open_item(hotbar_controller.get_selected_item())
+            return
+
+    if handle_hotbar_click(hotbar_data, position):
         return
+
+    # 3. 僅當點擊落在左側探索視窗框內時，換算成視窗內相對座標進行尋路移動
+    vp_rect = game_ui.get_space_viewport_rect(surface)
+    if not vp_rect.collidepoint(position):
+        return
+
+    vp_surface = game_ui.get_space_viewport_surface(surface)
+    vp_position = (position[0] - vp_rect.x, position[1] - vp_rect.y)
     navigation_controller.navigate_to_click(
-        position, surface, obstacles, walkable_polygon, object_rects, interaction_rects
+        vp_position, vp_surface, obstacles, walkable_polygon, object_rects, interaction_rects
     )
 
 
@@ -472,6 +499,7 @@ def draw_dialogue_background(
         return
 
     # 只要目前存在正式Space，就直接畫真正場景
+    # 只要目前存在正式Space，就直接畫真正場景（將探索視窗座標換算回全畫面比例）
     if game.current_space is not None:
 
         game_ui.draw_space(
@@ -481,7 +509,12 @@ def draw_dialogue_background(
         )
 
         if draw_player:
+            vp_rect = game_ui.get_space_viewport_rect(surface)
+            saved_topleft = player.rect.topleft
+            player.rect.x = int(saved_topleft[0] * surface.get_width() / max(1, vp_rect.width))
+            player.rect.y = int(saved_topleft[1] * surface.get_height() / max(1, vp_rect.height))
             player.draw(surface)
+            player.rect.topleft = saved_topleft
 
         draw_t7_power_outage_overlay(surface)
         return
@@ -752,10 +785,19 @@ def draw_interaction_prompt(
 UI_MENU = "menu"
 UI_GAME = "game"
 UI_CODEX = "codex"
+UI_GM_SKIP = "gm_skip"
+UI_ENDING_CODEX = "ending_codex"
 
 ui_screen = UI_MENU  # 記錄目前主要顯示的UI頁面
+gm_selected_chapter = 1  # 記錄 GM 跳關目前選擇的章節頁籤
+gm_trial_mode = False  # 試玩模式旗標（不寫入存檔）
+gm_skip_buttons = {}
+ending_codex_buttons = {}
 
 ui_overlay = None  # 記錄Settings等覆蓋式介面
+
+show_interaction_markers = True  # 控制是否顯示可互動物件標記
+space_hud_buttons = {}
 save_controller = SaveController(
     game=game, player=player, hotbar_controller=hotbar_controller,
     dialogue_controller=dialogue_controller, story_manager=story_manager,
@@ -788,6 +830,26 @@ def advance_current_dialogue():
         finish_dialogue_and_open_ready_puzzle()
     elif result == "next_line" and line.get("item_notification"):
         interaction_controller.show_dialogue_item_notification(line["item_notification"])
+
+
+def skip_current_dialogue():
+    """直接跳過目前整段對話，保留該段最後的道具提示並銜接後續劇情或謎題。"""
+    lines = getattr(dialogue_controller, "lines", [])
+    start_idx = getattr(dialogue_controller, "current_index", 0)
+    last_notification = None
+    for line in lines[start_idx:]:
+        if line.get("item_notification"):
+            last_notification = line["item_notification"]
+
+    if lines:
+        dialogue_controller.current_index = len(lines) - 1
+        dialogue_controller.visible_characters = 999999
+
+    result = dialogue_controller.advance()
+    if result == "dialogue_finished":
+        finish_dialogue_and_open_ready_puzzle()
+        if last_notification and not interaction_ui.is_open():
+            interaction_controller.show_dialogue_item_notification(last_notification)
 
 
 def finish_dialogue_and_open_ready_puzzle():
@@ -869,7 +931,8 @@ def apply_developer_preset(preset_id):
 
 def start_new_game():
     """重設UI暫存狀態並交由StoryManager開始新遊戲。"""
-    global ui_screen, ui_overlay, last_player_space, last_gameplay_frame
+    global ui_screen, ui_overlay, last_player_space, last_gameplay_frame, gm_trial_mode
+    gm_trial_mode = False
     reset_gameplay_ui()
     last_player_space = None
     last_gameplay_frame = None
@@ -879,6 +942,81 @@ def start_new_game():
     ui_screen = UI_GAME
     ui_overlay = None
 
+def jump_to_gm_stage(stage_id):
+    """從 GM 跳關進入指定關卡（試玩模式不開放存檔）。"""
+    global ui_screen, ui_overlay, last_player_space, last_gameplay_frame, gm_trial_mode
+
+    start_new_game()
+    gm_trial_mode = True
+
+    if stage_id == "ch1_intro":
+        return
+
+    # 跳過序章直接進入指定探索空間
+    dialogue_controller.lines = []
+    dialogue_controller.current_index = 0
+    story_manager.dialogue_after_action = None
+    game.game_state = SPACE
+    last_player_space = None
+
+    space_map = {
+        "ch1_space_a": "A",
+        "ch1_space_b": "B",
+        "ch1_space_c": "C",
+        "ch2_corridor": "CH2_CORRIDOR",
+        "ch2_t0": "T0",
+        "ch2_t7": "T7",
+        "ch2_t3": "T3",
+    }
+    target_space = space_map.get(stage_id, "A")
+    game.current_space = target_space
+
+    # 進入空間 C 試玩時，自動補上兩塊密碼碎片
+    if stage_id == "ch1_space_c":
+        for item_id, item_data in objects.items():
+            if "fragment" in item_id or "碎片" in item_data.get("name", ""):
+                if item_id not in game.inventory:
+                    game.inventory.append(item_id)
+        game.complete_event("tutorial_closed")
+
+    # 進入第二章關卡時，自動從 objects.json 讀取並解鎖所有房門與終端機前置事件
+    if target_space in ("CH2_CORRIDOR", "T0", "T7", "T3"):
+        game.complete_event("tutorial_closed")
+        game.complete_event("chapter_1_completed")
+        game.complete_event("ch2_started")
+        if hasattr(game, "chapter"):
+            game.chapter = 2
+
+        # 補齊第一章關鍵道具（碎片1、碎片2、照片）
+        for item_id, item_data in objects.items():
+            name = item_data.get("name", "")
+            if any(k in item_id or k in name for k in ("fragment", "碎片", "photo", "照片")):
+                if item_id not in game.inventory:
+                    game.inventory.append(item_id)
+
+        # 自動解鎖白色通道與各時間房門的前置事件條件
+        corridor_objs = ui_layout.get("spaces", {}).get("CH2_CORRIDOR", {}).get("objects", {})
+        for obj_id in corridor_objs:
+            obj_info = objects.get(obj_id, {})
+            for key in ("required_event", "unlock_event", "visible_after_event"):
+                ev = obj_info.get(key) or corridor_objs[obj_id].get(key)
+                if isinstance(ev, str) and ev:
+                    game.complete_event(ev)
+            for ev in obj_info.get("required_events", []):
+                if isinstance(ev, str) and ev:
+                    game.complete_event(ev)
+
+        # 若直接跳進 T0 / T7 / T3，額外解鎖該房間內物件條件並將角色定位在房門前
+        if target_space in ("T0", "T7", "T3"):
+            room_objs = ui_layout.get("spaces", {}).get(target_space, {}).get("objects", {})
+            for obj_id, layout_info in room_objs.items():
+                obj_info = objects.get(obj_id, {})
+                for key in ("required_event", "unlock_event", "visible_after_event"):
+                    ev = obj_info.get(key) or layout_info.get(key)
+                    if isinstance(ev, str) and ev:
+                        game.complete_event(ev)
+                if obj_info.get("type") == "time_exit" or "door" in obj_id or "exit" in obj_id:
+                    interaction_controller.pending_entry_object = obj_id
 
 def open_game_save(return_after_save=False):
     global ui_overlay
@@ -1262,6 +1400,8 @@ while running:
 
     settings_button_rect = None
 
+    skip_dialogue_button_rect = None
+
     codex_buttons = {}
 
     interaction_buttons = {}
@@ -1329,54 +1469,33 @@ while running:
             interaction_ui.mode in ("diary_drag", "anchor_fragments")
             and ui_overlay is None
             and ui_screen == UI_GAME
-            and event.type in (
-                pygame.MOUSEMOTION,
-                pygame.MOUSEBUTTONDOWN,
-                pygame.MOUSEBUTTONUP,
-            )
+            and event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP)
         ):
             if interaction_ui.mode == "anchor_fragments":
                 if event.type == pygame.MOUSEMOTION:
                     interaction_controller.update_anchor_drag(event.pos)
-
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    interaction_controller.start_anchor_drag(
-                        interaction_controller.last_buttons,
-                        event.pos,
-                    )
-
+                    interaction_controller.start_anchor_drag(interaction_controller.last_buttons, event.pos)
                 elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
-                    interaction_controller.finish_anchor_drag(
-                        interaction_controller.last_buttons,
-                        event.pos,
-                    )
-
+                    interaction_controller.finish_anchor_drag(interaction_controller.last_buttons, event.pos)
             else:
                 if event.type == pygame.MOUSEMOTION:
                     interaction_controller.update_diary_drag(event.pos)
-
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                     interaction_controller.handle_click(
-                        interaction_controller.last_buttons,
-                        event.pos,
+                        interaction_controller.last_buttons, event.pos
                     )
-
                 elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
                     interaction_controller.update_diary_drag(event.pos)
                     interaction_controller.finish_diary_drag(
-                        interaction_controller.last_buttons,
-                        event.pos,
+                        interaction_controller.last_buttons, event.pos
                     )
-
         elif (
             event.type == pygame.MOUSEMOTION
             and polygon_editor_controller.active
             and event.rel != (0, 0)
         ):
-            polygon_editor_controller.handle_mouse_motion(
-                event.pos,
-                screen,
-            )
+            polygon_editor_controller.handle_mouse_motion(event.pos, screen)
 
         elif (
             event.type == pygame.MOUSEBUTTONDOWN
@@ -1385,17 +1504,11 @@ while running:
             and ui_screen == UI_GAME
             and interaction_ui.mode == "dial_password"
         ):
-            interaction_controller.handle_click(
-                interaction_ui.dial_password_controls(screen),
-                event.pos,
-            )
+            interaction_controller.handle_click(interaction_ui.dial_password_controls(screen), event.pos)
 
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             if polygon_editor_controller.active:
-                polygon_editor_controller.add_point_from_screen(
-                    event.pos,
-                    screen,
-                )
+                polygon_editor_controller.add_point_from_screen(event.pos, screen)
             else:
                 click_pos = event.pos
 
@@ -1407,11 +1520,15 @@ while running:
             polygon_editor_controller.undo_point()
 
         elif (
-            event.type == pygame.MOUSEBUTTONUP
+            event.type
+            == pygame.MOUSEBUTTONUP
             and event.button == 1
         ):
+
             settings_controller.stop_volume_drag()
+
             codex_controller.stop_dragging()
+
 
         # ====================================================
         # Mouse Wheel
@@ -1420,9 +1537,10 @@ while running:
         elif event.type == pygame.MOUSEWHEEL:
 
             if ui_screen == UI_CODEX:
+
                 codex_controller.handle_wheel(
                     event,
-                    mouse_pos,
+                    mouse_pos
                 )
 
             elif (
@@ -1431,9 +1549,11 @@ while running:
                 and ui_overlay is None
                 and not interaction_ui.is_open()
             ):
+
                 hotbar_controller.handle_wheel(
                     event
                 )
+
         # ====================================================
         # Keyboard
         # ====================================================
@@ -1522,6 +1642,11 @@ while running:
                 if result == "close_codex":
                     close_codex()
 
+                continue
+
+            if ui_screen in (UI_ENDING_CODEX, UI_GM_SKIP):
+                if event.key == pygame.K_ESCAPE:
+                    ui_screen = UI_MENU
                 continue
 
 
@@ -1723,12 +1848,14 @@ while running:
 
     hide_player_this_frame = False  # 每幀預設允許顯示玩家角色
     if ui_screen == UI_GAME:
+        vp_surface = game_ui.get_space_viewport_surface(screen)
         hide_player_this_frame = place_player_on_space_change(
             game.current_space, last_player_space, map_manager, player,
-            screen, interaction_controller, pressed_keys,
+            vp_surface, interaction_controller, pressed_keys,
         )
         if hide_player_this_frame:
-            navigation_controller.cancel()
+            if last_player_space is not None:
+                game.complete_event("tutorial_closed")
             last_player_space = game.current_space  # 記錄已放置角色的目前空間
 
     if ui_screen == UI_MENU:
@@ -1736,7 +1863,8 @@ while running:
         menu_buttons = (
             game_ui.draw_main_menu(
                 screen,
-                mouse_pos
+                mouse_pos,
+                sound_enabled=(settings_controller.volume > 0)
             )
         )
 
@@ -1755,6 +1883,25 @@ while running:
             )
         )
 
+    elif ui_screen == UI_ENDING_CODEX:
+
+        ending_codex_buttons = (
+            game_ui.draw_ending_codex_screen(
+                screen,
+                game,
+                mouse_pos
+            )
+        )
+
+    elif ui_screen == UI_GM_SKIP:
+
+        gm_skip_buttons = (
+            game_ui.draw_gm_skip_screen(
+                screen,
+                mouse_pos,
+                selected_chapter=gm_selected_chapter
+            )
+        )
 
     # ========================================================
     # Render Game
@@ -1783,6 +1930,13 @@ while running:
                     game_ui.font_ui
                 )
 
+            if interaction_ui.mode != "item_notification":
+                skip_dialogue_button_rect = game_ui.draw_skip_dialogue_button(
+                    screen,
+                    mouse_pos,
+                    has_hud=(game.current_space is not None)
+                )
+
             if dialogue_controller.dialogue_id != "scene_14":
                 settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
 
@@ -1808,8 +1962,7 @@ while running:
             )
 
             settings_button_rect = (
-                game_ui
-                .draw_settings_button(
+                game_ui.draw_settings_button(
                     screen,
                     mouse_pos
                 )
@@ -1822,81 +1975,58 @@ while running:
 
         elif game.game_state == SPACE:
 
-            # GameUI只負責繪製，目前不再提供物理資料
+            screen.fill((14, 22, 24))
+            vp_rect = game_ui.get_space_viewport_rect(screen)
+            vp_surface = game_ui.get_space_viewport_surface(screen)
+            vp_mouse_pos = (mouse_pos[0] - vp_rect.x, mouse_pos[1] - vp_rect.y)
+
             game_ui.draw_space(
-                screen,
+                vp_surface,
                 game,
-                mouse_pos
+                vp_mouse_pos
             )
 
-            # MapManager集中建立探索模式需要的Rect資料
             space_data = (
                 map_manager.build_space_runtime_data(
                     game.current_space,
-                    screen
+                    vp_surface
                 )
             )
 
-            object_rects = space_data[
-                "object_rects"
-            ]
+            object_rects = space_data["object_rects"]
+            collision_rects = space_data["collision_rects"]
+            interaction_rects = space_data["interaction_rects"]
+            walkable_polygon = space_data["walkable_polygon"]
+            obstacles = list(collision_rects.values())
 
-            collision_rects = space_data[
-                "collision_rects"
-            ]
-
-            interaction_rects = space_data[
-                "interaction_rects"
-            ]
-
-            walkable_polygon = space_data[
-                "walkable_polygon"
-            ]
-
-            obstacles = list(
-                collision_rects.values()
-            )
-
-            # 只有正常探索狀態才能控制玩家移動
             if can_navigate_scene() and not hide_player_this_frame:
 
-                # E鍵與畫面提示使用同一套互動判定
                 if interact_pressed:
 
-                    nearest_target = (
-                        interaction_target_manager.get_interaction_target(
-                            player, game.current_space, object_rects, interaction_rects, screen
-                        )
+                    nearest_target = interaction_target_manager.get_interaction_target(
+                        player,
+                        game.current_space,
+                        object_rects,
+                        interaction_rects,
+                        vp_surface
                     )
 
                     if nearest_target is not None:
 
                         navigation_controller.cancel()
-
-                        # 每次重新開啟Interaction都從預設控制項開始
                         interaction_controller.reset_interaction_focus()
+                        interaction_controller.open_object(nearest_target["id"])
 
-                        interaction_controller.open_object(
-                            nearest_target[
-                                "id"
-                            ]
-                        )
+                if not interaction_ui.is_open():
 
-                # 本幀有新點擊時先保留給點擊處理，避免觸發已被替換的目標
-                if can_navigate_scene() and (
-                    click_pos is None or navigation_controller.pending_interaction is None
-                ):
-
-                    navigation_controller.update_player(
+                    player.update(
                         dt,
                         pressed_keys,
                         obstacles,
-                        walkable_polygon,
-                        screen,
-                        object_rects,
-                        interaction_rects,
+                        vp_rect.width,
+                        vp_rect.height,
+                        walkable_polygon
                     )
-                    # 偵測玩家移動（鍵盤 WASD 或滑鼠點擊移動），完成階段 1 教學
                     keys = pygame.key.get_pressed()
                     is_moving = (
                         keys[pygame.K_w]
@@ -1907,60 +2037,53 @@ while running:
                     )
                     if not game.has_event("tutorial_move_done") and is_moving:
                         game.complete_event("tutorial_move_done")
-            # 其他介面開啟時立即停止持續移動
             else:
 
                 pressed_keys.clear()
-
-                # Overlay開啟時停止所有自動移動
                 navigation_controller.cancel()
 
-            # 滑鼠自動移動時顯示虛線與終點標記
+            game_ui.draw_interaction_markers(
+                vp_surface,
+                game,
+                object_rects,
+                player=player,
+                interaction_rects=interaction_rects,
+                show_all=show_interaction_markers
+            )
+
             if not hide_player_this_frame:
-                draw_player_navigation_guide(screen)
+                draw_player_navigation_guide(vp_surface)
 
             if DEBUG_COLLISION:
                 game_ui.draw_debug_collision(
-                    screen,
+                    vp_surface,
                     walkable_polygon,
                     collision_rects
                 )
-                for rect in interaction_rects.values():
-                    pygame.draw.rect(screen, (125, 190, 255), rect, width=1)  # 區分互動外框與實體碰撞範圍
 
-            if (
-                polygon_editor_controller.active
-                and polygon_editor_controller.space_id == game.current_space
-            ):
-                polygon_editor_ui.draw(screen, polygon_editor_controller)
+            if polygon_editor_controller.active:
+                polygon_editor_ui.draw(vp_surface, polygon_editor_controller)
 
             if not hide_player_this_frame:
-                player.draw(screen)
+                player.draw(vp_surface)
                 if DEBUG_COLLISION:
-                    pygame.draw.rect(screen, (0, 220, 255), player.get_collision_rect(), 2)  # 顯示實際與家具碰撞的腳部
+                    pygame.draw.rect(vp_surface, (0, 220, 255), player.get_collision_rect(), 2)
 
-            draw_t7_power_outage_overlay(screen)
+                if ui_overlay is None and not interaction_ui.is_open():
+                    nearby_target = interaction_target_manager.get_interaction_target(
+                        player,
+                        game.current_space,
+                        object_rects,
+                        interaction_rects,
+                        vp_surface
+                    )
+                    draw_interaction_prompt(vp_surface, nearby_target)
 
-            if not hide_player_this_frame and ui_overlay is None and not interaction_ui.is_open():
-                nearby_target = interaction_target_manager.get_interaction_target(
-                    player, game.current_space, object_rects, interaction_rects, screen
-                )
-                draw_interaction_prompt(screen, nearby_target)
+            draw_t7_power_outage_overlay(vp_surface)
 
             settings_button_rect = (
-                game_ui
-                .draw_settings_button(
+                game_ui.draw_settings_button(
                     screen,
-                    mouse_pos
-                )
-            )
-
-            hotbar_data = (
-                game_ui.draw_hotbar(
-                    screen,
-                    game,
-                    hotbar_controller.selected_slot,
-                    hotbar_controller.offset,
                     mouse_pos
                 )
             )
@@ -1975,26 +2098,23 @@ while running:
 
         elif game.game_state == PASSWORD:
 
+            screen.fill((14, 22, 24))
+            vp_rect = game_ui.get_space_viewport_rect(screen)
+            vp_surface = game_ui.get_space_viewport_surface(screen)
+            vp_mouse_pos = (mouse_pos[0] - vp_rect.x, mouse_pos[1] - vp_rect.y)
+
             object_rects = (
                 game_ui.draw_space(
-                    screen,
+                    vp_surface,
                     game,
-                    mouse_pos
+                    vp_mouse_pos
                 )
             )
 
             if not hide_player_this_frame:
-                player.draw(screen)  # 謎題開啟時保留角色所在位置
+                player.draw(vp_surface)  # 謎題開啟時保留角色所在位置
 
-            draw_t7_power_outage_overlay(screen)
-            if interaction_ui.mode not in ("circuit", "circuit_exit_confirmation"):
-                hotbar_data = game_ui.draw_hotbar(
-                    screen,
-                    game,
-                    hotbar_controller.selected_slot,
-                    hotbar_controller.offset,
-                    mouse_pos
-                )
+            draw_t7_power_outage_overlay(vp_surface)
 
 
         # ----------------------------------------------------
@@ -2020,7 +2140,36 @@ while running:
 
 
         # ====================================================
-        # Interaction Overlay
+        # Space HUD & Hotbar（先畫外框與右側面板，再疊上道具格）
+        # ====================================================
+
+        if (
+            game.current_space is not None
+            and game.game_state in (SPACE, PASSWORD)
+        ):
+            space_hud_buttons = game_ui.draw_space_hud(
+                screen,
+                game,
+                mouse_pos=mouse_pos,
+                sound_enabled=(settings_controller.volume > 0),
+                show_markers=show_interaction_markers
+            )
+
+            if game.game_state == SPACE or (
+                game.game_state == PASSWORD
+                and interaction_ui.mode not in ("circuit", "circuit_exit_confirmation")
+            ):
+                hotbar_data = game_ui.draw_hotbar(
+                    screen,
+                    game,
+                    hotbar_controller.selected_slot,
+                    hotbar_controller.offset,
+                    mouse_pos
+                )
+
+
+        # ====================================================
+        # Interaction Overlay（最上層，避免被右側面板遮擋）
         # ====================================================
 
         if (
@@ -2062,14 +2211,6 @@ while running:
     # Settings Overlay
     # ========================================================
 
-    if (
-        ui_screen == UI_GAME
-        and game.current_space is not None
-        and game.game_state in (SPACE, PASSWORD, DIALOGUE)
-        and interaction_ui.mode not in ("circuit", "circuit_exit_confirmation")
-    ):
-        game_ui.draw_space_hud(screen, game)
-
     if ui_screen == UI_GAME and (
         ui_overlay is None
         or (
@@ -2089,7 +2230,7 @@ while running:
                 screen,
                 mouse_pos,
                 settings_controller.volume,
-                allow_save=ui_screen == UI_GAME,
+                allow_save=(ui_screen == UI_GAME and not gm_trial_mode),
             )
         )
 
@@ -2177,45 +2318,24 @@ while running:
 
         elif ui_screen == UI_MENU:
 
-            if menu_buttons[
-                "start"
-            ].collidepoint(
-                mouse_pos
-            ):
+            if menu_buttons.get("start") and menu_buttons["start"].collidepoint(mouse_pos):
+                start_new_game()
 
-                save_controller.open_start()
-                ui_overlay = "save"
+            elif menu_buttons.get("codex") and menu_buttons["codex"].collidepoint(mouse_pos):
+                ui_screen = UI_ENDING_CODEX
 
+            elif menu_buttons.get("settings") and menu_buttons["settings"].collidepoint(mouse_pos):
+                ui_overlay = "settings"
 
-            elif menu_buttons[
-                "codex"
-            ].collidepoint(
-                mouse_pos
-            ):
+            elif menu_buttons.get("sound") and menu_buttons["sound"].collidepoint(mouse_pos):
+                settings_controller.volume = 0 if settings_controller.volume > 0 else 50
 
-                open_codex(
-                    from_settings=False
-                )
+            elif menu_buttons.get("load") and menu_buttons["load"].collidepoint(mouse_pos):
+                print("[Menu] 讀取進度尚未解鎖")
 
-
-            elif menu_buttons[
-                "settings"
-            ].collidepoint(
-                mouse_pos
-            ):
-
-                ui_overlay = (
-                    "settings"
-                )
-
-
-            elif menu_buttons[
-                "exit"
-            ].collidepoint(
-                mouse_pos
-            ):
-
-                running = False
+            elif menu_buttons.get("gm_skip") and menu_buttons["gm_skip"].collidepoint(mouse_pos):
+                gm_selected_chapter = 1
+                ui_screen = UI_GM_SKIP
 
 
         # ----------------------------------------------------
@@ -2234,6 +2354,24 @@ while running:
             if result == "close_codex":
                 close_codex()
 
+        elif ui_screen == UI_GM_SKIP:
+
+            if gm_skip_buttons.get("back") and gm_skip_buttons["back"].collidepoint(mouse_pos):
+                ui_screen = UI_MENU
+            else:
+                for ch, tab_rect in gm_skip_buttons.get("chapters", {}).items():
+                    if tab_rect.collidepoint(mouse_pos):
+                        gm_selected_chapter = ch
+                        break
+                for card_rect, stage_id in gm_skip_buttons.get("stages", []):
+                    if card_rect.collidepoint(mouse_pos):
+                        jump_to_gm_stage(stage_id)
+                        break
+
+        elif ui_screen == UI_ENDING_CODEX:
+
+            if ending_codex_buttons.get("back") and ending_codex_buttons["back"].collidepoint(mouse_pos):
+                ui_screen = UI_MENU
 
         # ----------------------------------------------------
         # Game
@@ -2277,7 +2415,13 @@ while running:
 
             elif game.game_state == DIALOGUE:
 
-                advance_current_dialogue()  # 完成一句台詞後檢查道具提示
+                if (
+                    skip_dialogue_button_rect is not None
+                    and skip_dialogue_button_rect.collidepoint(mouse_pos)
+                ):
+                    skip_current_dialogue()
+                else:
+                    advance_current_dialogue()  # 完成一句台詞後檢查道具提示
 
 
             # =================================================
