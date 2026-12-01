@@ -10,7 +10,7 @@ from controllers.save_controller import SaveController
 from controllers.settings_controller import SettingsController
 from game_states import DIALOGUE, SUCCESS, TIME_LINK
 from managers import save_manager
-from managers.chapter4_story import C_TIME_LINK, C_TIME_PENDING, C_TIME_REPLY, C_TIMING_PENDING
+from managers.chapter4_story import C_TIME_LINK, C_TIME_PENDING, C_TIME_REPLY, C_TIMING_INTRO
 from managers.game_manager import GameManager
 from managers.time_link import TimeLink
 from test import test_chapter2_flow as flow
@@ -80,7 +80,7 @@ class Chapter4TimeLinkTests(unittest.TestCase):
             "gm_trial_mode": False, "ending_manager": ending_manager, "SPACE": "space",
         })
         finish()
-        self.assertEqual((self.game.current_scene, self.game.game_state), (C_TIMING_PENDING, SUCCESS))
+        self.assertEqual((self.game.current_scene, self.game.game_state), (C_TIMING_INTRO, DIALOGUE))
         self.assertEqual(self.game.chapter, 3)
         self.assertEqual(progress, (self.game.inventory, self.game.story_events, self.game.inspected_objects,
                                     self.game.discovered_items, self.game.solved_puzzles))

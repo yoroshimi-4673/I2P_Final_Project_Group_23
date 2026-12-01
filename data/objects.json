@@ -1,4 +1,23 @@
 {
+    "c4_last_record": {
+        "name": "最後一段實驗紀錄",
+        "type": "item",
+        "ui_asset": "assets/素材庫/第四章/物件/實驗紀錄.png",
+        "description": "若所有世界都源於觀測，那麼，在第一次觀測之前，又存在著什麼？\n舊讀數：迴圈起點：不存在\n座標：＿＿＿　＿＿＿　＿＿＿"
+    },
+    "c4_future_reply": {
+        "name": "未來的回信",
+        "type": "item",
+        "ui_asset": "assets/素材庫/第二章/T+0/empty_paper.png",
+        "description": "三角旁的兩個小點是 T+7 留下的回訊。",
+        "reply_marks": true
+    },
+    "c4_echo_door": {
+        "name": "回聲門",
+        "type": "inspectable",
+        "space": "C4_LAB",
+        "description": "回聲門・後續開發中"
+    },
     "c_notes": {
         "name": "實驗紀錄",
         "type": "inspectable",

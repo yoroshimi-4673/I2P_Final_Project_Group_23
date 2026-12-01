@@ -2112,7 +2112,7 @@ class InteractionUI:
 
         # 依道具編號繪圖並保留缺圖備援
         if not self.game_ui.draw_item_asset(
-            screen, self.result.get("object_id", self.current_object_id), icon_rect, game=self.game
+            screen, self.result.get("object_id", self.current_object_id), icon_rect, game=self.game, detail=True
         ):
             self.game_ui.draw_placeholder_rect(
                 screen,

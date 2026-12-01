@@ -5,7 +5,8 @@ from managers.counting_game import HINTS
 from managers.memory_doors import MEMORIES
 from managers.chapter4_story import RUN_PENDING
 from managers.day_cycle import ACTIVITIES, WARD, ward_target_available
-from managers.lab_investigation import LAB_SPACE, PALM, lab_target_available
+from managers.lab_investigation import CROSSROADS, LAB_SPACE, PALM, lab_target_available
+from ui.time_link_ui import TimeLinkUI
 from managers.ending_manager import ENDINGS
 
 from managers.chapter3_mechanisms import OBJECT_ROOMS, ROOMS, TANK_HINT
@@ -156,7 +157,7 @@ class GameUI:
             return item_data.get(f"completed_{key}", value)
         return value
 
-    def draw_item_asset(self, screen, item_id, rect, padding=4, asset_key="ui_asset", game=None):
+    def draw_item_asset(self, screen, item_id, rect, padding=4, asset_key="ui_asset", game=None, *, detail=False):
         """共用道具圖片繪製並保留原始比例。"""
 
         # 依指定欄位共用正反面圖片快取
@@ -181,7 +182,10 @@ class GameUI:
             max(1, min(target.height, round(image.get_height() * ratio)))
         )
         scaled = pygame.transform.scale(image, size)  # 使用最近鄰縮放保留像素邊緣
-        screen.blit(scaled, scaled.get_rect(center=target.center))
+        fitted = scaled.get_rect(center=target.center)
+        screen.blit(scaled, fitted)
+        if detail and self.objects.get(item_id, {}).get("reply_marks"):
+            TimeLinkUI.draw_marks(screen, fitted, (.43, .48), dotted=True)
         return True
 
 
@@ -1264,6 +1268,8 @@ class GameUI:
     def get_space_objective_text(self, game):
         """回傳右側面板「目前目標」的劇情探索指引。"""
         room = game.current_space
+        if room == LAB_SPACE and game.current_scene == CROSSROADS:
+            return "前往主控制台，或調查右側回聲門。"
         if room == LAB_SPACE and game.lab_investigation:
             return ("將掌心的 7 貼上讀取區。" if lab_target_available(game, "c_palm") else
                     "調查實驗紀錄、樣本匣與主控制台。")
@@ -1736,7 +1742,8 @@ class GameUI:
             "objects",
             {}
         ).items():
-            if current_space == LAB_SPACE and object_id == PALM and not lab_target_available(game, PALM):
+            if (current_space == LAB_SPACE and object_id in (PALM, "c4_echo_door")
+                    and not lab_target_available(game, object_id)):
                 continue  # 掌心讀取標示隨探索進度開放
             # 尚未發現的物件不繪圖或顯示名稱
             required_event = object_layout.get("visible_after_event")

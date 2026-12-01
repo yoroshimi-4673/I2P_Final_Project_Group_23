@@ -5,6 +5,11 @@ from game_states import SPACE
 
 LAB_SPACE = "C4_LAB"
 LAB_SCENE = "scene_22_c"
+CROSSROADS = "chapter_4_c_crossroads"
+CROSSROADS_TARGETS = {
+    "c_terminal": "第九十九個數字・後續開發中",
+    "c4_echo_door": "回聲門・後續開發中",
+}
 INVESTIGATIONS = ("c_notes", "c_samples", "c_terminal")
 PALM = "c_palm"
 
@@ -43,6 +48,9 @@ class LabInvestigation:
 
 
 def lab_target_available(game, object_id):
-    return (game.chapter4_route == "C" and game.current_space == LAB_SPACE
-            and game.current_scene == LAB_SCENE and game.game_state == SPACE
-            and game.lab_investigation is not None and game.lab_investigation.available(object_id))
+    if game.chapter4_route != "C" or game.current_space != LAB_SPACE or game.game_state != SPACE:
+        return False
+    if game.current_scene == CROSSROADS:
+        return game.time_link is not None and game.time_link.received and object_id in CROSSROADS_TARGETS
+    return (game.current_scene == LAB_SCENE and game.lab_investigation is not None
+            and game.lab_investigation.available(object_id))

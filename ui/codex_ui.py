@@ -1241,7 +1241,7 @@ class CodexUI:
 
         if unlocked:
 
-            if not self.game_ui.draw_item_asset(screen, item_id, icon_rect):
+            if not self.game_ui.draw_item_asset(screen, item_id, icon_rect, detail=True):
                 placeholder = (
                     self.game_ui.font_small.render(
                         "Item Placeholder",

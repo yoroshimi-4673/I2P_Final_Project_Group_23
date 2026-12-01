@@ -12,6 +12,7 @@ class GameManager:
         self.day_cycle = None
         self.lab_investigation = None
         self.time_link = None
+        self.timing_calibration = None
         self.memory_doors = MemoryDoors()
         self.counting = None
         self.chapter4_route = None
@@ -170,6 +171,7 @@ class GameManager:
         self.day_cycle = None
         self.lab_investigation = None
         self.time_link = None
+        self.timing_calibration = None
         self.memory_doors = MemoryDoors()
         self.counting = None
         self.chapter4_route = None

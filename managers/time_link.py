@@ -39,6 +39,18 @@ class TimeLink:
     def to_dict(self):
         return asdict(self)
 
+    def open_return(self):
+        if not (self.carved and self.rubbed and self.queued) or self.received:
+            return False
+        self.era = "present"
+        return True
+
+    def receive(self):
+        if self.era != "present" or not (self.carved and self.rubbed and self.queued) or self.received:
+            return False
+        self.received = True  # 接收操作與原本的三時分頁分開
+        return True
+
     @classmethod
     def from_dict(cls, data):
         flags = ("carved", "rubbed", "queued", "received")

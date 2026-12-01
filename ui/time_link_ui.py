@@ -46,9 +46,11 @@ class TimeLinkUI:
             for offset in (2, 3):
                 pygame.draw.circle(screen, ink, (x + offset * radius, y + radius // 2), max(2, radius // 4))
 
-    def draw_evidence(self, screen, state, area):
+    def draw_evidence(self, screen, state, area, *, receiving=False):
         ui = self.game_ui
         _, _, _, asset, anchor = PROJECTIONS[state.era]
+        if receiving:
+            asset, anchor = PROJECTIONS["future"][3:]
         pygame.draw.rect(screen, (31, 36, 45), area)
         ui.draw_shared_ui_asset(screen, "frames.console", area)
         image = ui.load_image(asset)
@@ -59,11 +61,17 @@ class TimeLinkUI:
         else:
             ui.draw_placeholder_rect(screen, fitted, PROJECTIONS[state.era][2], fit_label=True)
         marked = state.rubbed if state.era == "future" else state.carved
-        if marked:
+        if receiving:
+            # 將回訊拓印疊在日記第六頁
+            paper = pygame.Rect(0, 0, fitted.width // 4, fitted.height // 4)
+            paper.center = (fitted.x + round(fitted.width * .66), fitted.y + round(fitted.height * .48))
+            ui.draw_asset(screen, PROJECTIONS["present"][3], paper)
+            self.draw_marks(screen, paper, (.40, .48), dotted=True)
+        elif marked:
             self.draw_marks(screen, fitted, anchor, state.era == "future" and state.queued)
         pygame.draw.rect(screen, (114, 132, 150), area, 1)
 
-    def draw(self, screen, mouse_pos, game):
+    def draw(self, screen, mouse_pos, game, *, receiving=False):
         state, ui = game.time_link, self.game_ui
         _, room, detail, _, _ = PROJECTIONS[state.era]
         screen.fill((18, 24, 34))
@@ -74,9 +82,10 @@ class TimeLinkUI:
         title = ui.font_large.render("把記號留到明天", True, (243, 231, 195))
         screen.blit(title, title.get_rect(center=rect(400, 47, 0, 0).center))
         buttons = {}
-        for index, era in enumerate(ERAS):
+        for index, era in enumerate(ERAS if not receiving else ("present",)):
             tab = rect(139 + index * 181, 84, 160, 43)
-            buttons[era] = tab
+            if not receiving:
+                buttons[era] = tab
             ui.draw_button(screen, PROJECTIONS[era][0], tab, tab.collidepoint(mouse_pos),
                            bg_color=(64, 104, 106) if era == state.era else (37, 50, 67))
         room_rect = rect(36, 146, 380, 285)
@@ -84,13 +93,16 @@ class TimeLinkUI:
         pygame.draw.rect(screen, (114, 132, 150), room_rect, 1)
         detail_label = ui.font_ui.render(detail, True, (224, 229, 235))
         screen.blit(detail_label, detail_label.get_rect(center=rect(596, 163, 0, 0).center))
-        self.draw_evidence(screen, state, rect(455, 183, 282, 248))
+        self.draw_evidence(screen, state, rect(455, 183, 282, 248), receiving=receiving)
         caption = rect(45, 447, 710, 74)
-        for index, line in enumerate(wrap_text(self.caption(state), ui.font_ui, caption.width)):
+        message = ("現在的日記裡多出一張紙。原來的三角旁，出現了兩個只在未來按下的小點。"
+                   if receiving else self.caption(state))
+        for index, line in enumerate(wrap_text(message, ui.font_ui, caption.width)):
             label = ui.font_ui.render(line, True, (224, 229, 235))
             screen.blit(label, label.get_rect(midtop=(caption.centerx, caption.top + index * ui.font_ui.get_linesize())))
-        action = state.available_action()
+        action = "receive" if receiving and not state.received else state.available_action()
         if action:
             buttons[action] = rect(256, 531, 288, 45)
-            ui.draw_button(screen, ACTIONS[action], buttons[action], buttons[action].collidepoint(mouse_pos))
+            title = "接下未來的回信" if action == "receive" else ACTIONS[action]
+            ui.draw_button(screen, title, buttons[action], buttons[action].collidepoint(mouse_pos))
         return buttons

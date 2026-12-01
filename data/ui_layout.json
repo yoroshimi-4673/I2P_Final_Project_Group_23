@@ -443,6 +443,14 @@
                     "label": "主控制台",
                     "render_mode": "background"
                 },
+                "c4_echo_door": {
+                    "x": 689,
+                    "y": 207,
+                    "width": 44,
+                    "height": 35,
+                    "label": "回聲門",
+                    "render_mode": "background"
+                },
                 "c_palm": {
                     "x": 433,
                     "y": 252,

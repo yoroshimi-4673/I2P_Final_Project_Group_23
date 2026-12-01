@@ -1,7 +1,8 @@
-from game_states import DAY_BOARD, MEMORY_DOORS, PARKOUR, SPACE, SUCCESS, TIME_LINK
+from game_states import DAY_BOARD, MEMORY_DOORS, PARKOUR, SPACE, SUCCESS, TIME_LINK, TIMING_CALIBRATION
 from managers.time_link import ERAS, TimeLink
+from managers.timing_calibration import TimingCalibration
 from managers.day_cycle import ACTIVITIES, EXPLORE, WARD, DayCycle, ward_target_available
-from managers.lab_investigation import INVESTIGATIONS, LAB_SCENE, LAB_SPACE, PALM, LabInvestigation, lab_target_available
+from managers.lab_investigation import CROSSROADS, INVESTIGATIONS, LAB_SCENE, LAB_SPACE, PALM, LabInvestigation, lab_target_available
 from managers.parkour_manager import ParkourManager
 from managers.memory_doors import MEMORIES, MemoryDoors
 
@@ -42,8 +43,20 @@ C_TIME_PENDING = "chapter_4_c_time_link_pending"
 C_TIME_LINK = "chapter_4_c_time_link"
 C_TIME_REPLY = "scene_22_c_time_reply"
 C_TIMING_PENDING = "chapter_4_c_timing_pending"
-C_TIME_SCENES = {C_TIME_LINK, C_TIME_REPLY, C_TIMING_PENDING}
-C_DIALOGUES = {C_INTRO, C_FATHERS, C_MERGE, C_TIME_REPLY}
+C_TIMING_INTRO = "scene_22_c_timing_intro"
+C_TIMING = "chapter_4_c_timing"
+C_TIMING_CONFIRMED = "scene_22_c_timing_confirmed"
+C_TRANSFER = "scene_22_c_transfer"
+C_TIME_RETURN = "chapter_4_c_time_return"
+C_RECEIVED = "scene_22_c_received"
+C_TIMING_SCENES = {C_TIMING_INTRO, C_TIMING, C_TIMING_CONFIRMED, C_TRANSFER, C_TIME_RETURN, C_RECEIVED, CROSSROADS}
+C_TIME_SCENES = {C_TIME_LINK, C_TIME_REPLY, C_TIMING_PENDING, *C_TIMING_SCENES}
+C_DIALOGUES = {C_INTRO, C_FATHERS, C_MERGE, C_TIME_REPLY, C_TIMING_INTRO, C_TIMING_CONFIRMED, C_TRANSFER, C_RECEIVED}
+LAST_RECORD = "c4_last_record"
+FUTURE_REPLY = "c4_future_reply"
+CALIBRATED_EVENT = "c4_calibrated"
+TRANSFER_EVENT = "c4_transferred"
+REPLY_EVENT = "c4_reply_received"
 ROUTE_C_SCENES = {C_PENDING, LAB_SCENE, C_TIME_PENDING, *C_DIALOGUES, *C_TIME_SCENES}
 
 
@@ -64,11 +77,12 @@ class Chapter4Story:
         game.counting = game.parkour = game.memory_doors = game.day_cycle = None
         game.lab_investigation = LabInvestigation()  # 新路線保留前三章正式進度
         game.time_link = None
+        game.timing_calibration = None
         self._play(C_INTRO, "chapter4_c_dialogue")
         return True
 
     def inspect_lab_object(self, object_id):
-        if not lab_target_available(self.game, object_id):
+        if self.game.current_scene != LAB_SCENE or not lab_target_available(self.game, object_id):
             return False
         self.game.lab_investigation.inspect(object_id)
         if object_id == PALM:
@@ -77,8 +91,9 @@ class Chapter4Story:
 
     def _show_c(self, scene):
         self.game.current_scene = scene
-        self.game.current_space = LAB_SPACE if scene == LAB_SCENE else None
-        self.game.game_state = {LAB_SCENE: SPACE, C_TIME_LINK: TIME_LINK}.get(scene, SUCCESS)
+        self.game.current_space = LAB_SPACE if scene in (LAB_SCENE, CROSSROADS) else None
+        self.game.game_state = {LAB_SCENE: SPACE, CROSSROADS: SPACE, C_TIME_LINK: TIME_LINK,
+                                C_TIME_RETURN: TIME_LINK, C_TIMING: TIMING_CALIBRATION}.get(scene, SUCCESS)
         self.story.dialogue_after_action = None
         self.story.dialogue_controller.start(scene, [])
 
@@ -99,6 +114,15 @@ class Chapter4Story:
 
     def time_link_action(self, action):
         game = self.game
+        if (action == "receive" and game.chapter4_route == "C" and game.game_state == TIME_LINK
+                and game.current_scene == C_TIME_RETURN and game.timing_calibration
+                and game.timing_calibration.transferred and game.timing_calibration.confirmed
+                and game.timing_calibration.confirmation_dialogue_done
+                and game.time_link and game.time_link.receive()):
+            game.add_item(FUTURE_REPLY)  # 背包與第四章圖鑑同步登錄
+            game.complete_event(REPLY_EVENT)
+            self._play(C_RECEIVED, "chapter4_c_dialogue")
+            return True
         if (game.chapter4_route != "C" or game.current_scene != C_TIME_LINK
                 or game.game_state != TIME_LINK or game.time_link is None):
             return False
@@ -109,6 +133,63 @@ class Chapter4Story:
         if action == "reply":
             self._play(C_TIME_REPLY, "chapter4_c_dialogue")
         return True
+
+    def _enter_timing(self, *, intro):
+        game = self.game
+        link, lab = game.time_link, game.lab_investigation
+        if (game.chapter4_route != "C" or game.chapter < 3 or not game.has_event("chapter_3_completed")
+                or game.current_scene not in (C_TIME_REPLY, C_TIMING_PENDING)
+                or (game.current_scene == C_TIME_REPLY and self.story.dialogue_after_action is not None)
+                or not lab or not lab.palm_read or not lab.seen.issuperset(INVESTIGATIONS)
+                or not link or not (link.carved and link.rubbed and link.queued) or link.received):
+            return False
+        if game.timing_calibration is None:
+            game.timing_calibration = TimingCalibration()
+        if intro:
+            self._play(C_TIMING_INTRO, "chapter4_c_dialogue")
+        else:
+            self._show_c(C_TIMING)
+        return True
+
+    def timing_action(self, action):
+        game = self.game
+        timing = game.timing_calibration
+        if game.chapter4_route != "C" or game.current_scene != C_TIMING or game.game_state != TIMING_CALIBRATION or not timing:
+            return False
+        if action in ("violet", "blue"):
+            return timing.select_side(action)
+        if action == "transfer":
+            if not game.time_link or not game.time_link.queued or game.time_link.received or not timing.transfer():
+                return False
+            # 領取與傳輸旗標在同次操作寫入
+            game.complete_event(TRANSFER_EVENT)
+            game.add_item(LAST_RECORD)
+            self._play(C_TRANSFER, "chapter4_c_dialogue")
+            return True
+        if isinstance(action, tuple) and len(action) == 2:
+            verb, value = action
+            handlers = {"test_beat": timing.select_test_beat, "plan_beat": timing.toggle_plan_beat, "play": timing.play}
+            return handlers[verb](value) if verb in handlers else False
+        if action == "send_test":
+            return timing.send_test()
+        if action == "pause":
+            timing.pause()
+            return True
+        if action == "step" and timing.step():
+            self._show_timing_confirmation()
+            return True
+        return False
+
+    def update_timing(self, dt):
+        if self.game.game_state == TIMING_CALIBRATION and self.game.current_scene == C_TIMING:
+            self.game.timing_calibration.update(dt)
+            self._show_timing_confirmation()
+
+    def _show_timing_confirmation(self):
+        timing = self.game.timing_calibration
+        if timing.confirmed and not timing.confirmation_dialogue_done:
+            self.game.complete_event(CALIBRATED_EVENT)
+            self._play(C_TIMING_CONFIRMED, "chapter4_c_dialogue")
 
     def _finish_c_dialogue(self):
         scene = self.game.current_scene
@@ -121,7 +202,17 @@ class Chapter4Story:
         elif scene == C_MERGE and self.game.lab_investigation.palm_read:
             self._enter_time_link()
         elif scene == C_TIME_REPLY and self.game.time_link and self.game.time_link.queued:
-            self._show_c(C_TIMING_PENDING)  # 回信播完才到雙向校準入口
+            self._enter_timing(intro=True)
+        elif scene == C_TIMING_INTRO:
+            self._show_c(C_TIMING)
+        elif scene == C_TIMING_CONFIRMED and self.game.timing_calibration.confirmed:
+            self.game.timing_calibration.confirmation_dialogue_done = True
+            self.game.timing_calibration.select_side("blue")
+            self._show_c(C_TIMING)
+        elif scene == C_TRANSFER and self.game.timing_calibration.transferred and self.game.time_link.open_return():
+            self._show_c(C_TIME_RETURN)
+        elif scene == C_RECEIVED and self.game.time_link.received:
+            self._show_c(CROSSROADS)
 
     def start_route_b(self):
         if (self.game.current_scene not in ("chapter_3_end", B_PENDING)
@@ -323,8 +414,20 @@ class Chapter4Story:
             self.game.counting = None
             if scene in (C_TIME_PENDING, C_TIME_LINK):
                 return self._enter_time_link()
+            if scene == C_TIMING_PENDING:
+                # 舊版回信末句已包含試送開場
+                return self._enter_timing(intro=False)
             if scene in C_DIALOGUES:
                 self._play(scene, "chapter4_c_dialogue")
+                if (scene == C_TIME_REPLY and saved_dialogue and saved_dialogue["id"] == scene
+                        and saved_dialogue["lines"][:len(self.story.dialogue_controller.lines)] == self.story.dialogue_controller.lines):
+                    if saved_dialogue["index"] == len(self.story.dialogue_controller.lines):
+                        self.story.dialogue_after_action = None
+                        if self._enter_timing(intro=True):
+                            self.story.dialogue_controller.current_index = 1
+                            self.story.dialogue_controller.visible_characters = saved_dialogue["visible_characters"]
+                            return True
+                    saved_dialogue = dict(saved_dialogue, lines=self.story.dialogue_controller.lines)
                 self._restore_dialogue_position(scene, saved_dialogue)
             else:
                 self._show_c(scene)

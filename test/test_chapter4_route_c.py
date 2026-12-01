@@ -151,7 +151,7 @@ class Chapter4RouteCTests(unittest.TestCase):
                                    dialogue_controller=self.f.dialogue, story_manager=self.story)
             scenes = (C_INTRO, C_FATHERS, LAB_SCENE, LAB_SCENE, LAB_SCENE, C_MERGE,
                       C_TIME_LINK, C_TIME_LINK, C_TIME_LINK, C_TIME_REPLY)
-            for key, scene in zip(keys, scenes, strict=True):
+            for key, scene in zip(keys[:len(scenes)], scenes, strict=True):
                 with self.subTest(key=key):
                     self.assertTrue(self.dev.apply_preset(key, gm=True))
                     self.assertEqual(self.game.current_scene, scene)

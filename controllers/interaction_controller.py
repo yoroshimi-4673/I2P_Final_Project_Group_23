@@ -2,7 +2,7 @@
 from managers.chapter3_mechanisms import OBJECT_ROOMS
 from managers.chapter3_story import EVIDENCE
 from managers.day_cycle import WARD
-from managers.lab_investigation import LAB_SPACE, PALM
+from managers.lab_investigation import CROSSROADS, CROSSROADS_TARGETS, LAB_SPACE, PALM, lab_target_available
 
 import pygame
 from game_states import DIALOGUE, SPACE
@@ -50,6 +50,12 @@ class InteractionController:
         if self.game.current_space == WARD and object_id.startswith("b_"):
             return self.story_manager.chapter4.open_ward_object(object_id)
         if self.game.current_space == LAB_SPACE:
+            if self.game.current_scene == CROSSROADS:
+                if not lab_target_available(self.game, object_id):
+                    return False
+                self.reset_interaction_focus()
+                self.interaction_ui.open_message(CROSSROADS_TARGETS[object_id], object_id)
+                return True
             if not self.story_manager.chapter4.inspect_lab_object(object_id):
                 return False
             self.reset_interaction_focus()

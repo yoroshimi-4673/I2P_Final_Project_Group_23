@@ -28,6 +28,11 @@
             "id": "chapter_3",
             "title": "Chapter 3",
             "items": ["d_palm", "d_handle"]
+        },
+        {
+            "id": "chapter_4",
+            "title": "Chapter 4",
+            "items": ["c4_last_record", "c4_future_reply"]
         }
     ]
 }

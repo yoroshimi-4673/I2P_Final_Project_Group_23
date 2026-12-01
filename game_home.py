@@ -8,13 +8,14 @@ from ui.codex_ui import CodexUI
 from managers.chapter3_mechanisms import ROOMS
 from managers.chapter3_story import EVIDENCE, HANDOFFS
 from managers.chapter4_story import (
-    B_COMPLETE, B_DIALOGUES, C_DIALOGUES, C_TIMING_PENDING, C_TIME_REPLY, COMPLETE, GOOD_END,
+    B_COMPLETE, B_DIALOGUES, C_DIALOGUES, C_TIME_RETURN, C_TIME_REPLY, C_RECEIVED, COMPLETE, GOOD_END,
     ROUTE_A_SCENES, ROUTE_B_SCENES, ROUTE_C_SCENES,
 )
 from managers.day_cycle import WARD
 from managers.ending_manager import EndingManager
 from ui.parkour_ui import ParkourUI
 from ui.time_link_ui import TimeLinkUI
+from ui.timing_calibration_ui import TimingCalibrationUI
 from controllers.frame_sequence import BRIDGE_BACKGROUND, make_bridge_sequence
 
 from ui.dialogue_ui import (
@@ -55,6 +56,7 @@ from game_states import (
     COUNTING,
     DAY_BOARD,
     TIME_LINK,
+    TIMING_CALIBRATION,
     MEMORY_DOORS,
     PARKOUR,
     GAME_OVER
@@ -495,9 +497,9 @@ def draw_dialogue_background(
     if dialogue_id in C_DIALOGUES:
         surface.fill((12, 18, 24))
         game_ui.draw_background_asset(surface, "assets/素材庫/第四章/原始場景/原始實驗室_過場.png")
-        if dialogue_id == C_TIME_REPLY:
+        if dialogue_id in (C_TIME_REPLY, C_RECEIVED):
             area = game_ui.scale_rect(surface, dict(x=533, y=85, width=224, height=188))
-            time_link_ui.draw_evidence(surface, game.time_link, area)
+            time_link_ui.draw_evidence(surface, game.time_link, area, receiving=dialogue_id == C_RECEIVED)
         return
 
     if dialogue_id in B_DIALOGUES:
@@ -863,6 +865,7 @@ developer_controller = DeveloperController(
 developer_ui = DeveloperUI(game_ui)
 parkour_ui = ParkourUI(game_ui)
 time_link_ui = TimeLinkUI(game_ui)
+timing_ui = TimingCalibrationUI(game_ui)
 developer_buttons = {}
 MENU_NAVIGATION_KEYS = {
     pygame.K_UP: "up", pygame.K_DOWN: "down",
@@ -1120,6 +1123,24 @@ def handle_time_link_click(buttons, position):
     for action, rect in buttons.items():
         if rect.collidepoint(position):
             return story_manager.chapter4.time_link_action(action)
+    return False
+
+
+def update_timing_frame(dt):
+    if game.game_state != TIMING_CALIBRATION:
+        return
+    if ui_screen == UI_GAME and ui_overlay is None:
+        story_manager.chapter4.update_timing(dt)
+    else:
+        game.timing_calibration.pause()  # 遮罩期間保留拍數並暫停
+
+
+def handle_timing_click(buttons, position):
+    if ui_screen != UI_GAME or ui_overlay is not None or game.game_state != TIMING_CALIBRATION:
+        return False
+    for action, rect in buttons.items():
+        if rect.collidepoint(position):
+            return story_manager.chapter4.timing_action(action)
     return False
 
 
@@ -1550,6 +1571,7 @@ while running:
     memory_buttons = {}
     day_buttons = {}
     time_link_buttons = {}
+    timing_buttons = {}
     counting_input_ready = bool(game.game_state == COUNTING and game.counting.phase == "waiting")
     dialogue_has_hud = False
 
@@ -1835,7 +1857,7 @@ while running:
                     parkour_keys.add(event.key)
                 continue
 
-            if ui_screen == UI_GAME and game.game_state in (DAY_BOARD, TIME_LINK):
+            if ui_screen == UI_GAME and game.game_state in (DAY_BOARD, TIME_LINK, TIMING_CALIBRATION):
                 if event.key == pygame.K_ESCAPE:
                     ui_overlay = "settings"
                 continue
@@ -2029,6 +2051,7 @@ while running:
             flicker_elapsed += dt
     else:
         flicker_elapsed = None
+    update_timing_frame(dt)
     if ui_screen == UI_GAME and ui_overlay is None:
         if game.game_state == PARKOUR and parkour_focused:
             direction = int(bool(parkour_keys & {pygame.K_d, pygame.K_RIGHT})) - int(
@@ -2165,7 +2188,11 @@ while running:
             settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
 
         elif game.game_state == TIME_LINK:
-            time_link_buttons = time_link_ui.draw(screen, mouse_pos, game)
+            time_link_buttons = time_link_ui.draw(screen, mouse_pos, game, receiving=game.current_scene == C_TIME_RETURN)
+            settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
+
+        elif game.game_state == TIMING_CALIBRATION:
+            timing_buttons = timing_ui.draw(screen, mouse_pos, game.timing_calibration)
             settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
 
         elif game.game_state == DAY_BOARD:
@@ -2376,11 +2403,6 @@ while running:
             if game.current_scene in (COMPLETE, B_COMPLETE):
                 ending_id = "first_day" if game.current_scene == B_COMPLETE else "tomorrow"
                 ending_buttons = game_ui.draw_good_end_01(screen, mouse_pos, ending_id)
-            elif game.current_scene == C_TIMING_PENDING:
-                ending_buttons = game_ui.draw_chapter2_end(
-                    screen, mouse_pos, allow_save=not gm_trial_mode, pending=True,
-                    pending_title="雙向校準・開發中", allow_load=True,
-                )
             elif game.current_scene == "chapter_2_end":
                 ending_buttons = game_ui.draw_chapter2_end(screen, mouse_pos, allow_save=not gm_trial_mode)
             elif game.current_scene in ("chapter_3_end", "chapter_4_a_pending", "chapter_4_b_pending", "chapter_4_c_pending"):
@@ -2515,7 +2537,7 @@ while running:
                 allow_save=(ui_screen == UI_GAME and not gm_trial_mode),
                 trial_mode=(ui_screen == UI_GAME and gm_trial_mode),
                 allow_load=(ui_screen == UI_GAME and (
-                    game.game_state == TIME_LINK or game.current_scene in (C_TIME_REPLY, C_TIMING_PENDING)
+                    game.game_state in (TIME_LINK, TIMING_CALIBRATION) or game.current_scene in C_DIALOGUES
                 )),
             )
         )
@@ -2732,6 +2754,9 @@ while running:
 
             elif game.game_state == TIME_LINK:
                 handle_time_link_click(time_link_buttons, mouse_pos)
+
+            elif game.game_state == TIMING_CALIBRATION:
+                handle_timing_click(timing_buttons, mouse_pos)
 
             elif game.game_state == DAY_BOARD:
                 for action, rect in day_buttons.items():

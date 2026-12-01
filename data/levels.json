@@ -5,7 +5,8 @@
             "c_notes",
             "c_samples",
             "c_terminal",
-            "c_palm"
+            "c_palm",
+            "c4_echo_door"
         ]
     },
     "C4_WARD": {
