@@ -1,0 +1,127 @@
+{
+    "physics": {
+        "width": 960,
+        "height": 400,
+        "ground": 306,
+        "spawn_x": 108,
+        "min_x": 40,
+        "right_margin": 12,
+        "camera_lead": 230,
+        "speed": 285,
+        "slide_speed": 290,
+        "gravity": 1550,
+        "jump": 580,
+        "body_width": 22,
+        "body_height": 47,
+        "slide_height": 22,
+        "floor_depth": 16,
+        "fall_margin": 35,
+        "step": 0.008333333333333333,
+        "max_dt": 0.1
+    },
+    "sections": [
+        {
+            "name": "生日窗台",
+            "length": 1290,
+            "goal": 1190,
+            "hint": "沿著窗光前進，跳過兩個缺口。",
+            "platforms": [
+                [
+                    0,
+                    355
+                ],
+                [
+                    450,
+                    735
+                ],
+                [
+                    830,
+                    1290
+                ]
+            ],
+            "lift": {
+                "interval": 0.65,
+                "warning": 0.35,
+                "travel": 32
+            }
+        },
+        {
+            "name": "三〇七病房",
+            "length": 1360,
+            "goal": 1260,
+            "hint": "等推車滑走，跳過掀起地板，再滑過捲簾。",
+            "platforms": [
+                [
+                    0,
+                    400
+                ],
+                [
+                    492,
+                    1360
+                ]
+            ],
+            "raised_floor": [
+                628,
+                287,
+                41,
+                19
+            ],
+            "shutter": [
+                845,
+                126,
+                135,
+                149
+            ],
+            "cart": {
+                "period": 6.2,
+                "start": 1.45,
+                "end": 3.1,
+                "x": 750,
+                "travel": 265,
+                "width": 82,
+                "top": 269,
+                "bottom": 340,
+                "warnings": [
+                    [
+                        0.2,
+                        0.45
+                    ],
+                    [
+                        0.75,
+                        1.0
+                    ]
+                ],
+                "shadow": [
+                    0.68,
+                    1.48
+                ]
+            }
+        },
+        {
+            "name": "空白的一頁",
+            "length": 1240,
+            "goal": 1120,
+            "hint": "等第六頁完全攤平，走到紙頁上，再跳向門檻。",
+            "platforms": [
+                [
+                    0,
+                    365
+                ],
+                [
+                    728,
+                    1240
+                ]
+            ],
+            "paper": {
+                "start": 365,
+                "end": 650,
+                "period": 7.2,
+                "opening": 0.7,
+                "opened": 2.25,
+                "closing": 5.95,
+                "preview_duration": 2.6,
+                "preview_attempt": 3
+            }
+        }
+    ]
+}

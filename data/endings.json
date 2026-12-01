@@ -1,0 +1,12 @@
+{
+    "tomorrow": {
+        "tag": "GOOD END 01",
+        "title": "明天見",
+        "description": "這一次，他說明天見。明天真的來了。"
+    },
+    "first_day": {
+        "tag": "NORMAL END",
+        "title": "第一天",
+        "description": "你終於給了她所有的今天，卻再也無法給她一個明天。"
+    }
+}
