@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 from tempfile import gettempdir
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from controllers.developer_controller import DEV_PRESETS, DeveloperController
@@ -28,6 +28,33 @@ pygame = flow.pygame
 
 
 class Chapter4RouteBTests(unittest.TestCase):
+    def test_dialogue_preserves_ward_viewport_and_scripted_blackouts(self):
+        f = self.f
+        player = Mock()
+        draw = flow.home_function("draw_dialogue_background", {
+            "game": self.game, "game_ui": f.game_ui, "player": player,
+            "dialogue_controller": f.dialogue, "draw_t7_power_outage_overlay": Mock(),
+        })
+        # 用正式病房互動啟動各段對話
+        for obj, stage in zip(ACTIVITIES, ("morning", "lunch", "draw", "diary"), strict=True):
+            with self.subTest(activity=obj):
+                self.dev.apply_preset("chapter4_b_" + stage)
+                f.open(obj)
+                with patch.object(f.game_ui, "draw_space", wraps=f.game_ui.draw_space) as room:
+                    self.assertTrue(draw(self.screen, (0, 0)))
+                viewport = room.call_args.args[0]
+                self.assertIs(viewport.get_parent(), self.screen)
+                player.draw.assert_called_with(viewport)
+                self.assertEqual(self.game.current_space, WARD)
+
+        for scene, index in ((B_END, 5), ("scene_19_c", 4)):
+            f.dialogue.start(scene, f.dialogues[scene])
+            f.dialogue.current_index = index
+            self.assertTrue(f.dialogue.get_current_line()["blackout"])
+            self.assertIsNone(draw(self.screen, (0, 0)))
+            self.assertEqual(self.screen.get_at((0, 0))[:3], (0, 0, 0))
+            self.assertEqual(self.screen.get_at(self.screen.get_rect().center)[:3], (0, 0, 0))
+
     @classmethod
     def setUpClass(cls):
         pygame.font.init()

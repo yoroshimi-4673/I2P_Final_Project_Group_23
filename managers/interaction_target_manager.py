@@ -52,7 +52,10 @@ class InteractionTargetManager:
         if object_rect is None or interaction_rect is None:
             return None
         objects = self.ui_layout.get("spaces", {}).get(space_id, {}).get("objects", {})
-        required_event = objects.get(object_id, {}).get("visible_after_event")
+        layout = objects.get(object_id, {})
+        if layout.get("interactive") is False:
+            return None
+        required_event = layout.get("visible_after_event")
         if required_event and not self.game.has_event(required_event):
             return None
         return {"id": object_id, "rect": object_rect, "interaction_rect": interaction_rect}

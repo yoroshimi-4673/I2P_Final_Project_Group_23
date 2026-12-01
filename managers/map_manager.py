@@ -1,6 +1,7 @@
 """管理探索地圖的版面、碰撞、互動範圍與出生點。"""
 
 from math import ceil
+from managers.polygon_obstacle import PolygonObstacle
 
 
 class MapManager:
@@ -52,6 +53,8 @@ class MapManager:
                 {}
             ).items()
         ):
+            if object_layout.get("interactive") is False:
+                continue  # 裝飾碰撞獨立於互動區域
             required_event = object_layout.get("visible_after_event")
             if required_event and not self.game.has_event(required_event):
                 continue  # 未解鎖物件不建立地圖互動範圍
@@ -82,6 +85,8 @@ class MapManager:
             required_event = zone_layout.get("visible_after_event")
             if required_event and not self.game.has_event(required_event):
                 continue  # 物件尚未出現時不建立隱形碰撞
+            if "polygon" in zone_layout:
+                continue
             collision_rects[zone_id] = (
                 self.game_ui.scale_rect(
                     screen,
@@ -100,6 +105,14 @@ class MapManager:
                     collision_rects[zone_id] = fitted.get_rect(center=target.center)
 
         return collision_rects
+
+    def get_collision_polygons(self, space_id, screen):
+        return {
+            key: PolygonObstacle([self.game_ui.base_to_viewport(point, screen) for point in zone["polygon"]])
+            for key, zone in self.get_space_layout(space_id).get("collision_zones", {}).items()
+            if "polygon" in zone and (not zone.get("visible_after_event")
+                                     or self.game.has_event(zone["visible_after_event"]))
+        }
 
     def get_walkable_polygon(
         self,
@@ -153,6 +166,12 @@ class MapManager:
                 # 同個物件的多個碰撞區合併為外框
                 previous = collision_by_object.get(object_id)
                 collision_by_object[object_id] = collision if previous is None else previous.union(collision)
+        # 餐車的互動距離沿用原本矩形
+        for zone in space_layout.get("collision_zones", {}).values():
+            if "interaction_bounds" in zone:
+                collision_by_object[zone["interaction_object"]] = self.game_ui.scale_rect(
+                    screen, zone["interaction_bounds"],
+                )
 
         interaction_rects = {}
         padding_x = self.game_ui.scale_x(screen, 20)
@@ -197,12 +216,14 @@ class MapManager:
         return {
             "object_rects": object_rects,
             "collision_rects": collision_rects,
+            "collision_polygons": self.get_collision_polygons(space_id, screen),
             "walkable_polygon": walkable_polygon,
             "interaction_rects": interaction_rects
         }
 
     def correct_resized_player(self, player, space_id, viewport, previous_width):
-        obstacles = list(self.get_collision_rects(space_id, viewport).values())
+        obstacles = [*self.get_collision_rects(space_id, viewport).values(),
+                     *self.get_collision_polygons(space_id, viewport).values()]
         polygon = self.get_walkable_polygon(space_id, viewport)
         center = player.rect.center
         if player.is_footprint_walkable(center, obstacles, polygon):
@@ -259,6 +280,29 @@ class MapManager:
             )
 
         return player_layout
+
+    def get_player_size(self, viewport, layout):
+        rect = self.game_ui.scale_rect(viewport, layout)
+        return int(rect.width * .75), int(rect.height * .75)
+
+    def restore_player_size(self, player, space_id, viewport):
+        layout = self.player_layouts.get(space_id)
+        if layout is None:
+            return
+        size = self.get_player_size(viewport, layout)
+        if player.rect.size != size:
+            # 舊存檔換用新尺寸並保留腳底座標
+            feet = player.rect.midbottom
+            player.set_geometry_size(size)
+            player.rect.midbottom = feet
+            player.position.update(player.rect.topleft)
+        obstacles = [*self.get_collision_rects(space_id, viewport).values(),
+                     *self.get_collision_polygons(space_id, viewport).values()]
+        polygon = self.get_walkable_polygon(space_id, viewport)
+        if not player.is_footprint_walkable(player.rect.center, obstacles, polygon):
+            self.correct_resized_player(player, space_id, viewport, viewport.get_width())
+            if not player.is_footprint_walkable(player.rect.center, obstacles, polygon):
+                self.place_player(player, space_id, viewport)
 
     def get_object_entry_spawn(
         self,
@@ -356,16 +400,7 @@ class MapManager:
         if center is not None:
             spawn_rect.center = self.game_ui.base_to_viewport(center, screen)
 
-        # 角色尺寸跟隨目前Space的Player版面，並縮小至75%
-        player_width = int(
-            spawn_rect.width * 0.75
-        )
-
-        player_height = int(
-            spawn_rect.height * 0.75
-        )
-
-        player.set_geometry_size((player_width, player_height))
+        player.set_geometry_size(self.get_player_size(screen, player_layout))
 
         # 縮小後仍維持原本出生點中心位置
         player.rect.center = (

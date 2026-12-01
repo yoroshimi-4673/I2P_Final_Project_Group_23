@@ -72,7 +72,7 @@ class PathfindingManager:
         grid_size = (screen_width // sx + 1, screen_height // sy + 1)
         cache_key = (
             space_id, screen.get_size(), player.rect.size, step,
-            tuple(sorted(tuple(rect) for rect in obstacles)), polygon,
+            tuple(tuple(rect) if isinstance(rect, pygame.Rect) else rect.points for rect in obstacles), polygon,
         )
         if cache_key not in self.grid_cache:
             if len(self.grid_cache) >= self.GRID_CACHE_LIMIT:
@@ -121,7 +121,7 @@ class PathfindingManager:
                 body_sweep.left, min(first.bottom, last.bottom) - 1,
                 body_sweep.width, abs(first.bottom - last.bottom) + 1,
             ).inflate(2, 2)  # 讓貼近邊界的路段保留逐像素檢查
-            if body_sweep.collidelist(obstacles) == -1 and not any(
+            if not any(obstacle.colliderect(body_sweep) for obstacle in obstacles) and not any(
                 feet_sweep.clipline(edge) for edge in polygon_edges
             ):
                 return True  # 掃掠區未接觸家具或多邊形邊界

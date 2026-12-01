@@ -1,7 +1,7 @@
 from pathlib import Path
 from math import ceil, cos, tau
 
-from managers.counting_game import HINTS
+from managers.counting_game import HINTS, START
 from managers.memory_doors import MEMORIES
 from managers.chapter4_story import RUN_PENDING
 from managers.day_cycle import ACTIVITIES, WARD, ward_target_available
@@ -15,6 +15,19 @@ from controllers.developer_controller import DEV_PRESETS
 from controllers.frame_sequence import BRIDGE_BACKGROUND
 
 import pygame
+
+
+MEMORY_SCENE_ROOMS = {MEMORIES[key][1]: room for key, room in
+                      (("T-3", "T3"), ("T+0", "T0"), ("T+7", "T7"))}
+MEMORY_SCENE_ROOMS.update({
+    "scene_20_a": "D1",
+    "scene_21_a_link": "CH2_CORRIDOR",
+    "scene_21_a_echo_birthday": "T3",
+    "scene_21_a_echo_hospital": "T0",
+    "scene_21_a_echo_page": "T7",
+    "scene_22_a": "C4_LAB",
+    "good_end_01": "C4_WARD",
+})
 
 
 class GameUI:
@@ -229,6 +242,7 @@ class GameUI:
         remove_white_background=False,
         white_background_threshold=245,
         opacity=255,
+        flip_x=False,
     ):
         """保持比例將素材畫進指定區域。"""
 
@@ -248,6 +262,8 @@ class GameUI:
             )
         )
 
+        if flip_x:
+            scaled_image = pygame.transform.flip(scaled_image, True, False)
         if opacity != 255:
             scaled_image.set_alpha(opacity)  # 只調整縮放副本的不透明度
         image_rect = scaled_image.get_rect(
@@ -375,7 +391,8 @@ class GameUI:
         self,
         screen,
         walkable_polygon,
-        collision_rects
+        collision_rects,
+        collision_polygons=None,
     ):
         """顯示Polygon與家具Rect供校正碰撞。"""
 
@@ -410,6 +427,9 @@ class GameUI:
                         point[1] - 8
                     )
                 )
+
+        for obstacle in (collision_polygons or {}).values():
+            pygame.draw.polygon(screen, (255, 70, 70), obstacle.points, width=2)
 
         for zone_id, rect in (
             collision_rects.items()
@@ -652,50 +672,70 @@ class GameUI:
 
     def draw_counting_game(self, screen, mouse_pos, counting):
         self.draw_chapter3_cinematic(screen, "scene_18")
-        panel = self.scale_rect(screen, {"x": 40, "y": 260, "width": 720, "height": 291})
+
+        def area(x, y, w, h):
+            return self.scale_rect(screen, dict(x=x, y=y, width=w, height=h))
+
+        def write(label, font, rect, color=(240, 245, 240)):
+            text = font.render(label, True, color)
+            if text.get_width() > rect.width or text.get_height() > rect.height:
+                text = self.scale_image_to_fit(text, rect)
+            screen.blit(text, text.get_rect(center=rect.center))
+
+        panel = area(40, 223, 720, 353)
         pygame.draw.rect(screen, (18, 29, 34), panel, border_radius=6)
         waiting = counting.phase == "waiting"
-        speaker = {"waiting": "輪到黎琛", "player": "黎琛報數", "nian": "黎念報數",
-                   "failed": "黎念先數到了一百。從病房門口再試一次。"}.get(counting.phase, "")
-        summary = self.font_ui.render(f"{speaker}    {counting.number}    坍縮 {counting.remaining}", True, (240, 245, 240))
-        screen.blit(summary, summary.get_rect(center=(panel.centerx, panel.y + 30)))
-        # 只讀取已播出的數字與目前回合
-        history = "  ".join(f"{'黎琛' if who == 'player' else '黎念'} {n}" for who, n in counting.history[-5:])
-        if not history:
-            history = "黎念數到八十五。每回合數一至三個，跳過含 7 的數字。"
-        log = self.font_small.render(history, True, (190, 218, 215))
-        screen.blit(log, log.get_rect(center=(panel.centerx, panel.y + 64)))
-        buttons = {}
-        if counting.phase == "failed":
-            rect = pygame.Rect(panel.centerx - 90, panel.y + 106, 180, 42)
-            self.draw_button(screen, "回到分支點", rect, rect.collidepoint(mouse_pos))
+        failed = counting.phase == "failed"
+        speaker = {
+            "waiting": "輪到黎琛", "player": "黎琛正在報數", "nian": "黎念正在報數",
+            "failed": "黎念先數到了一百", "final": "報數完成",
+        }[counting.phase]
+        write("目前數字", self.font_small, area(90, 236, 230, 25))
+        write(str(counting.number), self.font_title, area(90, 264, 230, 57))
+        write(speaker, self.font_large, area(340, 240, 370, 36))
+        write(f"坍縮剩餘　{counting.remaining}", self.font_ui, area(340, 283, 370, 30),
+              (240, 212, 155))
+
+        # 依角色保留各自最新的報數紀錄
+        for index, (role, name) in enumerate((("player", "黎琛"), ("nian", "黎念"))):
+            numbers = [n for who, n in counting.history if who == role]
+            if role == "nian":
+                numbers.insert(0, START)
+            log = "、".join(map(str, numbers[-5:])) or "—"
+            box = area(60 + index * 345, 327, 335, 41)
+            pygame.draw.rect(screen, (31, 48, 54), box, border_radius=4)
+            write(f"{name}　{log}", self.font_small, box.inflate(-12, -4), (190, 218, 215))
+
+        if failed:
+            rect = area(280, 440, 240, 48)
+            self.draw_button(screen, "回到分支點重試", rect, rect.collidepoint(mouse_pos))
             return {"retry": rect}
-        cell = (panel.width - 36) // 3
+
+        buttons = {}
         for amount in (1, 2, 3):
-            rect = pygame.Rect(panel.left + 12 + (amount - 1) * (cell + 6), panel.y + 90, cell, 36)
+            rect = area(60 + (amount - 1) * 230, 386, 220, 66)
             enabled = counting.can_submit(amount)
-            preview = "、".join(map(str, counting.upcoming[:amount])) if enabled else ""
-            label = f"數 {amount} 個" + (f"  {preview}" if preview else "")
-            if not enabled or not self._draw_framed_hud_button(
-                screen, label, rect, hovered=rect.collidepoint(mouse_pos),
-            ):
-                self.draw_button(screen, label, rect, rect.collidepoint(mouse_pos), enabled=enabled)
+            hovered = enabled and rect.collidepoint(mouse_pos)
+            fill = (48, 88, 83) if hovered else (35, 64, 62) if enabled else (34, 40, 44)
+            pygame.draw.rect(screen, fill, rect, border_radius=5)
+            label_color = (240, 245, 240) if enabled else (159, 176, 177)
+            write(f"數 {amount} 個", self.font_ui, area(65 + (amount - 1) * 230, 390, 210, 27),
+                  label_color)
+            numbers = counting.upcoming[:amount]
+            preview = "、".join(map(str, numbers)) if len(numbers) == amount else "—"
+            write(preview, self.font_small, area(65 + (amount - 1) * 230, 419, 210, 27), label_color)
             if enabled:
                 buttons[amount] = rect
-        if counting.hints:
-            hint = self.font_small.render(HINTS[counting.hints - 1], True, (240, 212, 155))
-            if hint.get_width() > panel.width - 24:
-                hint = self.scale_image_to_fit(hint, pygame.Rect(0, 0, panel.width - 24, 22))
-            screen.blit(hint, hint.get_rect(center=(panel.centerx, panel.y + 149)))
+
+        hint = (HINTS[counting.hints - 1] if counting.hints else
+                "每回合數一至三個，跳過含 7 的數字。")
+        write(hint, self.font_small, area(60, 464, 680, 40), (240, 212, 155))
+        rect = area(338, 521, 124, 35)
         if waiting and counting.hints < len(HINTS):
-            asset = "assets/素材庫/第三章/UI/獨立元件/chapter-hint_提示.png"
-            rect = pygame.Rect(panel.centerx - 52, panel.bottom - 49, 104, 35)
-            image = self.load_image(asset)
-            if image is not None:
-                rect = self.get_fitted_image_rect(image, rect)
-            if not self.draw_asset(screen, asset, rect):
-                self.draw_button(screen, "提示", rect, rect.collidepoint(mouse_pos))
+            self.draw_button(screen, "提示", rect, rect.collidepoint(mouse_pos))
             buttons["hint"] = rect
+        elif not waiting:
+            write("報數播放中", self.font_small, rect, (159, 176, 177))
         return buttons
 
     def draw_chapter3_handoff(self, screen, mouse_pos, label):
@@ -1436,6 +1476,8 @@ class GameUI:
             if game.current_space == LAB_SPACE and not lab_target_available(game, obj_id):
                 continue
             obj_layout = space_objects.get(obj_id, {})
+            if obj_layout.get("interactive") is False:
+                continue
             req_event = obj_layout.get("visible_after_event")
             if req_event and not game.has_event(req_event):
                 continue
@@ -1688,6 +1730,14 @@ class GameUI:
                 return asset
         return background.get("asset")
 
+    def draw_memory_scene(self, screen, game, dialogue_id):
+        # 記憶門投影沿用原房間繪製順序
+        room = MEMORY_SCENE_ROOMS.get(dialogue_id)
+        if room:
+            self.draw_space(screen, game, (-1, -1), projection_space=room)
+        else:
+            screen.fill((12, 18, 24))
+
     def draw_space(
         self,
         screen,
@@ -1780,9 +1830,8 @@ class GameUI:
                 object_layout
             )
 
-            hovered = rect.collidepoint(
-                mouse_pos
-            )
+            interactive = object_layout.get("interactive", True) and projection_space is None
+            hovered = interactive and rect.collidepoint(mouse_pos)
 
             render_mode = object_layout.get(
                 "render_mode",
@@ -1799,9 +1848,10 @@ class GameUI:
                     rect,
                     remove_white_background=object_layout.get("remove_white_background", False),
                     white_background_threshold=object_layout.get("white_background_threshold", 245),
+                    **({"flip_x": True} if object_layout.get("flip_x") else {}),
                 )
 
-                if not asset_drawn and projection_space is None:
+                if not asset_drawn and interactive:
                     label = object_layout.get("label", object_id)
                     if current_space == WARD and game.day_cycle:
                         day = game.day_cycle
@@ -1829,12 +1879,12 @@ class GameUI:
                     self.draw_asset(
                         screen,
                         overlay_asset,
-                        rect
+                        rect,
+                        **({"flip_x": True} if object_layout.get("flip_x") else {}),
                     )
 
-            object_rects[
-                object_id
-            ] = rect
+            if interactive:
+                object_rects[object_id] = rect
 
             if (
                 hovered and (current_space != WARD or ward_target_available(game, object_id))
@@ -1878,7 +1928,7 @@ class GameUI:
 
             self.draw_decoration(screen, decoration, rect)
 
-        if current_space == WARD:
+        if current_space == WARD and projection_space is None:
             label = self.font_small.render("日曆停在同一天", True, (225, 225, 230))
             screen.blit(label, label.get_rect(midtop=(screen.get_width() // 2, self.scale_y(screen, 96))))
 
@@ -1994,10 +2044,28 @@ class GameUI:
                 text_color=(215, 248, 232),
             )
 
+        total = len(game.inventory)
+        offset = max(0, min(hotbar_offset, self.get_hotbar_max_offset(game)))
+        arrows = {"left": None, "right": None}
+        if total > visible_slots:
+            # 呈現頁面範圍與可用的翻頁方向
+            row_y = inspect_rect.bottom + 5
+            for key, label, x, enabled in (
+                ("left", "◀", start_x, offset > 0),
+                ("right", "▶", start_x + inner_w - 31, offset + len(visible_inventory) < total),
+            ):
+                rect = pygame.Rect(x, row_y, 31, 25)
+                self.draw_button(screen, label, rect, rect.collidepoint(mouse_pos), enabled=enabled)
+                if enabled:
+                    arrows[key] = rect
+            label = self.font_small.render(
+                f"{offset + 1}–{offset + len(visible_inventory)} / {total}", True, (215, 248, 232),
+            )
+            screen.blit(label, label.get_rect(center=(start_x + inner_w // 2, row_y + 12)))
+
         return {
             "slots": slot_rects,
-            "left": None,
-            "right": None,
+            **arrows,
             "inspect": inspect_rect if selected_item_id else None,
             "visible_items": visible_inventory
         }

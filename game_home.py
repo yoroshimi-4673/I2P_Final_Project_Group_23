@@ -266,6 +266,7 @@ settings_controller = SettingsController()
 # ============================================================
 
 # 建立正式遊戲使用的玩家物件
+PLAYER_VISUAL_SCALE = 1.5
 player = Player(
     x=100,
     y=100,
@@ -273,7 +274,7 @@ player = Player(
     height=40,
     speed=200,
     sprite_path=BASE_DIR / "assets" / "素材庫" / "角色" / "main_character.png",
-    visual_scale = 1.5
+    visual_scale=PLAYER_VISUAL_SCALE
 )
 navigation_controller = NavigationController(
     pathfinding_manager, player, game, interaction_target_manager, interaction_controller
@@ -386,7 +387,7 @@ def handle_hotbar_click(hotbar_data, mouse_pos):
 
     for index, rect in enumerate(hotbar_data["slots"]):
         if rect.collidepoint(mouse_pos):
-            if hotbar_controller.select_slot(index, hotbar_data["visible_items"]):
+            if hotbar_controller.select_slot(index):
                 navigation_controller.cancel()
             return True  # 空格也攔截點擊避免觸發移動
 
@@ -528,12 +529,23 @@ def draw_dialogue_background(
 
     if dialogue_id in B_DIALOGUES:
         line = dialogue_controller.get_current_line() or {}
-        surface.fill((0, 0, 0) if line.get("blackout") else (29, 32, 39))
-        return
+        if line.get("blackout"):
+            surface.fill((0, 0, 0))
+            return
+        # 病房活動接回既有探索對話分支
+        if game.current_space is None or line.get("background"):
+            default = (
+                "assets/素材庫/第三章/地圖/D3_走廊_通電.png"
+                if dialogue_id in ("scene_21_b_imprinted", "scene_22_b")
+                else "assets/素材庫/第四章/原始場景/三〇七病房_白天過場.png"
+            )
+            surface.fill((29, 32, 39))
+            game_ui.draw_background_asset(surface, line.get("background") or default)
+            return
 
     if dialogue_id and (dialogue_id.startswith(("scene_20_a", "scene_21_a", "scene_22_a"))
                         or dialogue_id == GOOD_END):
-        surface.fill((12, 18, 24))  # 第四章固定劇情暫用純色底圖
+        game_ui.draw_memory_scene(surface, game, dialogue_id)
         return
 
     if dialogue_id and (dialogue_id.startswith(("scene_17", "scene_18", "scene_19")) or dialogue_id in HANDOFFS):
@@ -617,11 +629,6 @@ def draw_interaction_prompt(
     ]
 
     object_data = objects.get(object_id, {})
-    object_name = object_data.get(
-        "name",
-        object_id
-    )
-
     object_layout = (
         ui_layout
         .get(
@@ -642,6 +649,10 @@ def draw_interaction_prompt(
         )
     )
 
+    if object_layout.get("interactive") is False:
+        return
+
+    object_name = object_data.get("name") or object_layout.get("label")
     # 第二章時間門直接顯示門名
     if game.current_space in ("T0", "T7", "T3") and object_data.get("type") == "time_exit":
         prompt_text = "[E]：離開房間"  # 房內出口使用獨立的離開提示
@@ -658,23 +669,8 @@ def draw_interaction_prompt(
     elif object_id in ("t0_height_marks", "t7_height_marks", "t3_height_marks"):
         prompt_text = "[E]互動: 門框"
 
-    # 背景內建物件預設不顯示物件名稱
-    elif (
-        object_layout.get(
-            "render_mode"
-        )
-        == "background"
-    ):
-
-        prompt_text = (
-            "[E] 互動"
-        )
-
     else:
-
-        prompt_text = (
-            f"[E] 互動：{object_name}"
-        )
+        prompt_text = f"[E] 互動：{object_name}" if object_name else "[E] 互動"
 
     # 先用暫時文字取得真正尺寸
     measurement_surface = (
@@ -1245,6 +1241,8 @@ def restore_loaded_session(session):
         tuple(saved_viewport), game_ui.get_space_viewport_rect(screen).size,
         has_position=has_map_position,
     )
+    if has_map_position and game.current_space.startswith(("C4_", "E2_", "E3_", "E4_")):
+        map_manager.restore_player_size(player, game.current_space, game_ui.get_space_viewport_surface(screen))
     last_player_space = game.current_space if session["has_player_position"] else None
     last_gameplay_frame = None
 
@@ -2155,6 +2153,9 @@ while running:
 
     hide_player_this_frame = False  # 每幀預設允許顯示玩家角色
     if ui_screen == UI_GAME:
+        # 第四章探索放大角色圖像並保留腳底
+        chapter4_exploration = (game.current_space or "").startswith(("C4_", "E2_", "E3_", "E4_"))
+        player.visual_scale = PLAYER_VISUAL_SCALE * (1.5 if chapter4_exploration else 1)
         if last_player_space == WARD and game.current_space is None:
             last_player_space = None  # 離開本輪後清除出生點快取
         vp_surface = game_ui.get_space_viewport_surface(screen)
@@ -2321,7 +2322,8 @@ while running:
             collision_rects = space_data["collision_rects"]
             interaction_rects = space_data["interaction_rects"]
             walkable_polygon = space_data["walkable_polygon"]
-            obstacles = list(collision_rects.values())
+            collision_polygons = space_data["collision_polygons"]
+            obstacles = [*collision_rects.values(), *collision_polygons.values()]
 
             if can_navigate_scene() and not hide_player_this_frame:
 
@@ -2383,7 +2385,8 @@ while running:
                 game_ui.draw_debug_collision(
                     vp_surface,
                     walkable_polygon,
-                    collision_rects
+                    collision_rects,
+                    collision_polygons,
                 )
 
             if polygon_editor_controller.active:
@@ -2494,6 +2497,7 @@ while running:
                 game.game_state == PASSWORD
                 and interaction_ui.mode not in ("circuit", "circuit_exit_confirmation")
             ):
+                hotbar_controller.sync_inventory()  # 先校正增減道具後的頁面
                 hotbar_data = game_ui.draw_hotbar(
                     screen,
                     game,

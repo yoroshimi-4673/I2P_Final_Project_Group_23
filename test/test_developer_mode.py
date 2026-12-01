@@ -3,6 +3,8 @@ from unittest.mock import Mock
 
 from controllers.developer_controller import DEV_PRESETS, DeveloperController
 from game_states import CHOICE, DIALOGUE, PASSWORD, SPACE
+from managers.map_manager import MapManager
+from player import Player
 from test import test_chapter2_flow as flow
 
 
@@ -37,6 +39,33 @@ class DeveloperModeTests(unittest.TestCase):
         toggle = flow.home_function("toggle_developer_menu", {"developer_controller": self.dev})
         toggle()  # Disabled path returns before touching any game/UI globals.
         self.assertFalse(self.dev.is_open)
+
+    def test_all_public_presets_have_valid_runtime_entries(self):
+        f = self.fixture
+        viewport = f.game_ui.get_space_viewport_surface(f.screen)
+        maps = MapManager(f.layout, f.game_ui, self.game)
+        published = set()
+        for category, presets in DEV_PRESETS.items():
+            for preset, label in presets:
+                with self.subTest(category=category, preset=preset):
+                    self.assertTrue(label.strip())
+                    self.assertNotIn(preset, published)
+                    published.add(preset)
+                    f.ui.close()
+                    self.assertTrue(self.dev.apply_preset(preset, gm=True))
+                    self.assertTrue(self.game.chapter3_trial)
+                    self.assertTrue(self.game.current_scene)
+                    space = self.game.current_space
+                    if space and self.game.game_state == SPACE:
+                        self.assertIn(space, f.layout["spaces"])
+                        player = Player(0, 0)
+                        runtime = maps.build_space_runtime_data(space, viewport)
+                        self.assertTrue(maps.place_player(player, space, viewport))
+                        # 預設出生點使用正式碰撞與地圖
+                        self.assertTrue(player.is_footprint_walkable(
+                            player.rect.center, list(runtime["collision_rects"].values()),
+                            runtime["walkable_polygon"],
+                        ))
 
     def test_navigation_wrap_and_mouse_controls(self):
         self.assertTrue(self.dev.toggle())

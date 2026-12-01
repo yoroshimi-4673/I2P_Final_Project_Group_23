@@ -85,9 +85,10 @@ class Scene13Tests(unittest.TestCase):
         processed = gui.load_asset_without_white_background(asset, threshold)
         self.assertIsNot(processed, original)
         self.assertIs(gui.load_asset_without_white_background(asset, threshold), processed)
-        self.assertLess(pygame.mask.from_surface(processed, 0).count(),
-                        pygame.mask.from_surface(original, 0).count())
-        self.assertGreater(pygame.mask.from_surface(processed, 0).count(), 0)
+        # 直接計算非零透明度像素數量
+        opaque_pixels = sum(alpha > 0 for alpha in pygame.image.tobytes(processed, "RGBA")[3::4])
+        self.assertLess(opaque_pixels, sum(alpha > 0 for alpha in original_bytes[3::4]))
+        self.assertGreater(opaque_pixels, 0)
         self.assertIs(gui.load_image(asset), original)
         self.assertEqual(pygame.image.tobytes(original, "RGBA"), original_bytes)
 

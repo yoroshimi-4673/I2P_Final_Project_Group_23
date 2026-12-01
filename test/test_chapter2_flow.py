@@ -512,7 +512,7 @@ class Chapter2FlowTests(unittest.TestCase):
         self.assertFalse(self.game.has_item("t7_letter"))
 
     def enter_chapter2_from_chapter1_exit(self):
-        self.game.enter_space("C")
+        self.assertEqual(self.game.current_space, "C")
         if not self.game.is_puzzle_solved("chapter1_password"):
             self.password("exit_door", "100101")
             self.advance_puzzle_success("chapter1_password")
@@ -544,6 +544,7 @@ class Chapter2FlowTests(unittest.TestCase):
         puzzles = list(self.game.solved_puzzles)
         knowledge = list(self.game.knowledge)
         session_start = self.game.session_start
+        self.game.enter_space("C")
         self.enter_chapter2_from_chapter1_exit()
         self.assertEqual(self.game.inventory, inventory)
         self.assertEqual(self.game.solved_puzzles, puzzles)
@@ -580,7 +581,12 @@ class Chapter2FlowTests(unittest.TestCase):
         for name in ("current_scene", "current_space", "inventory", "knowledge",
                      "story_events", "solved_puzzles", "puzzle_attempts"):
             self.assertTrue(hasattr(g, name))
+        self.game.enter_space("C")
         self.enter_chapter2_from_chapter1_exit()
+        self.play_chapter2_to_anchor()
+
+    def play_chapter2_to_anchor(self):
+        g = self.game
         self.expect_dialogue("scene_09_entry")
         self.assertTrue(g.has_event("t0_unlocked"))
         self.assertFalse(g.has_event("t7_unlocked"))

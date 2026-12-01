@@ -505,13 +505,28 @@ class Player:
 
     def is_footprint_walkable(self, sprite_center, obstacles, polygon):
         collision_rect = self.get_collision_rect_at(sprite_center)
-        return collision_rect.collidelist(obstacles) == -1 and self.are_feet_inside_polygon(
+        return not any(obstacle.colliderect(collision_rect) for obstacle in obstacles) and self.are_feet_inside_polygon(
             sprite_center, polygon
         )
 
     # ========================================================
     # Movement
     # ========================================================
+
+    def limit_polygon_movement(self, delta, axis, obstacles):
+        polygons = [obstacle for obstacle in obstacles if not isinstance(obstacle, pygame.Rect)]
+        if not polygons:
+            return delta
+        rect = self.get_collision_rect()
+        current = self.position[axis]
+        pixels = round(current + delta) - round(current)
+        direction = 1 if pixels >= 0 else -1
+        # 逐像素掃描腳底以防穿過斜邊
+        for step in range(direction, pixels + direction, direction):
+            shift = (step, 0) if axis == 0 else (0, step)
+            if any(obstacle.colliderect(rect.move(shift)) for obstacle in polygons):
+                return round(current) + step - direction - current
+        return delta
 
     def move_x(
         self,
@@ -526,7 +541,7 @@ class Player:
         )
 
         # 先嘗試水平移動到新位置
-        self.position.x += move_x
+        self.position.x += self.limit_polygon_movement(move_x, 0, obstacles)
 
         self.rect.x = round(
             self.position.x
@@ -536,7 +551,7 @@ class Player:
         for obstacle in obstacles:
 
             collision_rect = self.get_collision_rect()  # 用修正後的位置重新計算碰撞盒
-            if collision_rect.colliderect(obstacle):
+            if isinstance(obstacle, pygame.Rect) and collision_rect.colliderect(obstacle):
                 if move_x > 0:
                     self.rect.x -= collision_rect.right - obstacle.left  # 依腳部重疊量向左推回角色
                 elif move_x < 0:
@@ -569,7 +584,7 @@ class Player:
         )
 
         # 先嘗試垂直移動到新位置
-        self.position.y += move_y
+        self.position.y += self.limit_polygon_movement(move_y, 1, obstacles)
 
         self.rect.y = round(
             self.position.y
@@ -579,7 +594,7 @@ class Player:
         for obstacle in obstacles:
 
             collision_rect = self.get_collision_rect()  # 用修正後的位置重新計算碰撞盒
-            if collision_rect.colliderect(obstacle):
+            if isinstance(obstacle, pygame.Rect) and collision_rect.colliderect(obstacle):
                 if move_y > 0:
                     self.rect.y -= collision_rect.bottom - obstacle.top  # 依腳部重疊量向上推回角色
                 elif move_y < 0:

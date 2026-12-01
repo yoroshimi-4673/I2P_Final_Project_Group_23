@@ -369,10 +369,10 @@
                 "room_title": "異常病房"
             },
             "player": {
-                "x": 383,
-                "y": 448,
-                "width": 34,
-                "height": 46,
+                "x": 360,
+                "y": 423,
+                "width": 80,
+                "height": 96,
                 "center": [
                     400,
                     471
@@ -492,10 +492,10 @@
                 "name": "偏移的白廊・03:46"
             },
             "player": {
-                "x": 383,
-                "y": 452,
-                "width": 34,
-                "height": 46,
+                "x": 360,
+                "y": 425,
+                "width": 80,
+                "height": 100,
                 "center": [
                     400,
                     475
@@ -504,20 +504,28 @@
             },
             "walkable_polygon": [
                 [
-                    66,
-                    224
+                    55,
+                    220
                 ],
                 [
-                    741,
-                    224
+                    750,
+                    220
                 ],
                 [
-                    774,
-                    560
+                    785,
+                    540
                 ],
                 [
-                    36,
-                    560
+                    760,
+                    580
+                ],
+                [
+                    47,
+                    580
+                ],
+                [
+                    25,
+                    540
                 ]
             ],
             "collision_zones": {
@@ -529,6 +537,53 @@
                 }
             },
             "objects": {
+                "door_t3": {
+                    "x": 139,
+                    "y": 52,
+                    "width": 34,
+                    "height": 63,
+                    "label": "T-3",
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "door_t0": {
+                    "x": 139,
+                    "y": 239,
+                    "width": 36,
+                    "height": 76,
+                    "label": "T+0",
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "door_t7": {
+                    "x": 140,
+                    "y": 436,
+                    "width": 30,
+                    "height": 74,
+                    "label": "T+7",
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "ch2_terminal": {
+                    "x": 300,
+                    "y": 220,
+                    "width": 200,
+                    "height": 160,
+                    "label": "時間終端機",
+                    "remove_white_background": true,
+                    "white_background_threshold": 235,
+                    "interactive": false,
+                    "render_mode": "background"
+                },
+                "door_d": {
+                    "x": 627,
+                    "y": 231,
+                    "width": 30,
+                    "height": 93,
+                    "label": "D",
+                    "render_mode": "background",
+                    "interactive": false
+                },
                 "e2_past": {
                     "x": 149,
                     "y": 202,
@@ -596,10 +651,10 @@
                 "name": "缺了一格的病房"
             },
             "player": {
-                "x": 304,
-                "y": 387,
-                "width": 34,
-                "height": 46,
+                "x": 281,
+                "y": 360,
+                "width": 80,
+                "height": 100,
                 "center": [
                     321,
                     410
@@ -608,39 +663,143 @@
             },
             "walkable_polygon": [
                 [
-                    89,
-                    230
+                    242,
+                    198
                 ],
                 [
-                    197,
-                    169
+                    556,
+                    198
                 ],
                 [
-                    597,
-                    169
+                    653,
+                    242
                 ],
                 [
-                    706,
-                    232
+                    703,
+                    293
                 ],
                 [
-                    706,
-                    350
+                    703,
+                    339
                 ],
                 [
-                    615,
-                    468
+                    701,
+                    341
                 ],
                 [
-                    185,
-                    468
+                    701,
+                    371
                 ],
                 [
-                    89,
-                    350
+                    627,
+                    456
+                ],
+                [
+                    575,
+                    456
+                ],
+                [
+                    549,
+                    487
+                ],
+                [
+                    480,
+                    487
+                ],
+                [
+                    480,
+                    478
+                ],
+                [
+                    455,
+                    449
+                ],
+                [
+                    345,
+                    449
+                ],
+                [
+                    319,
+                    478
+                ],
+                [
+                    319,
+                    488
+                ],
+                [
+                    252,
+                    488
+                ],
+                [
+                    223,
+                    456
+                ],
+                [
+                    173,
+                    456
+                ],
+                [
+                    97,
+                    372
+                ],
+                [
+                    97,
+                    345
+                ],
+                [
+                    95,
+                    345
+                ],
+                [
+                    95,
+                    295
+                ],
+                [
+                    140,
+                    242
                 ]
             ],
             "collision_zones": {
+                "t3_desk_body": {
+                    "interaction_object": "t3_desk",
+                    "x": 138,
+                    "y": 237,
+                    "width": 109,
+                    "height": 69,
+                    "kind": "furniture"
+                },
+                "t3_safe_body": {
+                    "interaction_object": "t3_safe",
+                    "x": 300,
+                    "y": 209,
+                    "width": 69,
+                    "height": 50,
+                    "kind": "furniture"
+                },
+                "t3_bed_body": {
+                    "interaction_object": "t3_bed",
+                    "x": 407,
+                    "y": 205,
+                    "width": 79,
+                    "height": 113,
+                    "kind": "furniture"
+                },
+                "t3_bedside_table_body": {
+                    "interaction_object": "t3_bedside_table",
+                    "x": 510,
+                    "y": 221,
+                    "width": 55,
+                    "height": 76,
+                    "kind": "furniture"
+                },
+                "t3_wardrobe_body": {
+                    "interaction_object": "t3_wardrobe",
+                    "x": 604,
+                    "y": 157,
+                    "width": 95,
+                    "height": 132,
+                    "kind": "furniture"
+                },
                 "obstacle_1": {
                     "x": 304,
                     "y": 176,
@@ -649,6 +808,92 @@
                 }
             },
             "objects": {
+                "t3_wardrobe": {
+                    "x": 598,
+                    "y": 108,
+                    "width": 108,
+                    "height": 203,
+                    "asset": "assets/素材庫/第二章/T-3/closet.png",
+                    "label": "衣櫃",
+                    "interactive": false
+                },
+                "t3_time_capsule": {
+                    "x": 340,
+                    "y": 145,
+                    "width": 45,
+                    "height": 35,
+                    "asset": "assets/素材庫/第二章/T-3/locker.png",
+                    "label": "時間膠囊",
+                    "interactive": false
+                },
+                "t3_bed": {
+                    "x": 398,
+                    "y": 172,
+                    "width": 96,
+                    "height": 180,
+                    "asset": "assets/素材庫/第二章/T-3/bed.png",
+                    "label": "床",
+                    "render_mode": "normal",
+                    "interactive": false
+                },
+                "t3_desk": {
+                    "x": 121,
+                    "y": 176,
+                    "width": 147,
+                    "height": 172,
+                    "asset": "assets/素材庫/第二章/T+7/desk.png",
+                    "label": "書桌",
+                    "render_mode": "normal",
+                    "interactive": false
+                },
+                "t3_exit_door": {
+                    "x": 352,
+                    "y": 441,
+                    "width": 96,
+                    "height": 139,
+                    "asset": null,
+                    "label": "病房門",
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "t3_windowsill": {
+                    "x": 293,
+                    "y": 150,
+                    "width": 201,
+                    "height": 47,
+                    "asset": null,
+                    "label": "窗台",
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "t3_height_marks": {
+                    "x": 290,
+                    "y": 445,
+                    "width": 59,
+                    "height": 139,
+                    "asset": null,
+                    "label": "門框身高刻度",
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "t3_safe": {
+                    "x": 291,
+                    "y": 196,
+                    "width": 84,
+                    "height": 81,
+                    "asset": "assets/素材庫/第二章/T+0/locker.png",
+                    "label": "保險箱",
+                    "interactive": false
+                },
+                "t3_bedside_table": {
+                    "x": 507,
+                    "y": 176,
+                    "width": 61,
+                    "height": 121,
+                    "asset": "assets/素材庫/第二章/T+0/drawer.png",
+                    "label": "床頭櫃",
+                    "interactive": false
+                },
                 "e2_frame": {
                     "x": 302,
                     "y": 215,
@@ -658,8 +903,8 @@
                     "label": "少一格的門框"
                 },
                 "e2_exit_past": {
-                    "x": 630,
-                    "y": 435,
+                    "x": 400,
+                    "y": 490,
                     "width": 40,
                     "height": 30,
                     "render_mode": "background",
@@ -678,10 +923,10 @@
                 "name": "左右顛倒的病房"
             },
             "player": {
-                "x": 298,
-                "y": 384,
-                "width": 34,
-                "height": 46,
+                "x": 275,
+                "y": 357,
+                "width": 80,
+                "height": 100,
                 "center": [
                     315,
                     407
@@ -690,40 +935,225 @@
             },
             "walkable_polygon": [
                 [
-                    88,
-                    230
+                    242,
+                    198
                 ],
                 [
-                    197,
-                    167
+                    556,
+                    198
                 ],
                 [
-                    597,
-                    167
+                    653,
+                    242
                 ],
                 [
-                    706,
-                    230
+                    703,
+                    293
                 ],
                 [
-                    706,
-                    352
+                    703,
+                    339
                 ],
                 [
-                    615,
-                    467
+                    701,
+                    341
                 ],
                 [
-                    185,
-                    467
+                    701,
+                    371
                 ],
                 [
-                    88,
-                    351
+                    627,
+                    456
+                ],
+                [
+                    575,
+                    456
+                ],
+                [
+                    549,
+                    487
+                ],
+                [
+                    480,
+                    487
+                ],
+                [
+                    480,
+                    478
+                ],
+                [
+                    455,
+                    449
+                ],
+                [
+                    345,
+                    449
+                ],
+                [
+                    319,
+                    478
+                ],
+                [
+                    319,
+                    488
+                ],
+                [
+                    252,
+                    488
+                ],
+                [
+                    223,
+                    456
+                ],
+                [
+                    173,
+                    456
+                ],
+                [
+                    97,
+                    372
+                ],
+                [
+                    97,
+                    345
+                ],
+                [
+                    95,
+                    345
+                ],
+                [
+                    95,
+                    295
+                ],
+                [
+                    140,
+                    242
                 ]
             ],
-            "collision_zones": {},
+            "collision_zones": {
+                "t0_desk_body": {
+                    "interaction_object": "t0_desk",
+                    "x": 553,
+                    "y": 237,
+                    "width": 109,
+                    "height": 69,
+                    "kind": "furniture"
+                },
+                "t0_safe_body": {
+                    "interaction_object": "t0_child_safe",
+                    "x": 431,
+                    "y": 209,
+                    "width": 69,
+                    "height": 50,
+                    "kind": "furniture"
+                },
+                "t0_bed_body": {
+                    "interaction_object": "t0_bed",
+                    "x": 314,
+                    "y": 205,
+                    "width": 79,
+                    "height": 113,
+                    "kind": "furniture"
+                },
+                "t0_bedside_table_body": {
+                    "interaction_object": "t0_bedside_drawer",
+                    "x": 235,
+                    "y": 221,
+                    "width": 55,
+                    "height": 76,
+                    "kind": "furniture"
+                },
+                "t0_wardrobe_body": {
+                    "interaction_object": "t0_wardrobe",
+                    "x": 101,
+                    "y": 157,
+                    "width": 95,
+                    "height": 132,
+                    "kind": "furniture"
+                }
+            },
             "objects": {
+                "t0_desk": {
+                    "x": 532,
+                    "y": 176,
+                    "width": 147,
+                    "height": 172,
+                    "asset": "assets/素材庫/第二章/T+7/desk.png",
+                    "label": "書桌",
+                    "interactive": false,
+                    "flip_x": true
+                },
+                "t0_bed": {
+                    "x": 306,
+                    "y": 172,
+                    "width": 96,
+                    "height": 180,
+                    "asset": "assets/素材庫/第二章/T+0/bed.png",
+                    "label": "床",
+                    "interactive": false,
+                    "flip_x": true
+                },
+                "t0_bedside_drawer": {
+                    "x": 232,
+                    "y": 176,
+                    "width": 61,
+                    "height": 121,
+                    "asset": "assets/素材庫/第二章/T+0/drawer.png",
+                    "label": "床頭抽屜",
+                    "interactive": false,
+                    "flip_x": true
+                },
+                "t0_child_safe": {
+                    "x": 425,
+                    "y": 196,
+                    "width": 84,
+                    "height": 81,
+                    "asset": "assets/素材庫/第二章/T+0/locker.png",
+                    "label": "兒童保險箱",
+                    "interactive": false,
+                    "flip_x": true
+                },
+                "t0_height_marks": {
+                    "x": 451,
+                    "y": 445,
+                    "width": 59,
+                    "height": 139,
+                    "asset": null,
+                    "label": "門框身高刻度",
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "t0_exit_door": {
+                    "x": 352,
+                    "y": 441,
+                    "width": 96,
+                    "height": 139,
+                    "asset": null,
+                    "label": "病房門",
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "t0_windowsill": {
+                    "x": 306,
+                    "y": 150,
+                    "width": 201,
+                    "height": 47,
+                    "asset": null,
+                    "label": "窗台",
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "t0_wardrobe": {
+                    "x": 94,
+                    "y": 108,
+                    "width": 108,
+                    "height": 203,
+                    "asset": "assets/素材庫/第二章/T-3/closet.png",
+                    "label": "衣櫃",
+                    "interactive": false,
+                    "flip_x": true
+                },
                 "e2_paper": {
                     "x": 508,
                     "y": 310,
@@ -753,10 +1183,10 @@
                 "name": "時間停住的病房"
             },
             "player": {
-                "x": 305,
-                "y": 387,
-                "width": 34,
-                "height": 46,
+                "x": 282,
+                "y": 360,
+                "width": 80,
+                "height": 100,
                 "center": [
                     322,
                     410
@@ -765,40 +1195,219 @@
             },
             "walkable_polygon": [
                 [
-                    90,
-                    233
+                    242,
+                    198
                 ],
                 [
-                    205,
-                    173
+                    556,
+                    198
                 ],
                 [
-                    593,
-                    173
+                    653,
+                    242
                 ],
                 [
-                    712,
-                    229
+                    703,
+                    293
                 ],
                 [
-                    712,
-                    350
+                    703,
+                    339
                 ],
                 [
-                    620,
-                    470
+                    701,
+                    341
                 ],
                 [
-                    182,
-                    470
+                    701,
+                    371
                 ],
                 [
-                    90,
-                    351
+                    627,
+                    456
+                ],
+                [
+                    575,
+                    456
+                ],
+                [
+                    549,
+                    487
+                ],
+                [
+                    480,
+                    487
+                ],
+                [
+                    480,
+                    478
+                ],
+                [
+                    455,
+                    449
+                ],
+                [
+                    345,
+                    449
+                ],
+                [
+                    319,
+                    478
+                ],
+                [
+                    319,
+                    488
+                ],
+                [
+                    252,
+                    488
+                ],
+                [
+                    223,
+                    456
+                ],
+                [
+                    173,
+                    456
+                ],
+                [
+                    97,
+                    372
+                ],
+                [
+                    97,
+                    345
+                ],
+                [
+                    95,
+                    345
+                ],
+                [
+                    95,
+                    295
+                ],
+                [
+                    140,
+                    242
                 ]
             ],
-            "collision_zones": {},
+            "collision_zones": {
+                "t7_desk_body": {
+                    "interaction_object": "t7_desk",
+                    "x": 138,
+                    "y": 237,
+                    "width": 109,
+                    "height": 69,
+                    "kind": "furniture"
+                },
+                "t7_safe_body": {
+                    "interaction_object": "t7_safe",
+                    "x": 300,
+                    "y": 209,
+                    "width": 69,
+                    "height": 50,
+                    "kind": "furniture"
+                },
+                "t7_bed_body": {
+                    "interaction_object": "t7_broken_bed",
+                    "x": 407,
+                    "y": 205,
+                    "width": 79,
+                    "height": 113,
+                    "kind": "furniture"
+                },
+                "t7_bedside_table_body": {
+                    "interaction_object": "t7_bedside_table",
+                    "x": 510,
+                    "y": 221,
+                    "width": 55,
+                    "height": 76,
+                    "kind": "furniture"
+                },
+                "t7_wardrobe_body": {
+                    "interaction_object": "t7_wardrobe",
+                    "x": 604,
+                    "y": 157,
+                    "width": 95,
+                    "height": 132,
+                    "kind": "furniture"
+                }
+            },
             "objects": {
+                "t7_desk": {
+                    "x": 121,
+                    "y": 176,
+                    "width": 147,
+                    "height": 172,
+                    "asset": "assets/素材庫/第二章/T+7/desk.png",
+                    "label": "書桌",
+                    "interactive": false
+                },
+                "t7_broken_bed": {
+                    "x": 398,
+                    "y": 172,
+                    "width": 96,
+                    "height": 180,
+                    "asset": "assets/素材庫/第二章/T+7/bed.png",
+                    "label": "斷裂的床",
+                    "interactive": false
+                },
+                "t7_calendar": {
+                    "x": 172,
+                    "y": 86,
+                    "width": 63,
+                    "height": 85,
+                    "asset": "assets/素材庫/第二章/T+7/date.png",
+                    "label": "牆上的日曆",
+                    "interactive": false
+                },
+                "t7_height_marks": {
+                    "x": 290,
+                    "y": 445,
+                    "width": 59,
+                    "height": 139,
+                    "asset": null,
+                    "label": "門框身高刻度",
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "t7_exit_door": {
+                    "x": 352,
+                    "y": 441,
+                    "width": 96,
+                    "height": 139,
+                    "asset": null,
+                    "label": "病房門",
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "t7_safe": {
+                    "x": 291,
+                    "y": 196,
+                    "width": 84,
+                    "height": 81,
+                    "asset": "assets/素材庫/第二章/T+0/locker.png",
+                    "label": "保險箱",
+                    "interactive": false
+                },
+                "t7_bedside_table": {
+                    "x": 507,
+                    "y": 176,
+                    "width": 61,
+                    "height": 121,
+                    "asset": "assets/素材庫/第二章/T+0/drawer.png",
+                    "label": "床頭櫃",
+                    "interactive": false
+                },
+                "t7_wardrobe": {
+                    "x": 598,
+                    "y": 108,
+                    "width": 108,
+                    "height": 203,
+                    "asset": "assets/素材庫/第二章/T-3/closet.png",
+                    "label": "衣櫃",
+                    "interactive": false
+                },
                 "e2_page": {
                     "x": 233,
                     "y": 292,
@@ -831,10 +1440,10 @@
                 "name": "倒數病房"
             },
             "player": {
-                "x": 383,
-                "y": 448,
-                "width": 34,
-                "height": 46,
+                "x": 360,
+                "y": 423,
+                "width": 80,
+                "height": 96,
                 "center": [
                     400,
                     471
@@ -886,6 +1495,38 @@
                 }
             },
             "objects": {
+                "d_sink": {
+                    "x": 91,
+                    "y": 201,
+                    "width": 65,
+                    "height": 43,
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "d_ventilator": {
+                    "x": 437,
+                    "y": 193,
+                    "width": 52,
+                    "height": 51,
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "d1_cabinet": {
+                    "x": 672,
+                    "y": 223,
+                    "width": 58,
+                    "height": 48,
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "d1_bed": {
+                    "x": 576,
+                    "y": 364,
+                    "width": 48,
+                    "height": 45,
+                    "render_mode": "background",
+                    "interactive": false
+                },
                 "e3_monitor": {
                     "x": 442,
                     "y": 249,
@@ -938,10 +1579,10 @@
                 "name": "反流機房"
             },
             "player": {
-                "x": 383,
-                "y": 442,
-                "width": 34,
-                "height": 46,
+                "x": 360,
+                "y": 417,
+                "width": 80,
+                "height": 96,
                 "center": [
                     400,
                     465
@@ -993,6 +1634,46 @@
                 }
             },
             "objects": {
+                "d_tank": {
+                    "x": 170,
+                    "y": 254,
+                    "width": 60,
+                    "height": 38,
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "d_wheel": {
+                    "x": 465,
+                    "y": 248,
+                    "width": 52,
+                    "height": 38,
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "d_drain": {
+                    "x": 196,
+                    "y": 315,
+                    "width": 46,
+                    "height": 38,
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "d2_cabinet": {
+                    "x": 684,
+                    "y": 241,
+                    "width": 53,
+                    "height": 38,
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "d2_pipe": {
+                    "x": 317,
+                    "y": 205,
+                    "width": 53,
+                    "height": 38,
+                    "render_mode": "background",
+                    "interactive": false
+                },
                 "e3_valve": {
                     "x": 464,
                     "y": 288,
@@ -1045,10 +1726,10 @@
                 "name": "白門走廊"
             },
             "player": {
-                "x": 383,
-                "y": 452,
-                "width": 34,
-                "height": 46,
+                "x": 360,
+                "y": 427,
+                "width": 80,
+                "height": 96,
                 "center": [
                     400,
                     475
@@ -1088,6 +1769,38 @@
                 }
             },
             "objects": {
+                "d_valve": {
+                    "x": 142,
+                    "y": 213,
+                    "width": 45,
+                    "height": 38,
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "d_white_door": {
+                    "x": 365,
+                    "y": 215,
+                    "width": 75,
+                    "height": 38,
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "d3_door_rift": {
+                    "x": 664,
+                    "y": 239,
+                    "width": 49,
+                    "height": 38,
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "d3_valve_rift": {
+                    "x": 73,
+                    "y": 414,
+                    "width": 52,
+                    "height": 38,
+                    "render_mode": "background",
+                    "interactive": false
+                },
                 "e3_gate": {
                     "x": 383,
                     "y": 240,
@@ -1140,10 +1853,10 @@
                 "name": "尚未啟動的實驗室"
             },
             "player": {
-                "x": 387,
-                "y": 444,
-                "width": 34,
-                "height": 46,
+                "x": 364,
+                "y": 419,
+                "width": 80,
+                "height": 96,
                 "center": [
                     404,
                     467
@@ -1194,9 +1907,60 @@
                     "y": 325,
                     "width": 65,
                     "height": 143
+                },
+                "left_foreground": {
+                    "x": 35,
+                    "y": 377,
+                    "width": 58,
+                    "height": 133
                 }
             },
             "objects": {
+                "c_notes": {
+                    "x": 191,
+                    "y": 256,
+                    "width": 34,
+                    "height": 25,
+                    "label": "實驗紀錄",
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "c_samples": {
+                    "x": 597,
+                    "y": 222,
+                    "width": 34,
+                    "height": 25,
+                    "label": "雙瓶樣本匣",
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "c_terminal": {
+                    "x": 386,
+                    "y": 225,
+                    "width": 34,
+                    "height": 25,
+                    "label": "主控制台",
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "c4_echo_door": {
+                    "x": 689,
+                    "y": 207,
+                    "width": 44,
+                    "height": 35,
+                    "label": "回聲門",
+                    "render_mode": "background",
+                    "interactive": false
+                },
+                "c_palm": {
+                    "x": 433,
+                    "y": 252,
+                    "width": 34,
+                    "height": 25,
+                    "label": "掌心讀取區",
+                    "interactive": false,
+                    "render_mode": "background"
+                },
                 "e4_clock": {
                     "x": 182,
                     "y": 235,
@@ -1232,10 +1996,10 @@
                 "asset": "assets/素材庫/第四章/地圖/深層實驗室.png"
             },
             "player": {
-                "x": 383,
-                "y": 448,
-                "width": 34,
-                "height": 46,
+                "x": 360,
+                "y": 423,
+                "width": 80,
+                "height": 96,
                 "center": [
                     400,
                     471
@@ -1330,90 +2094,174 @@
         },
         "C4_WARD": {
             "background": {
-                "label": "三〇七病房｜沒有明天的世界"
+                "label": "三〇七病房｜沒有明天的世界",
+                "asset": "assets/素材庫/第四章/原始場景/三〇七病房_探索地圖.png"
             },
             "player": {
-                "x": 99,
-                "y": 450,
-                "width": 34,
-                "height": 46
+                "x": 94,
+                "y": 398,
+                "width": 80,
+                "height": 96,
+                "center": [
+                    134,
+                    446
+                ],
+                "direction": 2
             },
             "walkable_polygon": [
                 [
-                    40,
-                    217
+                    279,
+                    235
                 ],
                 [
-                    746,
-                    217
+                    325,
+                    235
                 ],
                 [
-                    746,
-                    532
+                    326,
+                    253
                 ],
                 [
-                    40,
-                    532
+                    519,
+                    252
+                ],
+                [
+                    542,
+                    232
+                ],
+                [
+                    592,
+                    231
+                ],
+                [
+                    588,
+                    275
+                ],
+                [
+                    667,
+                    293
+                ],
+                [
+                    716,
+                    266
+                ],
+                [
+                    788,
+                    382
+                ],
+                [
+                    756,
+                    385
+                ],
+                [
+                    756,
+                    516
+                ],
+                [
+                    791,
+                    595
+                ],
+                [
+                    8,
+                    595
+                ],
+                [
+                    46,
+                    527
+                ],
+                [
+                    93,
+                    373
+                ],
+                [
+                    82,
+                    339
+                ],
+                [
+                    173,
+                    342
+                ],
+                [
+                    203,
+                    270
+                ],
+                [
+                    276,
+                    269
                 ]
             ],
             "objects": {
                 "b_book": {
-                    "x": 197,
-                    "y": 228,
-                    "width": 74,
-                    "height": 36,
-                    "label": "彩色繪本"
+                    "x": 437,
+                    "y": 167,
+                    "width": 49,
+                    "height": 35,
+                    "label": "彩色繪本",
+                    "render_mode": "background"
                 },
                 "b_meal": {
-                    "x": 600,
-                    "y": 255,
-                    "width": 74,
-                    "height": 36,
-                    "label": "餐車／餐盤"
+                    "x": 605,
+                    "y": 177,
+                    "width": 72,
+                    "height": 52,
+                    "label": "餐車／餐盤",
+                    "render_mode": "background"
                 },
                 "b_draw": {
-                    "x": 382,
-                    "y": 238,
-                    "width": 74,
-                    "height": 36,
-                    "label": "蠟筆與圖畫"
+                    "x": 337,
+                    "y": 174,
+                    "width": 51,
+                    "height": 33,
+                    "label": "蠟筆與圖畫",
+                    "render_mode": "background"
                 },
                 "b_diary": {
-                    "x": 463,
-                    "y": 238,
-                    "width": 74,
-                    "height": 36,
-                    "label": "陪伴日記"
+                    "x": 395,
+                    "y": 172,
+                    "width": 46,
+                    "height": 35,
+                    "label": "陪伴日記",
+                    "render_mode": "background"
                 }
             },
             "collision_zones": {
-                "b_book": {
-                    "x": 199,
-                    "y": 232,
-                    "width": 70,
-                    "height": 28,
-                    "interaction_object": "b_book"
+                "bed": {
+                    "x": 63,
+                    "y": 160,
+                    "width": 140,
+                    "height": 161
                 },
-                "b_meal": {
-                    "x": 602,
-                    "y": 259,
-                    "width": 70,
-                    "height": 28,
+                "bedside": {
+                    "x": 204,
+                    "y": 185,
+                    "width": 68,
+                    "height": 80
+                },
+                "activity_table": {
+                    "x": 326,
+                    "y": 175,
+                    "width": 178,
+                    "height": 82
+                },
+                "meal_cart": {
+                    "interaction_bounds": {"x": 595, "y": 187, "width": 91, "height": 94},
+                    "polygon": [[594, 202], [594, 277], [664, 293], [704, 272], [702, 203]],
                     "interaction_object": "b_meal"
                 },
-                "b_draw": {
-                    "x": 384,
-                    "y": 242,
-                    "width": 70,
-                    "height": 28,
-                    "interaction_object": "b_draw"
+                "right_door": {
+                    "polygon": [[751, 212], [751, 317], [774, 350], [776, 220], [750, 208]]
                 },
-                "b_diary": {
-                    "x": 465,
-                    "y": 242,
-                    "width": 70,
-                    "height": 28,
-                    "interaction_object": "b_diary"
+                "left_foreground": {
+                    "x": 42,
+                    "y": 362,
+                    "width": 41,
+                    "height": 121
+                },
+                "right_foreground": {
+                    "x": 736,
+                    "y": 361,
+                    "width": 48,
+                    "height": 150
                 }
             }
         },
@@ -2384,7 +3232,7 @@
                 }
             },
             "player": {
-                "x": 360,
+                "x": 240,
                 "y": 250,
                 "width": 80,
                 "height": 100,
