@@ -1,4 +1,80 @@
 {
+    "story_dialogue": {
+        "height_ratio": 0.26,
+        "body_font_size": 22,
+        "speaker_font_size": 20,
+        "line_height_ratio": 1.55,
+        "portrait_size": 88,
+        "portrait_gap": 12,
+        "typing_speed": 35,
+        "frame_slices": {
+            "dialogue": {
+                "source": [
+                    79,
+                    78,
+                    79,
+                    78
+                ],
+                "display": [
+                    18,
+                    18,
+                    18,
+                    18
+                ]
+            },
+            "save_slot": {
+                "source": [
+                    104,
+                    104,
+                    104,
+                    104
+                ],
+                "display": [
+                    18,
+                    18,
+                    18,
+                    18
+                ]
+            },
+            "button": {
+                "source": [
+                    67,
+                    53,
+                    67,
+                    53
+                ],
+                "display": [
+                    9,
+                    7,
+                    9,
+                    7
+                ]
+            }
+        },
+        "portraits": {
+            "黎琛": "assets/素材庫/UI/對話頭像/chen.png",
+            "黎念": "assets/素材庫/UI/對話頭像/nian.png",
+            "終端機": "assets/素材庫/UI/對話頭像/terminal.png",
+            "系統": "assets/素材庫/UI/對話頭像/terminal.png",
+            "護士": "assets/素材庫/UI/對話頭像/nurse.png",
+            "廣播": "assets/素材庫/UI/對話頭像/broadcast.png",
+            "旁白": "assets/素材庫/UI/對話頭像/intercom.png",
+            "他": "assets/素材庫/UI/對話頭像/chen-warm.png",
+            "另一個黎琛": "assets/素材庫/UI/對話頭像/chen-warm.png"
+        },
+        "portrait_overrides": [
+            {
+                "speaker": "黎琛",
+                "prefix": "scene_12",
+                "asset": "assets/素材庫/UI/對話頭像/chen-warm.png"
+            },
+            {
+                "speaker": "黎念",
+                "scene": "scene_11_letter",
+                "asset": "assets/素材庫/UI/對話頭像/nian-older.png"
+            }
+        ]
+    },
     "shared_ui_assets": {
         "frames": {
             "codex": "assets/素材庫/UI/UI框/圖鑑框.png",

@@ -287,6 +287,12 @@ def _read_slot(path):
         or type(dialogue.get("visible_characters")) is not int
     ):
         raise ValueError("Invalid saved dialogue")
+    if dialogue is not None and "page_start" in dialogue:
+        start = dialogue["page_start"]
+        text = dialogue["lines"][dialogue["index"]].get("text", "")
+        if (type(start) is not int or not isinstance(text, str)
+                or not 0 <= start <= min(len(text), dialogue["visible_characters"])):
+            raise ValueError("Invalid saved dialogue page")
     return data
 
 

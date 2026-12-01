@@ -20,6 +20,8 @@ class DialogueController:
         self.typing_speed = typing_speed
 
         self.typing_timer = 0.0
+        self.page_start = 0
+        self.page_limit = None
 
         self.finished = True
 
@@ -38,6 +40,7 @@ class DialogueController:
         self.current_index = 0
 
         self.visible_characters = 0
+        self.page_start = 0
 
         self.typing_timer = 0.0
 
@@ -98,18 +101,29 @@ class DialogueController:
         )
 
 
-    def advance(self):
+    def current_page_end(self, line):
+        if self.page_limit:
+            return self.page_limit(line, self.dialogue_id, self.page_start)
+        return len(line.get("text", ""))
+
+    def advance(self, *, skip_pages=False):
         """玩家要求繼續對話。"""
 
         if self.finished:
 
             return "finished"
 
-        if not self.is_current_line_complete():
-
-            self.complete_current_line()
-
-            return "line_completed"
+        if not skip_pages:
+            line = self.get_current_line()
+            end = self.current_page_end(line)
+            if self.visible_characters < end:
+                self.visible_characters = end
+                return "line_completed"
+            if end < len(line.get("text", "")):
+                # 翻頁不推進原始劇情句子的索引
+                self.page_start = end
+                self.typing_timer = 0.0
+                return "next_page"
 
         self.current_index += 1
 
@@ -123,6 +137,7 @@ class DialogueController:
             return "dialogue_finished"
 
         self.visible_characters = 0
+        self.page_start = 0
 
         self.typing_timer = 0.0
 
@@ -140,14 +155,11 @@ class DialogueController:
         if line is None:
             return
 
-        text = line.get(
-            "text",
-            ""
-        )
+        end = self.current_page_end(line)
 
         if (
             self.visible_characters
-            >= len(text)
+            >= end
         ):
             return
 
@@ -165,7 +177,7 @@ class DialogueController:
 
         self.visible_characters = min(
             self.visible_characters,
-            len(text)
+            end
         )
 
         self.typing_timer -= (
@@ -399,8 +411,13 @@ def draw_dialogue_box(
     font_text,
     *,
     area=None,
+    renderer=None,
+    mouse_pos=(-1, -1),
 ):
     """繪製通用Dialogue Box。"""
+
+    if renderer is not None:
+        return renderer.draw(screen, dialogue_controller, area, mouse_pos)
 
     area = screen.get_rect() if area is None else area
     width = area.width

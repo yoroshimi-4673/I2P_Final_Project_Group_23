@@ -440,6 +440,7 @@ class Chapter4Story:
                         if self._enter_timing(intro=True):
                             self.story.dialogue_controller.current_index = 1
                             self.story.dialogue_controller.visible_characters = saved_dialogue["visible_characters"]
+                            self.story.dialogue_controller.page_start = saved_dialogue.get("page_start", 0)
                             return True
                     saved_dialogue = dict(saved_dialogue, lines=self.story.dialogue_controller.lines)
                 self._restore_dialogue_position(scene, saved_dialogue)
@@ -513,3 +514,4 @@ class Chapter4Story:
         if saved_dialogue and saved_dialogue["id"] == scene and saved_dialogue["lines"] == dialogue.lines:
             dialogue.current_index = saved_dialogue["index"]
             dialogue.visible_characters = saved_dialogue["visible_characters"]
+            dialogue.page_start = saved_dialogue.get("page_start", 0)

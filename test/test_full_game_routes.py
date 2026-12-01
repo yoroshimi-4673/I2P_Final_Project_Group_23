@@ -17,6 +17,7 @@ from mechanisms.chapter4.zero_investigation import PHOTO
 from test import test_chapter2_flow as flow
 from test.test_parkour import traverse
 from ui.dialogue_ui import ChoiceController
+from ui.story_dialogue_box import StoryDialogueBox
 
 pygame = flow.pygame
 
@@ -46,7 +47,9 @@ class FullGameRoutes(unittest.TestCase):
                    UI_GAME="game", reset_gameplay_ui=Mock(), hotbar_controller=Mock())
         env["finish_dialogue_and_open_ready_puzzle"] = flow.home_function(
             "finish_dialogue_and_open_ready_puzzle", env)
-        env["dialogue_controller"] = f.dialogue
+        env.update(dialogue_controller=f.dialogue, game_ui=f.game_ui,
+                   story_dialogue_box=StoryDialogueBox(f.game_ui))
+        f.dialogue.page_limit = flow.home_function("story_dialogue_page_end", env)
         self.advance = flow.home_function("advance_current_dialogue", env)
         f.finish = self.read_dialogue
         saves.execute_action(("new", 1), start_new_game=flow.home_function("start_new_game", env))
@@ -54,7 +57,9 @@ class FullGameRoutes(unittest.TestCase):
     def read_dialogue(self):
         # 逐句操作直到原段落完成並觸發回呼
         lines = self.f.dialogue.lines
-        for _ in range(len(lines) * 3 + 1):
+        # 每頁至少呈現一個字再推進對話
+        limit = 2 * sum(max(1, len(line.get("text", ""))) for line in lines)
+        for _ in range(limit + 1):
             if self.game.game_state != DIALOGUE or self.f.dialogue.lines is not lines:
                 return
             if self.f.ui.notification and self.f.ui.mode == "item_notification":

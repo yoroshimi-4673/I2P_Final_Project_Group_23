@@ -29,6 +29,7 @@ from ui.dialogue_ui import (
     draw_dialogue_box,
     draw_choice_panel
 )
+from ui.story_dialogue_box import StoryDialogueBox
 
 from managers.game_manager import GameManager
 from managers.puzzle_manager import PuzzleManager
@@ -212,8 +213,9 @@ pathfinding_manager = PathfindingManager(game_ui)
 interaction_target_manager = InteractionTargetManager(ui_layout, game_ui, game)  # 提示與按鍵共用同一套目標選擇
 
 dialogue_controller = DialogueController(
-    typing_speed=35
+    typing_speed=ui_layout["story_dialogue"]["typing_speed"],
 )
+story_dialogue_box = StoryDialogueBox(game_ui)
 
 choice_controller = ChoiceController()
 
@@ -929,9 +931,8 @@ def skip_current_dialogue():
 
     if lines:
         dialogue_controller.current_index = len(lines) - 1
-        dialogue_controller.visible_characters = 999999
 
-    result = dialogue_controller.advance()
+    result = dialogue_controller.advance(skip_pages=True)
     if result == "dialogue_finished":
         finish_dialogue_and_open_ready_puzzle()
         if last_notification and not interaction_ui.is_open():
@@ -1270,6 +1271,7 @@ def restore_loaded_session(session):
             dialogue_controller.start(dialogue["id"], lines)
             dialogue_controller.current_index = dialogue["index"]
             dialogue_controller.visible_characters = dialogue["visible_characters"]
+            dialogue_controller.page_start = dialogue.get("page_start", 0)
             story_manager.dialogue_after_action = dialogue.get("after_action")
             story_manager.pending_target_space = dialogue.get("target_space")
         elif game.current_space is not None:
@@ -1567,6 +1569,22 @@ def draw_game_over(
 # Main Loop
 # ============================================================
 
+def story_dialogue_page_end(line, dialogue_id, start):
+    # 以繪製所用的探索視窗計算分頁
+    full_screen = (
+        dialogue_id in ECHO_BACKGROUNDS or dialogue_id in C_DIALOGUES
+        or dialogue_id in HANDOFFS or dialogue_id in (GOOD_END, "intro", "scene_14", "scene_15",
+                                                     "scene_04_choice_result", "chapter_1_end")
+        or (dialogue_id or "").startswith(("scene_17", "scene_18", "scene_19",
+                                           "scene_20_a", "scene_21_a", "scene_22_a"))
+        or (dialogue_id in B_DIALOGUES and (line.get("blackout") or line.get("background")))
+    )
+    area = (game_ui.get_space_viewport_rect(screen)
+            if game.current_space is not None and not full_screen else None)
+    return story_dialogue_box.page_end(line, dialogue_id, start, screen.get_size(), area)
+
+
+dialogue_controller.page_limit = story_dialogue_page_end
 running = True
 
 while running:
@@ -2510,26 +2528,16 @@ while running:
 
         if game.game_state == DIALOGUE:
             # 對話最後疊在左欄以保留道具欄
-            dialogue_area = game_ui.get_space_available_rect(screen.get_size()) if dialogue_has_hud else None
-            line = dialogue_controller.get_current_line() or {}
+            dialogue_area = game_ui.get_space_viewport_rect(screen) if dialogue_has_hud else None
             if (
                 game.current_scene not in EVIDENCE and game.current_scene not in HANDOFFS
                 and interaction_ui.mode != "item_notification"
-                and (dialogue_controller.dialogue_id != "intro" or not line.get("hide_dialogue_box", False))
             ):
-                draw_dialogue_box(
+                dialogue_buttons = draw_dialogue_box(
                     screen, dialogue_controller, game_ui.font_ui, game_ui.font_ui, area=dialogue_area,
+                    renderer=story_dialogue_box, mouse_pos=mouse_pos,
                 )
-
-            if (interaction_ui.mode != "item_notification"
-                    and game.current_scene not in EVIDENCE and game.current_scene not in HANDOFFS
-                    and game.current_scene != GOOD_END
-                    and game.current_scene not in B_DIALOGUES | C_DIALOGUES
-                    and game.current_scene not in ECHO_BACKGROUNDS
-                    and not (game.current_scene or "").startswith(("scene_17", "scene_19", "scene_20_a", "scene_21_a", "scene_22_a"))):
-                skip_dialogue_button_rect = game_ui.draw_skip_dialogue_button(
-                    screen, mouse_pos, has_hud=dialogue_has_hud,
-                )
+                skip_dialogue_button_rect = dialogue_buttons.get("skip")
 
             if dialogue_has_hud:
                 settings_button_rect = space_hud_buttons["settings"]

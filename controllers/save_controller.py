@@ -83,6 +83,8 @@ class SaveController:
                 "after_action": self.story_manager.dialogue_after_action,
                 "target_space": self.story_manager.pending_target_space,
             }
+            if getattr(dialogue, "page_start", 0):
+                session["dialogue"]["page_start"] = dialogue.page_start
         save_manager.save_game(
             self.game, slot, self.player, self.hotbar_controller, screenshot, session=session,
         )
