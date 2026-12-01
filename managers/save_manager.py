@@ -21,6 +21,11 @@ from managers.chapter4_story import (
 from managers.lab_investigation import LabInvestigation
 from managers.echo_branch import EVENTS as ECHO_EVENTS, ITEMS as ECHO_ITEMS, ROOMS as ECHO_ROOMS, EchoBranch
 from managers.echo_story import DIALOGUE_PROGRESS, ECHO_EXPLORE, ECHO_SCENES
+from managers.final_story import (C_COORDINATES, C_NINETY, D_PHOTO, D_DOOR, D_SILENCE, D_HIDDEN_END,
+                                  D_COMPLETE, ENDINGS_BY_SCENE, FINAL_SCENES, TRUE_SCENES, ZERO_SCENES)
+from managers.world_coordinates import WorldCoordinates
+from managers.zero_investigation import PHOTO, ZERO_SCENE, ZERO_SPACE, ZeroInvestigation
+from game_states import COORDINATES, ZERO_SILENCE
 from managers.time_link import TimeLink
 from managers.timing_calibration import TimingCalibration
 from managers.day_cycle import DayCycle
@@ -48,6 +53,47 @@ def get_thumbnail_path(slot):
 def _slot_source(slot):
     path = get_save_path(slot)
     return LEGACY_SAVE_PATH if slot == 1 and not path.exists() else path
+
+
+def _validate_final(data, scene):
+    raw_coords, raw_zero = data.get("world_coordinates"), data.get("zero_investigation")
+    if raw_coords is None and raw_zero is None and scene not in FINAL_SCENES:
+        if data.get("game_state") in (COORDINATES, ZERO_SILENCE) or data.get("current_space") == ZERO_SPACE:
+            raise ValueError("Missing final route progress")
+        return
+    coords = WorldCoordinates.from_dict(raw_coords)
+    if (data.get("chapter4_route") != "C" or scene not in FINAL_SCENES | ECHO_SCENES | {CROSSROADS}
+            or coords.intro_completed != (scene != C_NINETY)
+            or coords.submitted_coordinate != ("101" if scene in TRUE_SCENES else "000" if scene in ZERO_SCENES else None)):
+        raise ValueError("Coordinates do not match the scene")
+    if scene in FINAL_SCENES:
+        mode = {C_COORDINATES: COORDINATES, ZERO_SCENE: SPACE, D_SILENCE: ZERO_SILENCE}.get(
+            scene, SUCCESS if scene in ENDINGS_BY_SCENE else DIALOGUE)
+        if data.get("game_state") != mode or data.get("current_space") != (
+                ZERO_SPACE if scene in (ZERO_SCENE, D_PHOTO) else None):
+            raise ValueError("Invalid final scene state")
+        complete = scene in ENDINGS_BY_SCENE
+        if (complete != ("chapter_4_completed" in data.get("story_events", []))
+                or complete != (data.get("chapter", 0) == 4)):
+            raise ValueError("Invalid final ending completion")
+    late_zero = {ZERO_SCENE, D_PHOTO, D_DOOR, D_SILENCE, D_HIDDEN_END, D_COMPLETE}
+    if scene not in late_zero:
+        if raw_zero is not None:
+            raise ValueError("Unexpected ward progress")
+        return
+    state = ZeroInvestigation.from_dict(raw_zero)
+    inventory, discovered, events = (data.get(key, []) for key in ("inventory", "discovered_items", "story_events"))
+    photo_done = state.photo_phase == "complete"
+    silence_done = scene in (D_HIDDEN_END, D_COMPLETE)
+    # 照片、開門與沉默均需對應正式節點
+    if ((state.photo_phase == "playing") != (scene == D_PHOTO)
+            or ("d_palm" in inventory) or state.door_opened != (scene in late_zero - {ZERO_SCENE, D_PHOTO})
+            or any((PHOTO in values) != photo_done for values in (inventory, discovered))
+            or ("zero_photo_obtained" in events) != photo_done
+            or ("zero_observation_cue" in events) != silence_done
+            or (state.silence == 3) != silence_done
+            or (state.silence and scene not in (D_SILENCE, D_HIDDEN_END, D_COMPLETE))):
+        raise ValueError("Ward progress does not match the scene")
 
 
 def _validate_echo(data, scene):
@@ -89,7 +135,7 @@ def _read_slot(path):
     for key in ("puzzle_attempts", "scene13_anchor_slots", "player", "hotbar", "session", "save_metadata"):
         if key in data and not isinstance(data[key], dict):
             raise ValueError(f"Invalid save field: {key}")
-    if "game_state" in data and data["game_state"] not in (SPACE, PASSWORD, DIALOGUE, CHOICE, COUNTING, MEMORY_DOORS, PARKOUR, GAME_OVER, SUCCESS, DAY_BOARD, TIME_LINK, TIMING_CALIBRATION):
+    if "game_state" in data and data["game_state"] not in (SPACE, PASSWORD, DIALOGUE, CHOICE, COUNTING, MEMORY_DOORS, PARKOUR, GAME_OVER, SUCCESS, DAY_BOARD, TIME_LINK, TIMING_CALIBRATION, COORDINATES, ZERO_SILENCE):
         raise ValueError("Invalid saved game state")
     for key in ("current_scene", "current_space"):
         if data.get(key) is not None and not isinstance(data[key], str):
@@ -131,6 +177,10 @@ def _read_slot(path):
         raise ValueError("Missing day cycle progress")
     lab = data.get("lab_investigation")
     scene = data.get("current_scene")
+    _validate_final(data, scene)
+    final_scene = scene in FINAL_SCENES
+    if final_scene:
+        scene = CROSSROADS  # 最終分支沿用分岔前的完整前置驗證
     if lab is not None:
         if route != "C" or scene not in ROUTE_C_SCENES - {C_PENDING}:
             raise ValueError("Lab investigation requires route C")
@@ -162,8 +212,7 @@ def _read_slot(path):
             valid_space = space == {"echo_recording": "E3_WARD", CROSSROADS: "C4_LAB"}.get(scene)
         if (link.queued != (scene != C_TIME_LINK) or link.received != received
                 or (link.queued and link.era != expected_era)
-                or data.get("game_state") != expected_state
-                or not valid_space
+                or (not final_scene and (data.get("game_state") != expected_state or not valid_space))
                 or data.get("chapter", 0) < 3 or "chapter_3_completed" not in data.get("story_events", [])):
             raise ValueError("Time link does not match the scene")
     elif scene in C_TIME_SCENES | ECHO_SCENES or data.get("game_state") == TIME_LINK:
@@ -481,6 +530,10 @@ def save_game(
         save_data["timing_calibration"] = game.timing_calibration.to_dict()
     if game.echo_branch is not None:
         save_data["echo_branch"] = game.echo_branch.to_dict()
+    if game.world_coordinates is not None:
+        save_data["world_coordinates"] = game.world_coordinates.to_dict()
+    if game.zero_investigation is not None:
+        save_data["zero_investigation"] = game.zero_investigation.to_dict()
     if game.counting is not None:
         save_data["counting"] = asdict(game.counting)
     if game.chapter4_route is not None:
@@ -685,6 +738,10 @@ def load_game(
     game.timing_calibration = TimingCalibration.from_dict(timing) if timing is not None else None
     echo = save_data.get("echo_branch")
     game.echo_branch = EchoBranch.from_dict(echo) if echo is not None else None
+    coordinates = save_data.get("world_coordinates")
+    zero = save_data.get("zero_investigation")
+    game.world_coordinates = WorldCoordinates.from_dict(coordinates) if coordinates is not None else None
+    game.zero_investigation = ZeroInvestigation.from_dict(zero) if zero is not None else None
     game.memory_doors = (None if save_data.get("chapter4_route") in ("B", "C") else
                          MemoryDoors.from_dict(doors) if doors is not None else MemoryDoors())
     saved_counting = save_data.get("counting")

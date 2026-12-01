@@ -17,6 +17,10 @@ from ui.parkour_ui import ParkourUI
 from ui.time_link_ui import TimeLinkUI
 from ui.timing_calibration_ui import TimingCalibrationUI
 from managers.echo_story import ECHO_BACKGROUNDS, ECHO_SCENES
+from managers.final_story import D_PHOTO, D_WAKE, D_DOOR, ENDINGS_BY_SCENE, FINAL_SCENES
+from managers.zero_investigation import PHOTO as ZERO_PHOTO, ZERO_SCENE
+from ui.coordinate_ui import draw_coordinates, draw_photo_back
+from game_states import COORDINATES, ZERO_SILENCE
 from controllers.frame_sequence import BRIDGE_BACKGROUND, make_bridge_sequence
 
 from ui.dialogue_ui import (
@@ -501,8 +505,22 @@ def draw_dialogue_background(
         return
 
     if dialogue_id in C_DIALOGUES:
+        line = dialogue_controller.get_current_line() or {}
+        if line.get("blackout"):
+            surface.fill((0, 0, 0))
+            return
         surface.fill((12, 18, 24))
-        game_ui.draw_background_asset(surface, "assets/素材庫/第四章/原始場景/原始實驗室_過場.png")
+        default = ("三〇七病房_白天過場.png" if dialogue_id in (D_WAKE, D_DOOR, D_PHOTO)
+                   else "原始實驗室_過場.png")
+        game_ui.draw_background_asset(surface, line.get("background", "assets/素材庫/第四章/原始場景/" + default))
+        if time := line.get("clock"):
+            area = game_ui.scale_rect(surface, dict(x=18, y=16, width=70, height=122))
+            pygame.draw.rect(surface, (20, 27, 34), area)
+            label = game_ui.font_ui.render(time, True, (230, 244, 243))
+            surface.blit(label, label.get_rect(center=area.center))
+        if dialogue_id == D_PHOTO:
+            area = game_ui.scale_rect(surface, dict(x=221, y=52, width=358, height=280))
+            draw_photo_back(game_ui, surface, area, dents=line.get("photo_dents", False))
         if dialogue_id in (C_TIME_REPLY, C_RECEIVED):
             area = game_ui.scale_rect(surface, dict(x=533, y=85, width=224, height=188))
             time_link_ui.draw_evidence(surface, game.time_link, area, receiving=dialogue_id == C_RECEIVED)
@@ -855,6 +873,9 @@ bridge_animation = make_bridge_sequence()
 flicker_elapsed = None
 gm_skip_buttons = {}
 ending_codex_buttons = {}
+ending_codex_selection = None
+observation_menu_elapsed = 0.0
+OBSERVATION_MENU_CUE = pygame.event.custom_type()
 
 ui_overlay = None  # 記錄Settings等覆蓋式介面
 
@@ -891,6 +912,8 @@ tutorial_guide_buttons = {}
 def advance_current_dialogue():
     line = dialogue_controller.get_current_line() or {}  # 保留剛讀完的節點資料
     result = dialogue_controller.advance()
+    if result in ("next_line", "dialogue_finished") and line.get("cue"):
+        game.complete_event(line["cue"])  # 保留各幕獨立的音效觸發點
     if result == "dialogue_finished":
         finish_dialogue_and_open_ready_puzzle()
     elif result == "next_line" and line.get("item_notification"):
@@ -931,10 +954,15 @@ def finish_dialogue_and_open_ready_puzzle():
         save_controller.autosave_active_slot(screen.get_size())
     if action == "chapter4_b_respawn":
         last_player_space = None  # 下一輪醒來從病房門口開始
-    if action in ("chapter4_good_end", "chapter4_normal_end") and not gm_trial_mode and not game.chapter3_trial:
+    if action == "chapter4_zero_photo":
+        interaction_controller.show_dialogue_item_notification(ZERO_PHOTO)
+        interaction_controller.interaction_ui.notification["zero_photo"] = True
+    ending = {"chapter4_good_end": "tomorrow", "chapter4_normal_end": "first_day",
+              "one_hundred_one": "one_hundred_one", "world_zero": "world_zero"}.get(action)
+    if ending and not gm_trial_mode and not game.chapter3_trial:
         # 正式結局只在最後一句播完後解鎖
         try:
-            ending_manager.unlock("first_day" if action == "chapter4_normal_end" else "tomorrow")
+            ending_manager.unlock(ending)
             game.unlocked_endings = ending_manager.unlocked()
         except (OSError, ValueError) as error:
             print(f"[Endings] {error}")
@@ -1141,6 +1169,11 @@ def update_timing_frame(dt):
         game.timing_calibration.pause()  # 遮罩期間保留拍數並暫停
 
 
+def update_final_frame(dt):
+    if ui_screen == UI_GAME and ui_overlay is None and game.game_state == ZERO_SILENCE:
+        story_manager.chapter4.final.update_silence(dt)  # 遮罩時間不計入三秒沉默
+
+
 def handle_timing_click(buttons, position):
     if ui_screen != UI_GAME or ui_overlay is not None or game.game_state != TIMING_CALIBRATION:
         return False
@@ -1255,6 +1288,8 @@ def restore_loaded_session(session):
 
     ui_screen = UI_GAME
     ui_overlay = None
+    if game.current_scene == ZERO_SCENE and game.zero_investigation and game.zero_investigation.station:
+        interaction_controller.open_zero_station(game.zero_investigation.station)
 
 
 def retry_chapter3():
@@ -1577,6 +1612,7 @@ while running:
     memory_buttons = {}
     day_buttons = {}
     time_link_buttons = {}
+    coordinate_buttons = {}
     timing_buttons = {}
     counting_input_ready = bool(game.game_state == COUNTING and game.counting.phase == "waiting")
     dialogue_has_hud = False
@@ -1825,7 +1861,10 @@ while running:
 
             if ui_screen in (UI_ENDING_CODEX, UI_GM_SKIP):
                 if event.key == pygame.K_ESCAPE:
-                    ui_screen = UI_MENU
+                    if ui_screen == UI_ENDING_CODEX and ending_codex_selection:
+                        ending_codex_selection = None
+                    else:
+                        ui_screen = UI_MENU
                 continue
 
 
@@ -1863,7 +1902,7 @@ while running:
                     parkour_keys.add(event.key)
                 continue
 
-            if ui_screen == UI_GAME and game.game_state in (DAY_BOARD, TIME_LINK, TIMING_CALIBRATION):
+            if ui_screen == UI_GAME and game.game_state in (DAY_BOARD, TIME_LINK, TIMING_CALIBRATION, COORDINATES, ZERO_SILENCE):
                 if event.key == pygame.K_ESCAPE:
                     ui_overlay = "settings"
                 continue
@@ -2058,6 +2097,14 @@ while running:
     else:
         flicker_elapsed = None
     update_timing_frame(dt)
+    if ui_screen == UI_MENU and "world_zero" in game.unlocked_endings:
+        if ui_overlay is None and observation_menu_elapsed < 4.0:
+            observation_menu_elapsed += dt
+            if observation_menu_elapsed >= 4.0:
+                pygame.event.post(pygame.event.Event(OBSERVATION_MENU_CUE))  # 留給正式數數音效接入
+    else:
+        observation_menu_elapsed = 0.0
+    update_final_frame(dt)
     if ui_screen == UI_GAME and ui_overlay is None:
         if game.game_state == PARKOUR and parkour_focused:
             direction = int(bool(parkour_keys & {pygame.K_d, pygame.K_RIGHT})) - int(
@@ -2126,7 +2173,8 @@ while running:
             game_ui.draw_main_menu(
                 screen,
                 mouse_pos,
-                sound_enabled=(settings_controller.volume > 0)
+                sound_enabled=(settings_controller.volume > 0),
+                observation="world_zero" in game.unlocked_endings,
             )
         )
 
@@ -2147,13 +2195,11 @@ while running:
 
     elif ui_screen == UI_ENDING_CODEX:
 
-        ending_codex_buttons = (
-            game_ui.draw_ending_codex_screen(
-                screen,
-                game,
-                mouse_pos
-            )
-        )
+        if ending_codex_selection:
+            detail = game_ui.draw_good_end_01(screen, mouse_pos, ending_codex_selection, from_codex=True)
+            ending_codex_buttons = {"back": detail["menu"]}
+        else:
+            ending_codex_buttons = game_ui.draw_ending_codex_screen(screen, game, mouse_pos)
 
     elif ui_screen == UI_GM_SKIP:
 
@@ -2191,6 +2237,14 @@ while running:
 
         elif game.game_state == PARKOUR:
             parkour_ui.draw(screen, game.parkour)
+            settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
+
+        elif game.game_state in (COORDINATES, ZERO_SILENCE):
+            if game.game_state == COORDINATES:
+                coordinate_buttons = draw_coordinates(
+                    game_ui, screen, mouse_pos, game.world_coordinates, story_manager.chapter4.final.error)
+            else:
+                screen.fill((0, 0, 0))
             settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
 
         elif game.game_state == TIME_LINK:
@@ -2406,8 +2460,8 @@ while running:
 
         elif game.game_state == SUCCESS:
 
-            if game.current_scene in (COMPLETE, B_COMPLETE):
-                ending_id = "first_day" if game.current_scene == B_COMPLETE else "tomorrow"
+            if game.current_scene in (COMPLETE, B_COMPLETE) or game.current_scene in ENDINGS_BY_SCENE:
+                ending_id = ENDINGS_BY_SCENE.get(game.current_scene, "first_day" if game.current_scene == B_COMPLETE else "tomorrow")
                 ending_buttons = game_ui.draw_good_end_01(screen, mouse_pos, ending_id)
             elif game.current_scene == "chapter_2_end":
                 ending_buttons = game_ui.draw_chapter2_end(screen, mouse_pos, allow_save=not gm_trial_mode)
@@ -2544,7 +2598,7 @@ while running:
                 allow_save=(ui_screen == UI_GAME and not gm_trial_mode),
                 trial_mode=(ui_screen == UI_GAME and gm_trial_mode),
                 allow_load=(ui_screen == UI_GAME and (
-                    game.game_state in (TIME_LINK, TIMING_CALIBRATION) or game.current_scene in C_DIALOGUES | ECHO_SCENES
+                    game.game_state in (TIME_LINK, TIMING_CALIBRATION) or game.current_scene in C_DIALOGUES | ECHO_SCENES | FINAL_SCENES
                 )),
             )
         )
@@ -2643,6 +2697,7 @@ while running:
                 start_new_game()
 
             elif menu_buttons.get("codex") and menu_buttons["codex"].collidepoint(mouse_pos):
+                ending_codex_selection = None
                 ui_screen = UI_ENDING_CODEX
 
             elif menu_buttons.get("settings") and menu_buttons["settings"].collidepoint(mouse_pos):
@@ -2694,7 +2749,15 @@ while running:
         elif ui_screen == UI_ENDING_CODEX:
 
             if ending_codex_buttons.get("back") and ending_codex_buttons["back"].collidepoint(mouse_pos):
-                ui_screen = UI_MENU
+                if ending_codex_selection:
+                    ending_codex_selection = None
+                else:
+                    ui_screen = UI_MENU
+            else:
+                for key, rect in ending_codex_buttons.items():
+                    if key in game.unlocked_endings and rect.collidepoint(mouse_pos):
+                        ending_codex_selection = key
+                        break
 
         # ----------------------------------------------------
         # Game
@@ -2761,6 +2824,14 @@ while running:
 
             elif game.game_state == TIME_LINK:
                 handle_time_link_click(time_link_buttons, mouse_pos)
+
+            elif game.game_state == COORDINATES:
+                for action, rect in coordinate_buttons.items():
+                    if rect.collidepoint(mouse_pos):
+                        if story_manager.chapter4.final.coordinate_action(action) == "chapter4_coordinate_return":
+                            last_player_space = None
+                            interaction_controller.pending_entry_object = "coordinates_return"
+                        break
 
             elif game.game_state == TIMING_CALIBRATION:
                 handle_timing_click(timing_buttons, mouse_pos)
@@ -2895,7 +2966,7 @@ while running:
                     mouse_pos
                 ):
 
-                    if game.current_scene == B_COMPLETE:
+                    if game.current_scene == B_COMPLETE or game.current_scene in ENDINGS_BY_SCENE:
                         handle_save_action(("menu", None))
                     else:
                         open_game_save(return_after_save=True)

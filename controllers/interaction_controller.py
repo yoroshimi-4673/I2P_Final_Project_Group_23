@@ -4,6 +4,7 @@ from managers.chapter3_story import EVIDENCE
 from managers.day_cycle import WARD
 from managers.lab_investigation import CROSSROADS, CROSSROADS_TARGETS, LAB_SPACE, PALM
 from managers.echo_branch import ITEMS as ECHO_ITEMS, ROOMS as ECHO_ROOMS
+from managers.zero_investigation import PHOTO, ZERO_SPACE
 
 import pygame
 from game_states import DIALOGUE, SPACE
@@ -52,6 +53,8 @@ class InteractionController:
             return self.story_manager.chapter4.open_ward_object(object_id)
         if self.game.current_space in ECHO_ROOMS or self.game.current_scene == CROSSROADS:
             return self.open_echo_station(object_id)
+        if self.game.current_space == ZERO_SPACE:
+            return self.open_zero_station(object_id)
         if self.game.current_space == LAB_SPACE:
             if not self.story_manager.chapter4.inspect_lab_object(object_id):
                 return False
@@ -348,13 +351,47 @@ class InteractionController:
         self.interaction_ui.result = dict(caption=caption, options=options, digits=digits, error=error)
         return True
 
+    def open_zero_station(self, object_id):
+        chapter = self.story_manager.chapter4.final
+        if not chapter.inspect(object_id):
+            return False
+        state = self.game.zero_investigation
+        obj = self.interaction_ui.objects[object_id]
+        options = {}
+        back = object_id == "d_photo" and state.photo_side == "back"
+        caption = obj["description"]
+        if object_id == "d_photo":
+            options["flip"] = "翻回正面" if back else "翻至背面"
+            if back:
+                caption = "你怎麼知道，這是你的記憶？兩點的位置和回信不同。"
+        if object_id == "d_door":
+            if state.can_open() and self.game.has_item(PHOTO):
+                options["operate"] = "推開房門"
+            else:
+                caption = "先查看時鐘、鏡子、日記及床頭照片。"
+        self.reset_interaction_focus()
+        self.interaction_ui.current_object_id = object_id
+        self.interaction_ui.mode = "echo_station"
+        self.interaction_ui.result = dict(caption=caption, options=options, digits=None,
+                                          art=obj["ui_asset"], photo_back=back)
+        return True
+
     def _echo_click(self, buttons, position):
         for action, rect in buttons.items():
             if not rect.collidepoint(position):
                 continue
             obj = self.interaction_ui.current_object_id
             if action == "back":
+                if self.game.current_space == ZERO_SPACE:
+                    self.game.zero_investigation.station = None
                 self.return_from_interaction()
+                return
+            if self.game.current_space == ZERO_SPACE:
+                result = self.story_manager.chapter4.final.zero_action(obj, action)
+                if result == "close":
+                    self.return_from_interaction()
+                elif result == "refresh":
+                    self.open_zero_station(obj)
                 return
             result = self.story_manager.chapter4.echo.action(obj, action)
             if result == "placeholder":
@@ -898,10 +935,17 @@ class InteractionController:
             return
         if self.interaction_ui.mode == "echo_station":
             if event.key == pygame.K_ESCAPE:
+                if self.game.current_space == ZERO_SPACE:
+                    self.game.zero_investigation.station = None
                 self.return_from_interaction()
             return
         if self.interaction_ui.mode == "item_notification" and event.key in (pygame.K_ESCAPE, pygame.K_RETURN):
-            station = (self.interaction_ui.notification or {}).get("echo_station")
+            notification = self.interaction_ui.notification or {}
+            if notification.get("zero_photo"):
+                self.interaction_ui.close()
+                self.open_zero_station("d_photo")
+                return
+            station = notification.get("echo_station")
             if station:
                 self.interaction_ui.close()
                 self.open_echo_station(station)
@@ -1626,7 +1670,10 @@ class InteractionController:
 
         elif mode == "item":
 
-            if buttons[
+            if self.interaction_ui.current_object_id == PHOTO and (flip := buttons.get("flip")) and flip.collidepoint(mouse_pos):
+                result = self.interaction_ui.result
+                result["photo_back"] = not result.get("photo_back", False)
+            elif buttons[
                 "close"
             ].collidepoint(
                 mouse_pos
@@ -1645,8 +1692,12 @@ class InteractionController:
             ].collidepoint(
                 mouse_pos
             ):
-                station = (self.interaction_ui.notification or {}).get("echo_station")
-                if station:
+                notification = self.interaction_ui.notification or {}
+                station = notification.get("echo_station")
+                if notification.get("zero_photo"):
+                    self.interaction_ui.close()
+                    self.open_zero_station("d_photo")
+                elif station:
                     self.interaction_ui.close()
                     self.open_echo_station(station)
                 elif self.puzzle_completion_stage in ("before_completion", "notifications"):

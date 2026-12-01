@@ -1,6 +1,7 @@
 import pygame
 
 from managers.echo_story import ROOT
+from ui.coordinate_ui import draw_dials, draw_photo_back
 from ui.dialogue_ui import wrap_text
 
 
@@ -51,7 +52,11 @@ def draw_station(interaction_ui, screen, mouse_pos):
     elif not panel and target.startswith("e3_"):
         panel = "裂隙通往機房"
     image = ui.load_image(ROOT + "UI/" + panel + ".png") if panel else None
-    if image is not None:
+    if result.get("photo_back"):
+        draw_photo_back(ui, screen, preview, dents=True)
+    elif result.get("art"):
+        ui.draw_asset(screen, result["art"], preview)
+    elif image is not None:
         # 取用物件插圖並略過固定文字按鈕
         part = image.subsurface(pygame.Rect(133, 196, 150, 150))
         fitted = ui.scale_image_to_fit(part, preview)
@@ -65,12 +70,7 @@ def draw_station(interaction_ui, screen, mouse_pos):
         background = "四位數字" if len(digits) == 4 else "兩位數字"
         strip = pygame.Rect(modal.centerx - 155, modal.y + 219, 310, 46)
         ui.draw_asset(screen, ROOT + "UI/獨立元件/echo-code_" + background + ".png", strip)
-        for index, digit in enumerate(digits):
-            x = modal.centerx + (2 * index - len(digits) + 1) * 26
-            button((index, 1), "▲", pygame.Rect(x - 22, modal.y + 185, 44, 30))
-            number = ui.font_large.render(digit, True, (241, 246, 252))
-            screen.blit(number, number.get_rect(center=(x, modal.y + 242)))
-            button((index, -1), "▼", pygame.Rect(x - 22, modal.y + 269, 44, 30))
+        buttons.update(draw_dials(screen, ui, digits, center_x=modal.centerx, top=modal.y + 185))
 
     if result.get("error"):
         message = ui.font_small.render(result["error"], True, (255, 195, 139))
@@ -79,5 +79,5 @@ def draw_station(interaction_ui, screen, mouse_pos):
     for index, (key, label) in enumerate(result["options"].items()):
         width = 112 if len(result["options"]) > 1 else 230
         x = modal.right - 20 - width - index * (width + 12)
-        button(key, label, pygame.Rect(x, modal.bottom - 59, width, 42), native=True)
+        button(key, label, pygame.Rect(x, modal.bottom - 59, width, 42), native=not result.get("art"))
     return buttons

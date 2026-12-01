@@ -8,5 +8,17 @@
         "tag": "NORMAL END",
         "title": "第一天",
         "description": "你終於給了她所有的今天，卻再也無法給她一個明天。"
+    },
+    "one_hundred_one": {
+        "tag": "TRUE END",
+        "title": "一百零一",
+        "description": "一百以後，他們還有很多時間。",
+        "art": "assets/素材庫/第四章/原始場景/一百零一_七年後的兒童房.png"
+    },
+    "world_zero": {
+        "tag": "HIDDEN END",
+        "title": "第零個世界",
+        "description": "你怎麼知道，這一次已經醒了？",
+        "art": "assets/素材庫/第四章/原始場景/零號世界_門外.png"
     }
 }

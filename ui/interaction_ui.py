@@ -2,6 +2,8 @@ import pygame
 
 from ui.dialogue_ui import wrap_text
 from ui.echo_station_ui import draw_station
+from ui.coordinate_ui import draw_photo_back
+from managers.zero_investigation import PHOTO as ZERO_PHOTO
 
 
 class InteractionUI:
@@ -2115,7 +2117,10 @@ class InteractionUI:
         )
 
         # 依道具編號繪圖並保留缺圖備援
-        if not self.game_ui.draw_item_asset(
+        is_anomalous_photo = self.current_object_id == ZERO_PHOTO
+        if is_anomalous_photo and self.result.get("photo_back"):
+            draw_photo_back(self.game_ui, screen, icon_rect, dents=True)
+        elif not self.game_ui.draw_item_asset(
             screen, self.result.get("object_id", self.current_object_id), icon_rect, game=self.game, detail=True
         ):
             self.game_ui.draw_placeholder_rect(
@@ -2151,8 +2156,16 @@ class InteractionUI:
         )
 
         return {
-            "close": close_rect
+            "close": close_rect,
+            **({"flip": self._draw_anomalous_photo_flip(screen, mouse_pos, modal)}
+               if is_anomalous_photo else {}),
         }
+
+    def _draw_anomalous_photo_flip(self, screen, mouse_pos, modal):
+        rect = pygame.Rect(modal.x + 22, modal.bottom - 65, 100, 38)
+        label = "翻回正面" if self.result.get("photo_back") else "翻至背面"
+        self.game_ui.draw_button(screen, label, rect, rect.collidepoint(mouse_pos))
+        return rect
 
 
     # ========================================================

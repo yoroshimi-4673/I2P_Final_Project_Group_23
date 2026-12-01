@@ -706,9 +706,14 @@ class GameUI:
         self.draw_button(screen, "重試 Scene 18", rect, rect.collidepoint(mouse_pos))
         return rect
 
-    def draw_good_end_01(self, screen, mouse_pos, ending_id="tomorrow"):
+    def draw_good_end_01(self, screen, mouse_pos, ending_id="tomorrow", *, from_codex=False):
         screen.fill((12, 18, 24))
         ending = ENDINGS[ending_id]
+        if ending.get("art"):
+            self.draw_background_asset(screen, ending["art"])
+            shade = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+            shade.fill((9, 14, 21, 170))
+            screen.blit(shade, (0, 0))
         cx, cy = screen.get_rect().center
         for y, label, font in ((cy - 82, ending["tag"], self.font_ui),
                                (cy - 42, ending["title"], self.font_title),
@@ -717,8 +722,10 @@ class GameUI:
             screen.blit(text, text.get_rect(center=(cx, y)))
         buttons = {"menu": pygame.Rect(cx - 100, cy + 85, 200, 42),
                    "settings": self.get_settings_button_rect(screen)}
-        self.draw_button(screen, "返回主選單", buttons["menu"], buttons["menu"].collidepoint(mouse_pos))
-        self.draw_settings_button(screen, mouse_pos)
+        self.draw_button(screen, "返回圖鑑" if from_codex else "返回主選單",
+                         buttons["menu"], buttons["menu"].collidepoint(mouse_pos))
+        if not from_codex:
+            self.draw_settings_button(screen, mouse_pos)
         return buttons
 
     def draw_day_board(self, screen, mouse_pos, day, error):
@@ -840,7 +847,8 @@ class GameUI:
         self,
         screen,
         mouse_pos,
-        sound_enabled=True
+        sound_enabled=True,
+        observation=False,
     ):
         """繪製《數到100》主選單畫面。"""
         screen_width, screen_height = screen.get_size()
@@ -894,6 +902,9 @@ class GameUI:
             self._draw_menu_icon(screen, "start", logo_box, (155, 240, 195))
 
         mini_title = self.font_small.render("數到100", True, (235, 242, 240))
+        if observation:
+            clock = self.font_ui.render("03:47", True, (235, 242, 240))
+            screen.blit(clock, clock.get_rect(center=(screen_width // 2, topbar_h // 2)))
         mini_sub = pygame.font.SysFont("consolas", 11).render("C O U N T   T O   1 0 0", True, (135, 165, 160))
         screen.blit(mini_title, (logo_box.right + 10, topbar_h // 2 - 15))
         screen.blit(mini_sub, (logo_box.right + 10, topbar_h // 2 + 3))
@@ -987,7 +998,7 @@ class GameUI:
 
         self._draw_styled_menu_button(
             screen,
-            "開始遊戲",
+            "開始觀測" if observation else "開始遊戲",
             buttons["start"],
             hovered=buttons["start"].collidepoint(mouse_pos),
             bg_color=(82, 58, 34),
@@ -2410,14 +2421,14 @@ class GameUI:
         # 第四章按路線分頁以容納測試點
         cur_y += 34
         buttons = {"chapters": {}, "stages": [], "back": None}
-        tab_w = min(self.scale_x(screen, 92), (frame_rect.right - pad_x - 70) // 7)
+        tab_w = min(self.scale_x(screen, 92), (frame_rect.right - pad_x - 80) // 8)
         tab_h = 34
         tab_gap = 10
 
-        for ch in range(1, 8):
+        for ch in range(1, 9):
             tab_rect = pygame.Rect(pad_x + (ch - 1) * (tab_w + tab_gap), cur_y, tab_w, tab_h)
             is_active = (ch == selected_chapter)
-            ch_names = {1: "第一章", 2: "第二章", 3: "第三章", 4: "第四章 A", 5: "第四章 B", 6: "第四章 C", 7: "回聲門"}
+            ch_names = {1: "第一章", 2: "第二章", 3: "第三章", 4: "第四章 A", 5: "第四章 B", 6: "第四章 C", 7: "回聲門", 8: "最終分支"}
             self._draw_styled_menu_button(
                 screen,
                 ch_names[ch],
@@ -2525,6 +2536,10 @@ class GameUI:
             7: [
                 {"id": key, "title": label, "desc": "", "thumb": None, "enabled": True}
                 for key, label in DEV_PRESETS["Chapter 4 Echo"]
+            ],
+            8: [
+                {"id": key, "title": label, "desc": "", "thumb": None, "enabled": True}
+                for key, label in DEV_PRESETS["Chapter 4 Final"]
             ],
         }
 
@@ -2662,23 +2677,11 @@ class GameUI:
         pad_x = frame_rect.x + max(24, self.scale_x(screen, 32))
         cur_y = frame_rect.y + max(22, self.scale_y(screen, 26))
 
-        # 5 個結局定義（可依實際劇情事件名稱調整 event 欄位）
-        endings = [
-            {"id": "ending_1", "event": "ending_1_unlocked", "title": "結局一 · 永恆封鎖", "desc": "空間 C 徹底關閉，時間停滯於 307 病房。"},
-            {"id": "ending_2", "event": "ending_2_unlocked", "title": "結局二 · 錯位迴圈", "desc": "未能校準時間錨點，再次回到白色通道。"},
-            {"id": "ending_3", "event": "ending_3_unlocked", "title": "結局三 · 殘響", "desc": "聽見了黎念的聲音，卻沒能趕上最後一刻。"},
-            {"id": "ending_4", "event": "ending_4_unlocked", "title": "結局四 · 代價", "desc": "以自身時間為代價，換取過去的改寫。"},
-            {"id": "ending_5", "event": "ending_5_unlocked", "title": "結局五 · 數到 100", "desc": "跨越三個時間，在 307 病房重逢。"},
-        ]
-
-        endings.extend({"id": key, "title": f"{item['tag']} · {item['title']}", "desc": item["description"]}
-                       for key, item in ENDINGS.items())
         unlocked_set = getattr(game, "unlocked_endings", set())
-        for item in endings:
-            if game.has_event(item.get("event")) or item["id"] in unlocked_set:
-                item["unlocked"] = True
-            else:
-                item["unlocked"] = False
+        endings = [{"id": key, "title": f"{item['tag']} · {item['title']}",
+                    "desc": item["description"], "unlocked": key in unlocked_set}
+                   for key, item in ENDINGS.items()]
+        buttons = {}
 
         unlocked_count = sum(1 for item in endings if item["unlocked"])
 
@@ -2735,6 +2738,7 @@ class GameUI:
             text_x = left_icon_rect.right + 18
 
             if unlocked:
+                buttons[item["id"]] = card_rect
                 pygame.draw.rect(screen, (30, 52, 50), left_icon_rect, border_radius=4)
                 pygame.draw.rect(screen, (95, 155, 145), left_icon_rect, width=1, border_radius=4)
                 self._draw_menu_icon(screen, "codex", left_icon_rect, (165, 245, 205))
@@ -2778,7 +2782,7 @@ class GameUI:
             icon_type="load"
         )
 
-        return {"back": back_rect}
+        return dict(buttons, back=back_rect)
 
     # ========================================================
     # Codex 暫時畫面

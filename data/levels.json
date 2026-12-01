@@ -1,4 +1,14 @@
 {
+    "C4_ZERO": {
+        "name": "異常病房",
+        "objects": [
+            "d_clock",
+            "d_mirror",
+            "d_diary",
+            "d_photo",
+            "d_door"
+        ]
+    },
     "E2_HALL": {
         "name": "偏移的白色通道",
         "objects": [

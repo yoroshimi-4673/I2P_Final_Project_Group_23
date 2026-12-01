@@ -360,6 +360,128 @@
         }
     },
     "spaces": {
+        "C4_ZERO": {
+            "background": {
+                "asset": "assets/素材庫/第四章/地圖/03-47病房.png"
+            },
+            "hud": {
+                "chapter": "第四章",
+                "room_title": "異常病房"
+            },
+            "player": {
+                "x": 383,
+                "y": 448,
+                "width": 34,
+                "height": 46,
+                "center": [
+                    400,
+                    471
+                ],
+                "direction": 2
+            },
+            "walkable_polygon": [
+                [
+                    55,
+                    254
+                ],
+                [
+                    736,
+                    228
+                ],
+                [
+                    746,
+                    360
+                ],
+                [
+                    749,
+                    552
+                ],
+                [
+                    49,
+                    552
+                ]
+            ],
+            "collision_zones": {
+                "bed": {
+                    "x": 55,
+                    "y": 180,
+                    "width": 125,
+                    "height": 142
+                },
+                "bedside": {
+                    "x": 199,
+                    "y": 174,
+                    "width": 72,
+                    "height": 81
+                },
+                "table": {
+                    "x": 329,
+                    "y": 176,
+                    "width": 204,
+                    "height": 75
+                },
+                "cart": {
+                    "x": 593,
+                    "y": 175,
+                    "width": 101,
+                    "height": 104
+                },
+                "shelf": {
+                    "x": 28,
+                    "y": 345,
+                    "width": 42,
+                    "height": 168
+                },
+                "cabinet": {
+                    "x": 748,
+                    "y": 381,
+                    "width": 45,
+                    "height": 163
+                }
+            },
+            "objects": {
+                "d_clock": {
+                    "x": 290,
+                    "y": 187,
+                    "width": 40,
+                    "height": 30,
+                    "label": "牆上時鐘",
+                    "asset": "assets/素材庫/第四章/物件/時鐘.png"
+                },
+                "d_mirror": {
+                    "x": 135,
+                    "y": 287,
+                    "width": 40,
+                    "height": 30,
+                    "label": "鏡子",
+                    "render_mode": "background"
+                },
+                "d_diary": {
+                    "x": 398,
+                    "y": 234,
+                    "width": 40,
+                    "height": 30,
+                    "label": "陪伴日記",
+                    "asset": "assets/素材庫/第四章/物件/陪伴日記.png"
+                },
+                "d_photo": {
+                    "x": 548,
+                    "y": 256,
+                    "width": 40,
+                    "height": 30,
+                    "label": "床頭照片",
+                    "render_mode": "background"
+                },
+                "d_door": {
+                    "x": 726,
+                    "y": 256,
+                    "width": 40,
+                    "height": 30,
+                    "label": "病房門",
+                    "render_mode": "background"
+                }
+            }
+        },
         "E2_HALL": {
             "background": {
                 "asset": "assets/素材庫/第四章/回聲門支線/地圖/第二章_偏移的白廊.png"
@@ -1103,6 +1225,9 @@
             "entry_spawns": {}
         },
         "C4_LAB": {
+            "entry_spawns": {
+                "coordinates_return": {"center": [403, 311], "direction": 2}
+            },
             "background": {
                 "asset": "assets/素材庫/第四章/地圖/深層實驗室.png"
             },

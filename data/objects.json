@@ -1,4 +1,46 @@
 {
+    "d_clock": {
+        "name": "牆上時鐘",
+        "type": "inspectable",
+        "space": "C4_ZERO",
+        "description": "時鐘顯示 03:47。秒針仍在一格一格地往前走。",
+        "ui_asset": "assets/素材庫/第四章/物件/時鐘.png"
+    },
+    "d_mirror": {
+        "name": "鏡子",
+        "type": "inspectable",
+        "space": "C4_ZERO",
+        "description": "鏡中的黎琛慢了一瞬才抬起手。原本寫著 7 的掌心空空的。",
+        "ui_asset": "assets/素材庫/第四章/物件/病房鏡子.png"
+    },
+    "d_diary": {
+        "name": "陪伴日記",
+        "type": "inspectable",
+        "space": "C4_ZERO",
+        "description": "黎琛翻遍《陪伴日記》，從第一頁到最後一頁，沒有一個字。",
+        "ui_asset": "assets/素材庫/第四章/物件/陪伴日記.png"
+    },
+    "d_photo": {
+        "name": "床頭照片",
+        "type": "inspectable",
+        "space": "C4_ZERO",
+        "description": "照片裡，父女坐在鞦韆上。黎琛記得這是從空間 C 找到的那一張。",
+        "ui_asset": "assets/素材庫/第四章/物件/床頭相片.png"
+    },
+    "d_door": {
+        "name": "病房門",
+        "type": "inspectable",
+        "space": "C4_ZERO",
+        "description": "門外有細微的聲音。",
+        "ui_asset": "assets/素材庫/第四章/物件/病房門把.png"
+    },
+    "c4_other_photo": {
+        "name": "異樣的床頭照片",
+        "type": "item",
+        "description": "正面是鞦韆上的父女。背面寫著「你怎麼知道，這是你的記憶？」三角旁有兩個位置不對的凹痕。",
+        "ui_asset": "assets/素材庫/第四章/物件/床頭相片.png",
+        "ui_back_asset": "assets/素材庫/第四章/物件/床頭相片_過場背面.png"
+    },
     "e2_past": {
         "name": "T-3 夕陽門",
         "type": "inspectable",

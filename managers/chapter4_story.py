@@ -2,6 +2,7 @@ from game_states import DAY_BOARD, MEMORY_DOORS, PARKOUR, SPACE, SUCCESS, TIME_L
 from managers.time_link import ERAS, TimeLink
 from managers.timing_calibration import TimingCalibration
 from managers.echo_story import ECHO_SCENES, EchoStory
+from managers.final_story import FINAL_DIALOGUES, FINAL_SCENES, FinalStory
 from managers.day_cycle import ACTIVITIES, EXPLORE, WARD, DayCycle, ward_target_available
 from managers.lab_investigation import CROSSROADS, INVESTIGATIONS, LAB_SCENE, LAB_SPACE, PALM, LabInvestigation, lab_target_available
 from managers.parkour_manager import ParkourManager
@@ -58,7 +59,8 @@ FUTURE_REPLY = "c4_future_reply"
 CALIBRATED_EVENT = "c4_calibrated"
 TRANSFER_EVENT = "c4_transferred"
 REPLY_EVENT = "c4_reply_received"
-ROUTE_C_SCENES = {C_PENDING, LAB_SCENE, C_TIME_PENDING, *C_DIALOGUES, *C_TIME_SCENES, *ECHO_SCENES}
+C_DIALOGUES |= FINAL_DIALOGUES
+ROUTE_C_SCENES = {C_PENDING, LAB_SCENE, C_TIME_PENDING, *C_DIALOGUES, *C_TIME_SCENES, *ECHO_SCENES, *FINAL_SCENES}
 
 
 class Chapter4Story:
@@ -69,6 +71,7 @@ class Chapter4Story:
         self.game = story.game
         self.board_error = ""
         self.echo = EchoStory(self)
+        self.final = FinalStory(self)
 
     def start_route_c(self):
         game = self.game
@@ -375,6 +378,8 @@ class Chapter4Story:
         return True
 
     def finish_dialogue(self, action):
+        if action == "chapter4_final_dialogue":
+            return self.final.finish()
         if action == "chapter4_echo_dialogue":
             return self.echo.finish_dialogue()
         if action == "chapter4_b_dialogue":
@@ -417,6 +422,8 @@ class Chapter4Story:
                 return False
             self.game.collapse.paused = True
             self.game.counting = None
+            if scene in FINAL_SCENES:
+                return self.final.restore(saved_dialogue)
             if scene in ECHO_SCENES:
                 return self.echo.restore(saved_dialogue)
             if scene in (C_TIME_PENDING, C_TIME_LINK):

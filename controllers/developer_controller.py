@@ -121,6 +121,31 @@ DEV_PRESETS = {
         ("chapter4_echo_return", "返回原實驗室 · 劇情"),
         ("chapter4_echo_done", "支線完成 · 實驗室"),
     ),
+    "Chapter 4 Final": (
+        ("chapter4_final_lab", "實驗室 · 回聲門尚未進入"),
+        ("chapter4_final_echo", "實驗室 · 回聲門已完成"),
+        ("chapter4_final_intro", "Scene 23-C · 第九十九個數字"),
+        ("chapter4_final_099", "座標 · 099"),
+        ("chapter4_final_draft", "座標 · 已修改"),
+        ("chapter4_final_return", "座標 · 返回實驗室"),
+        ("chapter4_final_goodbye", "Scene 24-C · 告別"),
+        ("chapter4_final_clock", "TRUE END · 實驗室時鐘"),
+        ("chapter4_final_years", "TRUE END · 七年後"),
+        ("chapter4_final_other", "TRUE END · 另一條世界線"),
+        ("chapter4_final_count", "TRUE END · 黑屏數數"),
+        ("chapter4_final_true", "TRUE END · 結局"),
+        ("chapter4_final_zero", "Scene 24-D · 不存在的座標"),
+        ("chapter4_final_wake", "Scene 25-D · 醒來"),
+        ("chapter4_final_ward", "Scene 26-D · 初始探索"),
+        ("chapter4_final_partial", "病房 · 部分調查"),
+        ("chapter4_final_front", "照片 · 正面"),
+        ("chapter4_final_back", "照片 · 背面及敲門"),
+        ("chapter4_final_dents", "照片 · 凹痕"),
+        ("chapter4_final_ready", "病房 · 可以推門"),
+        ("chapter4_final_door", "Scene 27-D · 門外的人"),
+        ("chapter4_final_silence", "黑屏 · 三秒沉默"),
+        ("chapter4_final_hidden", "HIDDEN END · 結局"),
+    ),
 }
 
 
@@ -204,6 +229,8 @@ class DeveloperController:
                 self._chapter4_c_checkpoint(preset_id)
             elif preset_id.startswith("chapter4_echo_"):
                 self._chapter4_echo_checkpoint(preset_id)
+            elif preset_id.startswith("chapter4_final_"):
+                self._chapter4_final_checkpoint(preset_id)
             else:
                 getattr(self, f"_{preset_id}")()
         self.close()
@@ -638,6 +665,78 @@ class DeveloperController:
             6: "E3_WARD", 7: "E3_MACHINE", 8: "E3_HALL", 9: "E3_WARD",
             10: "E3_HALL", 11: "E4_LAB", 12: "E4_LAB", 13: "E4_LAB",
         }[step])
+
+    def _chapter4_final_checkpoint(self, preset_id):
+        stage = preset_id.removeprefix("chapter4_final_")
+        if stage == "echo":
+            self._chapter4_echo_checkpoint("chapter4_echo_done")
+            return
+        self._chapter4_c_checkpoint("chapter4_c_crossroads")
+        if stage == "lab":
+            return
+        final = self.story.chapter4.final
+        finish = self.story.finish_dialogue_action
+        final.start()
+        if stage == "intro":
+            return
+        finish()
+        if stage == "099":
+            return
+        if stage in ("draft", "return"):
+            final.coordinate_action((0, 1))
+            if stage == "return":
+                final.coordinate_action("back")
+            return
+        true_stages = ("goodbye", "clock", "years", "other", "count", "true")
+        if stage in true_stages:
+            final.coordinate_action((0, 1))
+        final.coordinate_action((1, 1))
+        final.coordinate_action((2, 1))
+        if stage in true_stages:
+            final.coordinate_action((2, 1))
+        final.coordinate_action("submit")
+        if stage in ("goodbye", "zero"):
+            return
+        finish()
+        dialogue = self.story.dialogue_controller
+        if stage in true_stages:
+            indices = {"clock": 0, "years": 4, "other": 9, "count": 12}
+            if stage == "true":
+                finish()
+            else:
+                dialogue.current_index = indices[stage]
+            return
+        if stage == "wake":
+            return
+        finish()
+        if stage == "ward":
+            return
+        final.inspect("d_clock")
+        if stage == "partial":
+            self.game.zero_investigation.station = None
+            return
+        self.interaction.open_zero_station("d_photo")
+        if stage == "front":
+            return
+        final.zero_action("d_photo", "flip")
+        self.interaction.interaction_ui.close()
+        if stage in ("back", "dents"):
+            dialogue.current_index = 1 if stage == "back" else 3
+            return
+        finish()
+        final.inspect("d_mirror")
+        final.inspect("d_diary")
+        final.inspect("d_door")
+        if stage == "ready":
+            self.game.zero_investigation.station = None
+            return
+        final.zero_action("d_door", "operate")
+        if stage == "door":
+            return
+        finish()
+        if stage == "hidden":
+            final.update_silence(3.0)
+            finish()
 
     def _chapter4_memory_checkpoint(self, completed=0, active=None):
         self._chapter4_a_intro()

@@ -100,7 +100,7 @@ class EchoStory:
         if action not in view[1]:
             return None
         if target == CONSOLE:
-            return "placeholder"
+            return "close" if self.chapter.final.start() else None
         if target == ECHO_DOOR:
             game.echo_branch = EchoBranch()
             game.complete_event(EVENTS[Progress.START])

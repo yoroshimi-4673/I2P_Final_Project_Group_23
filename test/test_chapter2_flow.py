@@ -39,6 +39,10 @@ def load_data(name):
 
 
 def home_function(name, namespace):
+    from managers.final_story import D_DOOR, D_PHOTO, D_WAKE
+    from managers.zero_investigation import ZERO_SCENE
+    namespace.update({key: namespace.get(key, value) for key, value in
+                      dict(D_DOOR=D_DOOR, D_PHOTO=D_PHOTO, D_WAKE=D_WAKE, ZERO_SCENE=ZERO_SCENE).items()})
     from managers.echo_story import ECHO_BACKGROUNDS
     namespace.setdefault("ECHO_BACKGROUNDS", ECHO_BACKGROUNDS)
     # 僅載入正式函式，避免測試啟動遊戲常駐迴圈

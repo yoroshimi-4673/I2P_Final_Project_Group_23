@@ -14,6 +14,8 @@ class GameManager:
         self.time_link = None
         self.timing_calibration = None
         self.echo_branch = None
+        self.world_coordinates = None
+        self.zero_investigation = None
         self.memory_doors = MemoryDoors()
         self.counting = None
         self.chapter4_route = None
@@ -174,6 +176,8 @@ class GameManager:
         self.time_link = None
         self.timing_calibration = None
         self.echo_branch = None
+        self.world_coordinates = None
+        self.zero_investigation = None
         self.memory_doors = MemoryDoors()
         self.counting = None
         self.chapter4_route = None
