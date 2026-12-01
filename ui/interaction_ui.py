@@ -3,7 +3,7 @@ import pygame
 from ui.dialogue_ui import wrap_text
 from ui.echo_station_ui import draw_station
 from ui.coordinate_ui import draw_photo_back
-from managers.zero_investigation import PHOTO as ZERO_PHOTO
+from mechanisms.chapter4.zero_investigation import PHOTO as ZERO_PHOTO
 
 
 class InteractionUI:

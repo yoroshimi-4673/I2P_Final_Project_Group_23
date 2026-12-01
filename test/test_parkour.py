@@ -1,6 +1,6 @@
 import unittest
 
-from managers.parkour_manager import PHYSICS, ParkourManager
+from mechanisms.chapter4.parkour_manager import PHYSICS, ParkourManager
 
 
 def step(run, frames=1, **inputs):

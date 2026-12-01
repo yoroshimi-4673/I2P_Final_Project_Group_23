@@ -1,12 +1,12 @@
 from game_states import DAY_BOARD, MEMORY_DOORS, PARKOUR, SPACE, SUCCESS, TIME_LINK, TIMING_CALIBRATION
-from managers.time_link import ERAS, TimeLink
-from managers.timing_calibration import TimingCalibration
-from managers.echo_story import ECHO_SCENES, EchoStory
-from managers.final_story import FINAL_DIALOGUES, FINAL_SCENES, FinalStory
-from managers.day_cycle import ACTIVITIES, EXPLORE, WARD, DayCycle, ward_target_available
-from managers.lab_investigation import CROSSROADS, INVESTIGATIONS, LAB_SCENE, LAB_SPACE, PALM, LabInvestigation, lab_target_available
-from managers.parkour_manager import ParkourManager
-from managers.memory_doors import MEMORIES, MemoryDoors
+from mechanisms.chapter4.time_link import ERAS, TimeLink
+from mechanisms.chapter4.timing_calibration import TimingCalibration
+from story.echo_story import ECHO_SCENES, EchoStory
+from story.final_story import FINAL_DIALOGUES, FINAL_SCENES, FinalStory
+from mechanisms.chapter4.day_cycle import ACTIVITIES, EXPLORE, WARD, DayCycle, ward_target_available
+from mechanisms.chapter4.lab_investigation import CROSSROADS, INVESTIGATIONS, LAB_SCENE, LAB_SPACE, PALM, LabInvestigation, lab_target_available
+from mechanisms.chapter4.parkour_manager import ParkourManager
+from mechanisms.chapter4.memory_doors import MEMORIES, MemoryDoors
 
 
 INTRO = "scene_20_a"

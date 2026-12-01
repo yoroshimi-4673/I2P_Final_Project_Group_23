@@ -8,29 +8,29 @@ from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from managers.chapter3_mechanisms import Chapter3Mechanisms, ROOMS
-from managers.chapter3_story import SNAPSHOT_DICTS, SNAPSHOT_LISTS
-from managers.counting_game import CountingGame
-from managers.chapter4_story import (
+from mechanisms.chapter3.chapter3_mechanisms import Chapter3Mechanisms, ROOMS
+from story.chapter3_story import SNAPSHOT_DICTS, SNAPSHOT_LISTS
+from mechanisms.chapter3.counting_game import CountingGame
+from story.chapter4_story import (
     B_PENDING, C_MERGE, C_PENDING, C_TIME_LINK, C_TIME_PENDING, C_TIME_REPLY,
     C_TIME_SCENES, C_TIMING_PENDING, C_TIMING_SCENES, C_TIMING, C_TIMING_INTRO,
     C_TIMING_CONFIRMED, C_TRANSFER, C_TIME_RETURN, C_RECEIVED, CROSSROADS,
     LAST_RECORD, FUTURE_REPLY, CALIBRATED_EVENT, TRANSFER_EVENT, REPLY_EVENT,
     ROUTE_A_SCENES, ROUTE_B_SCENES, ROUTE_C_SCENES,
 )
-from managers.lab_investigation import LabInvestigation
-from managers.echo_branch import EVENTS as ECHO_EVENTS, ITEMS as ECHO_ITEMS, ROOMS as ECHO_ROOMS, EchoBranch
-from managers.echo_story import DIALOGUE_PROGRESS, ECHO_EXPLORE, ECHO_SCENES
-from managers.final_story import (C_COORDINATES, C_NINETY, D_PHOTO, D_DOOR, D_SILENCE, D_HIDDEN_END,
+from mechanisms.chapter4.lab_investigation import LabInvestigation
+from mechanisms.chapter4.echo_branch import EVENTS as ECHO_EVENTS, ITEMS as ECHO_ITEMS, ROOMS as ECHO_ROOMS, EchoBranch
+from story.echo_story import DIALOGUE_PROGRESS, ECHO_EXPLORE, ECHO_SCENES
+from story.final_story import (C_COORDINATES, C_NINETY, D_PHOTO, D_DOOR, D_SILENCE, D_HIDDEN_END,
                                   D_COMPLETE, ENDINGS_BY_SCENE, FINAL_SCENES, TRUE_SCENES, ZERO_SCENES)
-from managers.world_coordinates import WorldCoordinates
-from managers.zero_investigation import PHOTO, ZERO_SCENE, ZERO_SPACE, ZeroInvestigation
+from mechanisms.chapter4.world_coordinates import WorldCoordinates
+from mechanisms.chapter4.zero_investigation import PHOTO, ZERO_SCENE, ZERO_SPACE, ZeroInvestigation
 from game_states import COORDINATES, ZERO_SILENCE
-from managers.time_link import TimeLink
-from managers.timing_calibration import TimingCalibration
-from managers.day_cycle import DayCycle
-from managers.memory_doors import MemoryDoors
-from managers.parkour_manager import ParkourManager
+from mechanisms.chapter4.time_link import TimeLink
+from mechanisms.chapter4.timing_calibration import TimingCalibration
+from mechanisms.chapter4.day_cycle import DayCycle
+from mechanisms.chapter4.memory_doors import MemoryDoors
+from mechanisms.chapter4.parkour_manager import ParkourManager
 from game_states import CHOICE, COUNTING, DAY_BOARD, DIALOGUE, GAME_OVER, MEMORY_DOORS, PARKOUR, PASSWORD, SPACE, SUCCESS, TIME_LINK, TIMING_CALIBRATION
 
 

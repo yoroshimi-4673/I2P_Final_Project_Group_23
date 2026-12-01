@@ -10,11 +10,11 @@ from controllers.developer_controller import DEV_PRESETS, DeveloperController
 from controllers.navigation_controller import NavigationController
 from controllers.save_controller import SaveController
 from managers import save_manager
-from managers.echo_branch import DESTINATIONS, ITEMS, ROOMS, Progress
-from managers.echo_story import ECHO_EXPLORE
+from mechanisms.chapter4.echo_branch import DESTINATIONS, ITEMS, ROOMS, Progress
+from story.echo_story import ECHO_EXPLORE
 from managers.game_manager import GameManager
 from managers.interaction_target_manager import InteractionTargetManager
-from managers.lab_investigation import CROSSROADS
+from mechanisms.chapter4.lab_investigation import CROSSROADS
 from managers.map_manager import MapManager
 from managers.pathfinding_manager import PathfindingManager
 from player import Player

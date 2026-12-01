@@ -1,6 +1,6 @@
 import unittest
 
-from managers.world_coordinates import WorldCoordinates
+from mechanisms.chapter4.world_coordinates import WorldCoordinates
 
 
 class WorldCoordinatesTests(unittest.TestCase):

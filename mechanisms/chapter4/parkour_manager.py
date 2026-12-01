@@ -6,7 +6,7 @@ from pathlib import Path
 import pygame
 
 
-CONFIG = json.loads((Path(__file__).resolve().parents[1] / "data" / "parkour_levels.json").read_text(encoding="utf-8"))
+CONFIG = json.loads((Path(__file__).resolve().parents[2] / "data" / "parkour_levels.json").read_text(encoding="utf-8"))
 PHYSICS = CONFIG["physics"]
 SECTIONS = CONFIG["sections"]
 

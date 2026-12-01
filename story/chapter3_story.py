@@ -2,8 +2,8 @@ from copy import deepcopy
 from dataclasses import asdict
 
 from game_states import CHOICE, COUNTING, DIALOGUE, SUCCESS
-from managers.counting_game import CountingGame
-from managers.chapter3_mechanisms import Chapter3Mechanisms
+from mechanisms.chapter3.counting_game import CountingGame
+from mechanisms.chapter3.chapter3_mechanisms import Chapter3Mechanisms
 
 
 EVIDENCE = {

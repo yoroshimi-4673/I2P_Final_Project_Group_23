@@ -1,6 +1,6 @@
 from game_states import SPACE
-from managers.echo_branch import DIALS, DESTINATIONS, EVENTS, ITEMS, REQUIRED, ROOMS, EchoBranch, Progress
-from managers.lab_investigation import CROSSROADS, LAB_SPACE, lab_target_available
+from mechanisms.chapter4.echo_branch import DIALS, DESTINATIONS, EVENTS, ITEMS, REQUIRED, ROOMS, EchoBranch, Progress
+from mechanisms.chapter4.lab_investigation import CROSSROADS, LAB_SPACE, lab_target_available
 
 
 ECHO_EXPLORE = "chapter_4_c_echo_explore"

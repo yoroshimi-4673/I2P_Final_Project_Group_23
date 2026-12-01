@@ -1,7 +1,7 @@
 from game_states import COORDINATES, DIALOGUE, SPACE, SUCCESS, ZERO_SILENCE
-from managers.lab_investigation import CROSSROADS, lab_target_available
-from managers.world_coordinates import WorldCoordinates
-from managers.zero_investigation import PHOTO, ZERO_SCENE, ZERO_SPACE, ZeroInvestigation
+from mechanisms.chapter4.lab_investigation import CROSSROADS, lab_target_available
+from mechanisms.chapter4.world_coordinates import WorldCoordinates
+from mechanisms.chapter4.zero_investigation import PHOTO, ZERO_SCENE, ZERO_SPACE, ZeroInvestigation
 
 
 C_NINETY = "scene_23_c"

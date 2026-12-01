@@ -1,7 +1,7 @@
-from managers.counting_game import STEP_SECONDS
-from managers.day_cycle import ACTIVITIES, EMBLEMS
-from managers.lab_investigation import INVESTIGATIONS, PALM
-from managers.parkour_manager import ParkourManager
+from mechanisms.chapter3.counting_game import STEP_SECONDS
+from mechanisms.chapter4.day_cycle import ACTIVITIES, EMBLEMS
+from mechanisms.chapter4.lab_investigation import INVESTIGATIONS, PALM
+from mechanisms.chapter4.parkour_manager import ParkourManager
 from managers.interaction_manager import enter_door
 
 

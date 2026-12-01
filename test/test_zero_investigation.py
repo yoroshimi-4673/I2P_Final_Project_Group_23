@@ -1,7 +1,7 @@
 from itertools import permutations
 import unittest
 
-from managers.zero_investigation import CLUES, ZeroInvestigation
+from mechanisms.chapter4.zero_investigation import CLUES, ZeroInvestigation
 
 
 class ZeroInvestigationTests(unittest.TestCase):

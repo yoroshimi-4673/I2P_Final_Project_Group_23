@@ -1,6 +1,6 @@
 import pygame
 
-from managers.parkour_manager import PHYSICS
+from mechanisms.chapter4.parkour_manager import PHYSICS
 
 
 PAPER_LABELS = {"closed": "紙頁收起", "moving": "紙頁開合中", "flat": "紙頁完全平放"}

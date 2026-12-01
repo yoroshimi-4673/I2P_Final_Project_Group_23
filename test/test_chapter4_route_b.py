@@ -9,11 +9,11 @@ from controllers.navigation_controller import NavigationController
 from controllers.save_controller import SaveController
 from game_states import DAY_BOARD, DIALOGUE, SPACE, SUCCESS
 from managers import save_manager
-from managers.chapter4_story import (
+from story.chapter4_story import (
     B_ACTIVITIES, B_BOARD, B_COMPLETE, B_END, B_HALL, B_INTRO, B_LINK,
     B_PENDING, B_WAKE, B_WAX, B_WOOD, B_IMPRINTED,
 )
-from managers.day_cycle import ACTIVITIES, EMBLEMS, EXPLORE, WARD
+from mechanisms.chapter4.day_cycle import ACTIVITIES, EMBLEMS, EXPLORE, WARD
 from managers.ending_manager import EndingManager
 from managers.game_manager import GameManager
 from managers.interaction_target_manager import InteractionTargetManager

@@ -76,16 +76,16 @@
 | 第二章白色通道、三間病房及 GM | 時間終端機、T-3 過去、T+0 現在、T+7 未來 | T-3、T+0、T+7 | data/ui_layout.json、data/objects.json、ui/game_ui.py、managers/story_manager.py | HUD、門牌及入房順序 | 分隔符與減號格式有差異 |
 | 第二章拓印與膠囊 | 門框刻痕、paper_0347.png、鐵盒四位輸入 | 03:47／0347 | data/objects.json、data/puzzles.json | 將 03:47 轉成膠囊密碼 | 無 |
 | 第二章白色通道錨點 | 錨點驗證通過／失敗、過去／現在／未來的年紀 | 4／7／14 | data/puzzles.json、data/dialogue.json | 三槽與三時點年齡驗證 | 與回聲門四位錨點用途不同 |
-| 第三章日常狀態 | 錨點不穩定、共同數數坍縮剩餘 | 85／15 起始，推進到 99 | data/levels.json、ui/game_ui.py、managers/counting_game.py | 顯示坍縮狀態、計數與分歧 | 無 |
-| Scene21-A 三扇門 | 過去／現在／未來；門上的時鐘停在 03:47 | T-3、T+0、T+7、03:47 | managers/memory_doors.py、ui/game_ui.py、data/dialogue.json | 固定記憶及三段跑酷 | 無 |
-| Scene21-B 病房 | 日曆停在同一天 | 第一天循環 | data/ui_layout.json、ui/game_ui.py、managers/day_cycle.py | 蠟、木記號跨日實驗 | 無 |
-| 深層實驗室控制台 | T-3 過去生日窗台、T+0 現在三〇七病房、T+7 未來日記第六頁 | T-3、T+0、T+7 | ui/time_link_ui.py、managers/time_link.py | 刻痕、拓印、回信及回到現在 | 無 |
-| 雙向校準 | 兩端相差兩拍；樣本傳輸需校準 | 八拍、相差兩拍、0.6 秒／拍 | managers/timing_calibration.py、data/dialogue.json | 訊號對齊及樣本傳輸 | 拍數獨立於時鐘 |
-| 回聲門入口／E2_HALL | 時鐘顯示 03:46、偏移的白廊・03:46 | 03:46 | managers/echo_story.py、data/ui_layout.json | 早一分鐘的回聲支線 | 無 |
-| 回聲三扇門及 E2 錨點 | 夕陽門、晨光門、夜色門；03:46 的校準紀錄；白廊的校準座標為 0346 | T-3、T+0、T+7、0346 | data/objects.json、ui/game_ui.py、managers/echo_story.py、managers/echo_branch.py | 三時點拼出四位校準讀數 | 「校準座標」用語待確認 |
-| 回聲第三章白門 | 倒數停在九十七 | 97 | managers/echo_story.py、managers/echo_branch.py | 呼吸器讀數解鎖白門 | 無 |
-| 回聲第四章實驗室 | 折返・03:46；確認 03:46 | 03:46 | data/ui_layout.json、data/objects.json、managers/echo_story.py | 確認早一分鐘後取第六頁 | 無 |
+| 第三章日常狀態 | 錨點不穩定、共同數數坍縮剩餘 | 85／15 起始，推進到 99 | data/levels.json、ui/game_ui.py、mechanisms/chapter3/counting_game.py | 顯示坍縮狀態、計數與分歧 | 無 |
+| Scene21-A 三扇門 | 過去／現在／未來；門上的時鐘停在 03:47 | T-3、T+0、T+7、03:47 | mechanisms/chapter4/memory_doors.py、ui/game_ui.py、data/dialogue.json | 固定記憶及三段跑酷 | 無 |
+| Scene21-B 病房 | 日曆停在同一天 | 第一天循環 | data/ui_layout.json、ui/game_ui.py、mechanisms/chapter4/day_cycle.py | 蠟、木記號跨日實驗 | 無 |
+| 深層實驗室控制台 | T-3 過去生日窗台、T+0 現在三〇七病房、T+7 未來日記第六頁 | T-3、T+0、T+7 | ui/time_link_ui.py、mechanisms/chapter4/time_link.py | 刻痕、拓印、回信及回到現在 | 無 |
+| 雙向校準 | 兩端相差兩拍；樣本傳輸需校準 | 八拍、相差兩拍、0.6 秒／拍 | mechanisms/chapter4/timing_calibration.py、data/dialogue.json | 訊號對齊及樣本傳輸 | 拍數獨立於時鐘 |
+| 回聲門入口／E2_HALL | 時鐘顯示 03:46、偏移的白廊・03:46 | 03:46 | story/echo_story.py、data/ui_layout.json | 早一分鐘的回聲支線 | 無 |
+| 回聲三扇門及 E2 錨點 | 夕陽門、晨光門、夜色門；03:46 的校準紀錄；白廊的校準座標為 0346 | T-3、T+0、T+7、0346 | data/objects.json、ui/game_ui.py、story/echo_story.py、mechanisms/chapter4/echo_branch.py | 三時點拼出四位校準讀數 | 「校準座標」用語待確認 |
+| 回聲第三章白門 | 倒數停在九十七 | 97 | story/echo_story.py、mechanisms/chapter4/echo_branch.py | 呼吸器讀數解鎖白門 | 無 |
+| 回聲第四章實驗室 | 折返・03:46；確認 03:46 | 03:46 | data/ui_layout.json、data/objects.json、story/echo_story.py | 確認早一分鐘後取第六頁 | 無 |
 | 深層實驗室最後紀錄 | 第一次觀測之前；迴圈起點：不存在；座標空白 | — | data/objects.json | 為最終座標選擇提供線索 | 與第二章同一舊讀數 |
-| Scene23-C 最終輸入 | 當前計數：99；請輸入下一個世界座標；確認座標 | 預設 099，有效 101／000 | ui/coordinate_ui.py、managers/world_coordinates.py、managers/final_story.py | 101 返回原始世界，000 進世界零 | 「世界座標」與「共時性座標」用語待確認 |
+| Scene23-C 最終輸入 | 當前計數：99；請輸入下一個世界座標；確認座標 | 預設 099，有效 101／000 | ui/coordinate_ui.py、mechanisms/chapter4/world_coordinates.py、story/final_story.py | 101 返回原始世界，000 進世界零 | 「世界座標」與「共時性座標」用語待確認 |
 | 零世界病房 | 時鐘顯示 03:47。秒針仍在一格一格地往前走。 | 03:47 | data/objects.json、data/ui_layout.json | 調查時鐘及病房異常 | 文字與底圖秒針表現待人工核對 |
 | HIDDEN END 後主選單 | 開始觀測、主選單時鐘 | 03:47 | ui/game_ui.py | 永久結局解鎖後的外觀及正式新遊戲入口 | 無 |

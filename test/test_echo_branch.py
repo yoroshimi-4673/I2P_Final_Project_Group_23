@@ -1,6 +1,6 @@
 import unittest
 
-from managers.echo_branch import EchoBranch, Progress
+from mechanisms.chapter4.echo_branch import EchoBranch, Progress
 
 
 class EchoBranchTests(unittest.TestCase):

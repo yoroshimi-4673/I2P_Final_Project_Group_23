@@ -2,7 +2,7 @@ import unittest
 from dataclasses import asdict
 from unittest.mock import Mock
 
-from managers.counting_game import CountingGame, NUMBERS, STEP_SECONDS
+from mechanisms.chapter3.counting_game import CountingGame, NUMBERS, STEP_SECONDS
 
 
 class CountingGameTests(unittest.TestCase):

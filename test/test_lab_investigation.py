@@ -1,7 +1,7 @@
 from itertools import permutations
 import unittest
 
-from managers.lab_investigation import INVESTIGATIONS, PALM, LabInvestigation
+from mechanisms.chapter4.lab_investigation import INVESTIGATIONS, PALM, LabInvestigation
 
 
 class LabInvestigationTests(unittest.TestCase):

@@ -1,6 +1,6 @@
 import unittest
 
-from managers.time_link import ERAS, TimeLink
+from mechanisms.chapter4.time_link import ERAS, TimeLink
 
 
 class TimeLinkTests(unittest.TestCase):

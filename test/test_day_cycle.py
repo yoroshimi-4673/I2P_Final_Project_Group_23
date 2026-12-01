@@ -1,6 +1,6 @@
 import unittest
 
-from managers.day_cycle import ACTIVITIES, EMBLEMS, DayCycle
+from mechanisms.chapter4.day_cycle import ACTIVITIES, EMBLEMS, DayCycle
 
 
 class DayCycleTests(unittest.TestCase):

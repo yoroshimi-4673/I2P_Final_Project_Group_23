@@ -1,6 +1,6 @@
 import pygame
 
-from managers.time_link import ERAS
+from mechanisms.chapter4.time_link import ERAS
 from ui.dialogue_ui import wrap_text
 
 

@@ -1,9 +1,9 @@
 import time
 
 from game_states import DIALOGUE, SPACE
-from managers.collapse_countdown import CollapseCountdown
-from managers.memory_doors import MemoryDoors
-from managers.chapter3_mechanisms import Chapter3Mechanisms
+from mechanisms.chapter3.collapse_countdown import CollapseCountdown
+from mechanisms.chapter4.memory_doors import MemoryDoors
+from mechanisms.chapter3.chapter3_mechanisms import Chapter3Mechanisms
 
 
 class GameManager:

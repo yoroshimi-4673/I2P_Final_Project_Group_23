@@ -9,13 +9,13 @@ from controllers.navigation_controller import NavigationController
 from controllers.save_controller import SaveController
 from game_states import SPACE, SUCCESS, TIMING_CALIBRATION
 from managers import save_manager
-from managers.chapter4_story import (
+from story.chapter4_story import (
     CROSSROADS, C_RECEIVED, C_TIME_RETURN, C_TIMING, C_TIMING_CONFIRMED, C_TIMING_INTRO,
     C_TIMING_PENDING, C_TRANSFER, FUTURE_REPLY, LAST_RECORD,
 )
 from managers.game_manager import GameManager
 from managers.interaction_target_manager import InteractionTargetManager
-from managers.lab_investigation import LAB_SPACE
+from mechanisms.chapter4.lab_investigation import LAB_SPACE
 from managers.map_manager import MapManager
 from managers.pathfinding_manager import PathfindingManager
 from player import Player

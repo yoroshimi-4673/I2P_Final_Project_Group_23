@@ -8,12 +8,12 @@ from uuid import uuid4
 from controllers.save_controller import SaveController
 from game_states import DIALOGUE, SPACE, SUCCESS
 from managers import save_manager
-from managers.chapter4_story import B_COMPLETE, COMPLETE
-from managers.day_cycle import ACTIVITIES, EMBLEMS
+from story.chapter4_story import B_COMPLETE, COMPLETE
+from mechanisms.chapter4.day_cycle import ACTIVITIES, EMBLEMS
 from managers.ending_manager import EndingManager
-from managers.final_story import C_COMPLETE, D_COMPLETE
-from managers.lab_investigation import INVESTIGATIONS, PALM
-from managers.zero_investigation import PHOTO
+from story.final_story import C_COMPLETE, D_COMPLETE
+from mechanisms.chapter4.lab_investigation import INVESTIGATIONS, PALM
+from mechanisms.chapter4.zero_investigation import PHOTO
 from test import test_chapter2_flow as flow
 from test.test_parkour import traverse
 from ui.dialogue_ui import ChoiceController

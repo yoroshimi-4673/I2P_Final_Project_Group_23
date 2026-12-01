@@ -1,7 +1,7 @@
 """管理探索地圖的版面、碰撞、互動範圍與出生點。"""
 
 from math import ceil
-from managers.polygon_obstacle import PolygonObstacle
+from geometry.polygon_obstacle import PolygonObstacle
 
 
 class MapManager:

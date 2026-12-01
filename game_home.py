@@ -5,20 +5,20 @@ from pathlib import Path
 import pygame
 
 from ui.codex_ui import CodexUI
-from managers.chapter3_mechanisms import ROOMS
-from managers.chapter3_story import EVIDENCE, HANDOFFS
-from managers.chapter4_story import (
+from mechanisms.chapter3.chapter3_mechanisms import ROOMS
+from story.chapter3_story import EVIDENCE, HANDOFFS
+from story.chapter4_story import (
     B_COMPLETE, B_DIALOGUES, C_DIALOGUES, C_TIME_RETURN, C_TIME_REPLY, C_RECEIVED, COMPLETE, GOOD_END,
     ROUTE_A_SCENES, ROUTE_B_SCENES, ROUTE_C_SCENES,
 )
-from managers.day_cycle import WARD
+from mechanisms.chapter4.day_cycle import WARD
 from managers.ending_manager import EndingManager
 from ui.parkour_ui import ParkourUI
 from ui.time_link_ui import TimeLinkUI
 from ui.timing_calibration_ui import TimingCalibrationUI
-from managers.echo_story import ECHO_BACKGROUNDS, ECHO_SCENES
-from managers.final_story import D_PHOTO, D_WAKE, D_DOOR, ENDINGS_BY_SCENE, FINAL_SCENES
-from managers.zero_investigation import PHOTO as ZERO_PHOTO, ZERO_SCENE
+from story.echo_story import ECHO_BACKGROUNDS, ECHO_SCENES
+from story.final_story import D_PHOTO, D_WAKE, D_DOOR, ENDINGS_BY_SCENE, FINAL_SCENES
+from mechanisms.chapter4.zero_investigation import PHOTO as ZERO_PHOTO, ZERO_SCENE
 from ui.coordinate_ui import draw_coordinates, draw_photo_back
 from game_states import COORDINATES, ZERO_SILENCE
 from controllers.frame_sequence import BRIDGE_BACKGROUND, make_bridge_sequence

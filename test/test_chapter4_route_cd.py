@@ -11,15 +11,15 @@ from game_states import COORDINATES, SPACE, ZERO_SILENCE
 from managers import save_manager
 from managers.ending_manager import EndingManager
 from managers.game_manager import GameManager
-from managers.final_story import (
+from story.final_story import (
     C_COMPLETE, C_COORDINATES, C_GOODBYE, C_NINETY, C_TRUE_END, D_COMPLETE, D_DOOR,
     D_HIDDEN_END, D_PHOTO, D_SILENCE,
 )
 from managers.interaction_target_manager import InteractionTargetManager
-from managers.lab_investigation import CROSSROADS
+from mechanisms.chapter4.lab_investigation import CROSSROADS
 from managers.map_manager import MapManager
 from managers.pathfinding_manager import PathfindingManager
-from managers.zero_investigation import PHOTO, ZERO_SCENE, ZERO_SPACE
+from mechanisms.chapter4.zero_investigation import PHOTO, ZERO_SCENE, ZERO_SPACE
 from player import Player
 from test import test_chapter2_flow as flow
 from ui.coordinate_ui import draw_coordinates, draw_photo_back

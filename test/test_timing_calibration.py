@@ -1,7 +1,7 @@
 from itertools import combinations
 import unittest
 
-from managers.timing_calibration import SEND_BEATS, TimingCalibration
+from mechanisms.chapter4.timing_calibration import SEND_BEATS, TimingCalibration
 
 
 class TimingCalibrationTests(unittest.TestCase):

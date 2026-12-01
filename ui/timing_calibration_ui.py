@@ -1,6 +1,6 @@
 import pygame
 
-from managers.timing_calibration import RECEIVE_WINDOWS, SEND_BEATS, SIGNAL_DELAY
+from mechanisms.chapter4.timing_calibration import RECEIVE_WINDOWS, SEND_BEATS, SIGNAL_DELAY
 from ui.dialogue_ui import wrap_text
 
 

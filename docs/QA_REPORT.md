@@ -69,7 +69,7 @@
 | QA-001 | P1 | 已重現。GM／F8 選 `chapter2_scene13_fragments` 或 `chapter2_scene13_completed` | 出生時腳底應在可行走區，實際與終端機碰撞 | `data/ui_layout.json` 的 CH2_CORRIDOR 使用預設玩家矩形左上 (360,250)，終端機碰撞矩形為 (320,236,160,128)。將玩家矩形左上移至 (240,250)，門的獨立入口位置維持原值 | `test_developer_mode.py` 的全預設檢查先重現兩項失敗，修正後通過 |
 | QA-002 | P2 | 測試環境相依。Windows 執行 Scene 13 白底移除測試 | 應驗證透明度與快取，實際因 mask DLL 被封鎖而拋例外 | `test_scene13.py` 直接計算 RGBA 中 alpha 大於 0 的像素，沿用原有像素數、快取與原圖不變斷言 | 全套回歸通過，pygame 的環境警告仍存在 |
 | QA-003 | P3 | 已知美術占位。正式啟動及資源檢查 | 主選單應呈現正式圖示，實際由備援按鈕與背景繪製 | `assets/素材庫/主選單/` 缺 `menu_bg.png`、`logo_icon.png` 及 `icon_back/codex/gm/load/settings/sound_off/sound_on/start.png` | 啟動與按鈕測試通過，素材留後續批次 |
-| QA-004 | P3 | 待設計確認。第三章 Scene 18 選 C | 特殊結局目前停在 `chapter_3_bad_end_pending`，顯示 BAD END 01 待續。四個永久條目不包含它 | `managers/chapter3_story.py`、`data/endings.json`。待確認是否保留為獨立失敗／重試場景，或另定正式可收藏結局 | 既有分支及重試回歸通過，分類待確認 |
+| QA-004 | P3 | 待設計確認。第三章 Scene 18 選 C | 特殊結局目前停在 `chapter_3_bad_end_pending`，顯示 BAD END 01 待續。四個永久條目不包含它 | `story/chapter3_story.py`、`data/endings.json`。待確認是否保留為獨立失敗／重試場景，或另定正式可收藏結局 | 既有分支及重試回歸通過，分類待確認 |
 | QA-005 | P2 | 測試覆蓋不足。實機遊玩與完整劇本比對 | 本批以 dummy driver 完成自動驗證，畫面、手感及聲音尚待觀察 | 依人工指南逐條驗收。第三章外部劇本未能取得 | 待人工及文件查核 |
 | QA-006 | P3 | 待設計確認。網站版在 D2 調查海水過濾器 | 網站版可進入《瘋狂水世界 啟動！》。Pygame D2 只有水槽、水車及排水管等主線機關 | 網站版 `chapter-three.js` 與 Pygame `data/objects.json`、`data/endings.json` 的分支差異。待確認是否移植及是否可收藏 | 靜態確認，尚未納入 Pygame 流程 |
 

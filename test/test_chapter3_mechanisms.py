@@ -8,7 +8,7 @@ from uuid import uuid4
 from controllers.developer_controller import DEV_PRESETS, DeveloperController
 from controllers.navigation_controller import NavigationController
 from managers import save_manager
-from managers.chapter3_mechanisms import ROOMS
+from mechanisms.chapter3.chapter3_mechanisms import ROOMS
 from managers.game_manager import GameManager
 from managers.interaction_target_manager import InteractionTargetManager
 from managers.map_manager import MapManager

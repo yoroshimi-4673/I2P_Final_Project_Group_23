@@ -9,10 +9,10 @@ from controllers.navigation_controller import NavigationController
 from controllers.save_controller import SaveController
 from game_states import DIALOGUE, SPACE, TIME_LINK
 from managers import save_manager
-from managers.chapter4_story import C_FATHERS, C_INTRO, C_MERGE, C_PENDING, C_TIME_LINK, C_TIME_REPLY
+from story.chapter4_story import C_FATHERS, C_INTRO, C_MERGE, C_PENDING, C_TIME_LINK, C_TIME_REPLY
 from managers.game_manager import GameManager
 from managers.interaction_target_manager import InteractionTargetManager
-from managers.lab_investigation import INVESTIGATIONS, LAB_SCENE, LAB_SPACE, PALM
+from mechanisms.chapter4.lab_investigation import INVESTIGATIONS, LAB_SCENE, LAB_SPACE, PALM
 from managers.map_manager import MapManager
 from managers.pathfinding_manager import PathfindingManager
 from player import Player

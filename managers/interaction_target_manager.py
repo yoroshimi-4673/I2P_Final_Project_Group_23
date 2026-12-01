@@ -1,8 +1,8 @@
 import pygame
-from managers.day_cycle import WARD, ward_target_available
-from managers.lab_investigation import LAB_SPACE, lab_target_available
-from managers.echo_branch import ROOMS as ECHO_ROOMS
-from managers.echo_story import ECHO_EXPLORE
+from mechanisms.chapter4.day_cycle import WARD, ward_target_available
+from mechanisms.chapter4.lab_investigation import LAB_SPACE, lab_target_available
+from mechanisms.chapter4.echo_branch import ROOMS as ECHO_ROOMS
+from story.echo_story import ECHO_EXPLORE
 
 
 class InteractionTargetManager:

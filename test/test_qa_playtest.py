@@ -5,13 +5,13 @@ from unittest.mock import Mock, patch
 from controllers.developer_controller import DEV_PRESETS, DeveloperController
 from controllers.hotbar_controller import HotbarController
 from controllers.navigation_controller import NavigationController
-from managers.chapter4_story import B_ACTIVITIES
-from managers.counting_game import CountingGame
-from managers.day_cycle import ACTIVITIES
-from managers.echo_branch import ROOMS
+from story.chapter4_story import B_ACTIVITIES
+from mechanisms.chapter3.counting_game import CountingGame
+from mechanisms.chapter4.day_cycle import ACTIVITIES
+from mechanisms.chapter4.echo_branch import ROOMS
 from managers.interaction_target_manager import InteractionTargetManager
 from managers.map_manager import MapManager
-from managers.memory_doors import MEMORIES
+from mechanisms.chapter4.memory_doors import MEMORIES
 from managers.pathfinding_manager import PathfindingManager
 from player import Player
 from test import test_chapter2_flow as flow

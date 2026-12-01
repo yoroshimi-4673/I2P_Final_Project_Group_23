@@ -1,6 +1,6 @@
 import pygame
 
-from managers.echo_story import ROOT
+from story.echo_story import ROOT
 from ui.coordinate_ui import draw_dials, draw_photo_back
 from ui.dialogue_ui import wrap_text
 

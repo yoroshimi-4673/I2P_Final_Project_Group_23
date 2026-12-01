@@ -1,5 +1,5 @@
-from managers.chapter3_story import Chapter3Story
-from managers.chapter4_story import Chapter4Story
+from story.chapter3_story import Chapter3Story
+from story.chapter4_story import Chapter4Story
 from game_states import (
     DIALOGUE,
     CHOICE,

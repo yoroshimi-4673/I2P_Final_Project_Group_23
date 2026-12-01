@@ -10,9 +10,9 @@ from controllers.save_controller import SaveController
 from controllers.settings_controller import SettingsController
 from game_states import DIALOGUE, SUCCESS, TIME_LINK
 from managers import save_manager
-from managers.chapter4_story import C_TIME_LINK, C_TIME_PENDING, C_TIME_REPLY, C_TIMING_INTRO
+from story.chapter4_story import C_TIME_LINK, C_TIME_PENDING, C_TIME_REPLY, C_TIMING_INTRO
 from managers.game_manager import GameManager
-from managers.time_link import TimeLink
+from mechanisms.chapter4.time_link import TimeLink
 from test import test_chapter2_flow as flow
 from ui.dialogue_ui import wrap_text
 from ui.time_link_ui import PROJECTIONS, TimeLinkUI

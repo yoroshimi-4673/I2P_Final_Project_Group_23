@@ -1,10 +1,10 @@
 """負責interaction的鍵盤焦點與輸入處理"""
-from managers.chapter3_mechanisms import OBJECT_ROOMS
-from managers.chapter3_story import EVIDENCE
-from managers.day_cycle import WARD
-from managers.lab_investigation import CROSSROADS, CROSSROADS_TARGETS, LAB_SPACE, PALM
-from managers.echo_branch import ITEMS as ECHO_ITEMS, ROOMS as ECHO_ROOMS
-from managers.zero_investigation import PHOTO, ZERO_SPACE
+from mechanisms.chapter3.chapter3_mechanisms import OBJECT_ROOMS
+from story.chapter3_story import EVIDENCE
+from mechanisms.chapter4.day_cycle import WARD
+from mechanisms.chapter4.lab_investigation import CROSSROADS, CROSSROADS_TARGETS, LAB_SPACE, PALM
+from mechanisms.chapter4.echo_branch import ITEMS as ECHO_ITEMS, ROOMS as ECHO_ROOMS
+from mechanisms.chapter4.zero_investigation import PHOTO, ZERO_SPACE
 
 import pygame
 from game_states import DIALOGUE, SPACE

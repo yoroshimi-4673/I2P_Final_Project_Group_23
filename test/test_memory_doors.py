@@ -1,7 +1,7 @@
 import unittest
 from itertools import permutations
 
-from managers.memory_doors import MEMORIES, MemoryDoors
+from mechanisms.chapter4.memory_doors import MEMORIES, MemoryDoors
 
 
 class MemoryDoorTests(unittest.TestCase):

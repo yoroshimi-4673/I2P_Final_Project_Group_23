@@ -7,7 +7,7 @@ from uuid import uuid4
 from controllers.developer_controller import DEV_PRESETS, DeveloperController
 from game_states import DIALOGUE, MEMORY_DOORS, PARKOUR, SUCCESS
 from managers import save_manager
-from managers.chapter4_story import B_INTRO, DOORS, INTRO, LINK, RUN, RUN_PENDING
+from story.chapter4_story import B_INTRO, DOORS, INTRO, LINK, RUN, RUN_PENDING
 from managers.game_manager import GameManager
 from test import test_chapter2_flow as flow
 
@@ -87,7 +87,7 @@ class Chapter4FlowTests(unittest.TestCase):
         self.assertEqual(self.game.chapter, 3)
 
     def test_memory_door_hitboxes_follow_the_fitted_background(self):
-        from managers.memory_doors import MemoryDoors
+        from mechanisms.chapter4.memory_doors import MemoryDoors
 
         ui = self.f.game_ui
         for size in ((640, 480), (800, 600), (1200, 900)):
@@ -160,7 +160,7 @@ class Chapter4FlowTests(unittest.TestCase):
         self.assertEqual(self.game.memory_doors.viewed_memories, set())
 
     def test_live_physics_checkpoints_then_lab_and_good_ending(self):
-        from managers.chapter4_story import CHECKPOINT_SCENES, COMPLETE, GOOD_END, LAB
+        from story.chapter4_story import CHECKPOINT_SCENES, COMPLETE, GOOD_END, LAB
         from test.test_parkour import traverse
 
         self.assertFalse(self.story.chapter4.start_parkour())
@@ -198,7 +198,7 @@ class Chapter4FlowTests(unittest.TestCase):
             self.assertTrue(self.dev.apply_preset(key))
             self.game.parkour.update(.1, direction=1)
             self.assertNotEqual(self.game.parkour.x, 108)
-            from managers.parkour_manager import ParkourManager
+            from mechanisms.chapter4.parkour_manager import ParkourManager
             self.game.parkour = ParkourManager.from_dict(self.game.parkour.to_dict())
             self.assertTrue(self.story.chapter4.restore(None))
             self.assertEqual(self.game.parkour.x, 108)

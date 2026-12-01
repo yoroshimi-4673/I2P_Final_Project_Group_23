@@ -1,15 +1,15 @@
 from pathlib import Path
 from math import ceil, cos, tau
 
-from managers.counting_game import HINTS, START
-from managers.memory_doors import MEMORIES
-from managers.chapter4_story import RUN_PENDING
-from managers.day_cycle import ACTIVITIES, WARD, ward_target_available
-from managers.lab_investigation import CROSSROADS, LAB_SPACE, PALM, lab_target_available
+from mechanisms.chapter3.counting_game import HINTS, START
+from mechanisms.chapter4.memory_doors import MEMORIES
+from story.chapter4_story import RUN_PENDING
+from mechanisms.chapter4.day_cycle import ACTIVITIES, WARD, ward_target_available
+from mechanisms.chapter4.lab_investigation import CROSSROADS, LAB_SPACE, PALM, lab_target_available
 from ui.time_link_ui import TimeLinkUI
 from managers.ending_manager import ENDINGS
 
-from managers.chapter3_mechanisms import OBJECT_ROOMS, ROOMS, TANK_HINT
+from mechanisms.chapter3.chapter3_mechanisms import OBJECT_ROOMS, ROOMS, TANK_HINT
 
 from controllers.developer_controller import DEV_PRESETS
 from controllers.frame_sequence import BRIDGE_BACKGROUND
