@@ -186,6 +186,10 @@ class GameUI:
         screen.blit(scaled, fitted)
         if detail and self.objects.get(item_id, {}).get("reply_marks"):
             TimeLinkUI.draw_marks(screen, fitted, (.43, .48), dotted=True)
+            if note := self.objects[item_id].get("reply_note"):
+                label = self.font_small.render(note, True, (70, 39, 23))
+                label = self.scale_image_to_fit(label, pygame.Rect(0, 0, fitted.width // 2, fitted.height // 6))
+                screen.blit(label, label.get_rect(center=(fitted.centerx, fitted.y + round(fitted.height * .67))))
         return True
 
 
@@ -1259,6 +1263,8 @@ class GameUI:
         if "name" in level:
             metadata["name"] = level["name"]
         metadata.update(level.get("hud", {}))
+        if space_id == "E2_HALL":
+            metadata["name"] += "・03:46"
         return metadata
 
     def get_space_display_name(self, space_id):
@@ -1268,8 +1274,16 @@ class GameUI:
     def get_space_objective_text(self, game):
         """回傳右側面板「目前目標」的劇情探索指引。"""
         room = game.current_space
+        if room == "E2_HALL":
+            return ("把第六頁的校準紀錄交給錨點終端。" if game.has_item("echo_reading") else
+                    "找出過去留下的痕跡，再查看現在和未來。")
+        if room == "E3_WARD" and game.has_event("echo_flow_ward"):
+            return "呼吸器亮了。聽完倒數再去白門。"
+        if room == "E4_LAB" and game.has_item("echo_last_page"):
+            return "帶著第六頁，走進右側的白門。"
         if room == LAB_SPACE and game.current_scene == CROSSROADS:
-            return "前往主控制台，或調查右側回聲門。"
+            return ("前往主控制台。" if game.echo_branch and game.echo_branch.completed
+                    else "前往主控制台，或調查右側回聲門。")
         if room == LAB_SPACE and game.lab_investigation:
             return ("將掌心的 7 貼上讀取區。" if lab_target_available(game, "c_palm") else
                     "調查實驗紀錄、樣本匣與主控制台。")
@@ -2396,14 +2410,14 @@ class GameUI:
         # 第四章按路線分頁以容納測試點
         cur_y += 34
         buttons = {"chapters": {}, "stages": [], "back": None}
-        tab_w = min(self.scale_x(screen, 92), (frame_rect.right - pad_x - 60) // 6)
+        tab_w = min(self.scale_x(screen, 92), (frame_rect.right - pad_x - 70) // 7)
         tab_h = 34
         tab_gap = 10
 
-        for ch in range(1, 7):
+        for ch in range(1, 8):
             tab_rect = pygame.Rect(pad_x + (ch - 1) * (tab_w + tab_gap), cur_y, tab_w, tab_h)
             is_active = (ch == selected_chapter)
-            ch_names = {1: "第一章", 2: "第二章", 3: "第三章", 4: "第四章 A", 5: "第四章 B", 6: "第四章 C"}
+            ch_names = {1: "第一章", 2: "第二章", 3: "第三章", 4: "第四章 A", 5: "第四章 B", 6: "第四章 C", 7: "回聲門"}
             self._draw_styled_menu_button(
                 screen,
                 ch_names[ch],
@@ -2507,6 +2521,10 @@ class GameUI:
             6: [
                 {"id": key, "title": label, "desc": "", "thumb": None, "enabled": True}
                 for key, label in DEV_PRESETS["Chapter 4 C"]
+            ],
+            7: [
+                {"id": key, "title": label, "desc": "", "thumb": None, "enabled": True}
+                for key, label in DEV_PRESETS["Chapter 4 Echo"]
             ],
         }
 

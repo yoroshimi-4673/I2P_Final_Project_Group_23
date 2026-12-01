@@ -103,6 +103,24 @@ DEV_PRESETS = {
         ("chapter4_c_receive", "T+0 · 接下回訊"),
         ("chapter4_c_crossroads", "深層實驗室 · 分岔"),
     ),
+    "Chapter 4 Echo": (
+        ("chapter4_echo_entry", "回聲門 · 尚未進入"),
+        ("chapter4_echo_hall2", "E2_HALL · 白廊"),
+        ("chapter4_echo_past", "E2_PAST · 缺了一格"),
+        ("chapter4_echo_now", "E2_NOW · 左右顛倒"),
+        ("chapter4_echo_future", "E2_FUTURE · 時間停住"),
+        ("chapter4_echo_anchor", "白廊 · 可輸入 0346"),
+        ("chapter4_echo_ward", "E3_WARD · 尚未供電"),
+        ("chapter4_echo_machine", "E3_MACHINE · 反流機房"),
+        ("chapter4_echo_hall3", "E3_HALL · 白門"),
+        ("chapter4_echo_power", "D1 · 已供電"),
+        ("chapter4_echo_gate", "D3 · 可輸入 97"),
+        ("chapter4_echo_lab", "E4_LAB · 尚未確認時鐘"),
+        ("chapter4_echo_clock", "03:46 · 已確認時鐘"),
+        ("chapter4_echo_page", "已取得改寫後的第六頁"),
+        ("chapter4_echo_return", "返回原實驗室 · 劇情"),
+        ("chapter4_echo_done", "支線完成 · 實驗室"),
+    ),
 }
 
 
@@ -184,6 +202,8 @@ class DeveloperController:
                 self._chapter4_b_checkpoint(preset_id)
             elif preset_id.startswith("chapter4_c_"):
                 self._chapter4_c_checkpoint(preset_id)
+            elif preset_id.startswith("chapter4_echo_"):
+                self._chapter4_echo_checkpoint(preset_id)
             else:
                 getattr(self, f"_{preset_id}")()
         self.close()
@@ -565,6 +585,59 @@ class DeveloperController:
         if stage == "crossroads":
             action("receive")
             finish()
+
+    def _chapter4_echo_checkpoint(self, preset_id):
+        step = [key for key, _ in DEV_PRESETS["Chapter 4 Echo"]].index(preset_id)
+        self._chapter4_c_checkpoint("chapter4_c_crossroads")
+        if step == 0:
+            return
+        echo = self.story.chapter4.echo
+        finish = self.story.finish_dialogue_action
+        echo.action("c4_echo_door", "enter")
+        finish()
+
+        def station(room, target, action="operate"):
+            echo.show_room(room)
+            echo.action(target, action)
+
+        def code(room, target, digits):
+            echo.show_room(room)
+            for index, digit in enumerate(digits):
+                for _ in range(int(digit)):
+                    echo.action(target, (index, 1))
+            echo.action(target, "submit")
+            finish()
+
+        # 以同一組操作取得正式前置道具
+        if step >= 3:
+            station("E2_PAST", "e2_frame", "triangle")
+        if step >= 4:
+            station("E2_NOW", "e2_paper")
+        if step >= 5:
+            station("E2_FUTURE", "e2_page")
+        if step >= 6:
+            code("E2_HALL", "e2_anchor", "0346")
+        if step >= 9:
+            station("E3_MACHINE", "e3_valve")
+        if step >= 10:
+            station("E3_WARD", "e3_monitor")
+            finish()
+        if step >= 11:
+            code("E3_HALL", "e3_gate", "97")
+        if step >= 12:
+            station("E4_LAB", "e4_clock")
+        if step >= 13:
+            station("E4_LAB", "e4_chute")
+        if step >= 14:
+            station("E4_LAB", "e4_home")
+            if step == 15:
+                finish()
+            return
+        echo.show_room({
+            1: "E2_HALL", 2: "E2_PAST", 3: "E2_NOW", 4: "E2_FUTURE", 5: "E2_HALL",
+            6: "E3_WARD", 7: "E3_MACHINE", 8: "E3_HALL", 9: "E3_WARD",
+            10: "E3_HALL", 11: "E4_LAB", 12: "E4_LAB", 13: "E4_LAB",
+        }[step])
 
     def _chapter4_memory_checkpoint(self, completed=0, active=None):
         self._chapter4_a_intro()

@@ -131,14 +131,19 @@ class Chapter4TimingTests(unittest.TestCase):
         targets = InteractionTargetManager(self.f.layout, ui, self.game)
         nav = NavigationController(PathfindingManager(ui), player, self.game, targets, self.f.interaction)
         for obj, caption in (("c_terminal", "第九十九個數字・後續開發中"),
-                             ("c4_echo_door", "回聲門・後續開發中")):
+                             ("c4_echo_door", "門縫映出白廊，時鐘顯示 03:46。門框上的三角朝著另一個方向。")):
             self.assertTrue(maps.place_player(player, LAB_SPACE, vp))
             nav.navigate_to_click(objects[obj].center, vp, walls, polygon, objects, regions)
             for _ in range(600):
                 if nav.pending_interaction is None:
                     break
                 nav.update_player(1 / 60, set(), walls, polygon, vp, objects, regions)
-            self.assertEqual(self.f.ui.result["description"], caption)
+            if obj == "c_terminal":
+                buttons = self.f.ui.draw(self.screen, (-1, -1))
+                self.f.interaction.handle_click(buttons, buttons["continue"].center)
+                self.assertEqual(self.f.ui.result["description"], caption)
+            else:
+                self.assertEqual(self.f.ui.result["caption"], caption)
             self.f.ui.close()
             self.assertEqual(self.game.current_scene, CROSSROADS)
         self.assertFalse(self.f.interaction.open_object("c_palm"))

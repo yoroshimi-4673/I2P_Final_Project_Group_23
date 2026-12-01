@@ -1,0 +1,237 @@
+import json
+import unittest
+from copy import deepcopy
+from pathlib import Path
+from tempfile import gettempdir
+from unittest.mock import patch
+from uuid import uuid4
+
+from controllers.developer_controller import DEV_PRESETS, DeveloperController
+from controllers.navigation_controller import NavigationController
+from controllers.save_controller import SaveController
+from managers import save_manager
+from managers.echo_branch import DESTINATIONS, ITEMS, ROOMS, Progress
+from managers.echo_story import ECHO_EXPLORE
+from managers.game_manager import GameManager
+from managers.interaction_target_manager import InteractionTargetManager
+from managers.lab_investigation import CROSSROADS
+from managers.map_manager import MapManager
+from managers.pathfinding_manager import PathfindingManager
+from player import Player
+from test import test_chapter2_flow as flow
+from ui.developer_ui import DeveloperUI
+
+
+pygame = flow.pygame
+ROOM_PRESETS = ("hall2", "past", "now", "future", "ward", "machine", "hall3", "lab")
+
+
+class Chapter4EchoTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        pygame.display.init()
+        pygame.font.init()
+        cls.screen = pygame.display.set_mode((800, 600))
+
+    @classmethod
+    def tearDownClass(cls):
+        pygame.quit()
+
+    def setUp(self):
+        self.f = flow.Chapter2FlowTests()
+        self.f.screen = self.screen
+        self.f.setUp()
+        self.game, self.story = self.f.game, self.f.story
+        self.echo = self.story.chapter4.echo
+        self.dev = DeveloperController(self.game, self.story, self.f.interaction, enabled=True)
+
+    def preset(self, suffix):
+        self.assertTrue(self.dev.apply_preset(f"chapter4_echo_{suffix}", gm=True))
+
+    def click(self, action):
+        controls = self.f.ui.draw(self.screen, (-1, -1))
+        self.f.interaction.handle_click(controls, controls[action].center)
+
+    def dial(self, target, digits):
+        for index, digit in enumerate(digits):
+            for _ in range(int(digit)):
+                self.echo.action(target, (index, 1))
+
+    def test_play_through_and_keep_mainline_state(self):
+        self.preset("entry")
+        progress = (self.game.chapter, list(self.game.solved_puzzles),
+                    deepcopy(self.game.chapter3_mechanisms), set(self.game.inventory))
+        self.game.chapter4_route = "A"
+        self.assertFalse(self.f.interaction.open_object("c4_echo_door"))
+        self.game.chapter4_route = "C"
+        self.game.remove_item("c4_future_reply")
+        self.assertFalse(self.f.interaction.open_object("c4_echo_door"))
+        self.game.add_item("c4_future_reply")
+        self.assertTrue(self.f.interaction.open_object("c_terminal"))
+        self.click("continue")
+        self.assertIn("後續開發中", self.f.ui.result["description"])
+        self.f.ui.close()
+        self.assertTrue(self.f.interaction.open_object("c4_echo_door"))
+        self.assertIsNone(self.game.echo_branch)
+        self.click("enter")
+        self.assertEqual(self.game.current_scene, "echo_enter")
+        self.assertIsNone(self.echo.action("c4_echo_door", "enter"))
+        self.story.finish_dialogue_action()
+        for door, exit_id in (("e2_future", "e2_exit_future"), ("e2_now", "e2_exit_now"), ("e2_past", "e2_exit_past")):
+            self.assertEqual(self.echo.action(door, "travel"), "travel")
+            self.assertEqual(self.game.current_space, DESTINATIONS[door])
+            self.assertEqual(self.echo.action(exit_id, "travel"), "travel")
+            self.assertEqual(self.game.current_space, "E2_HALL")
+        self.assertIsNone(self.echo.action("e2_anchor", "submit"))
+        self.echo.action("e2_past", "travel")
+        self.f.interaction.open_object("e2_frame")
+        self.click("circle")
+        self.assertTrue(self.f.ui.result["error"])
+        self.click("triangle")
+        self.assertEqual(self.f.ui.mode, "item_notification")
+        self.click("ok")
+        self.assertEqual(self.f.ui.mode, "echo_station")
+        self.assertEqual(self.f.ui.result["options"], {})
+        self.click("back")
+        self.echo.action("e2_exit_past", "travel")
+        self.echo.action("e2_now", "travel")
+        self.assertEqual(self.echo.action("e2_paper", "operate"), "echo_trace")
+        self.echo.action("e2_exit_now", "travel")
+        self.echo.action("e2_future", "travel")
+        self.assertEqual(self.echo.action("e2_page", "operate"), "echo_reading")
+        self.echo.action("e2_exit_future", "travel")
+        self.assertEqual(self.echo.action("e2_anchor", "submit"), "bad_code")
+        self.dial("e2_anchor", "0346")
+        self.echo.action("e2_anchor", "submit")
+        self.assertEqual(self.game.current_scene, "echo_third")
+        self.story.finish_dialogue_action()
+        for target in ("e3_ward_machine", "e3_machine_hall", "e3_hall_ward",
+                       "e3_ward_hall", "e3_hall_machine"):
+            self.assertEqual(self.echo.action(target, "travel"), "travel")
+        self.echo.action("e3_valve", "operate")
+        self.echo.action("e3_machine_ward", "travel")
+        ui = self.f.game_ui
+        background = self.f.layout["spaces"]["E3_WARD"]["background"]
+        self.assertEqual(ui.get_space_background_asset(self.game, background), background["variants"]["echo_flow_ward"])
+        self.echo.action("e3_monitor", "operate")
+        self.assertEqual(self.game.current_scene, "echo_recording")
+        self.assertEqual(self.game.echo_branch.progress, Progress.FLOW)
+        self.story.finish_dialogue_action()
+        self.echo.action("e3_ward_hall", "travel")
+        self.assertEqual(self.echo.action("e3_gate", "submit"), "bad_code")
+        self.dial("e3_gate", "97")
+        self.echo.action("e3_gate", "submit")
+        self.story.finish_dialogue_action()
+        self.assertIsNone(self.echo.action("e4_chute", "operate"))
+        self.assertIsNone(self.echo.action("e4_home", "operate"))
+        self.echo.action("e4_clock", "operate")
+        self.assertEqual(self.echo.action("e4_chute", "operate"), "echo_last_page")
+        self.echo.action("e4_home", "operate")
+        self.assertFalse(self.game.echo_branch.completed)
+        self.story.finish_dialogue_action()
+        self.assertEqual((self.game.current_scene, self.game.current_space), (CROSSROADS, "C4_LAB"))
+        self.assertFalse(self.echo.available("c4_echo_door"))
+        self.assertTrue(self.echo.available("c_terminal"))
+        self.assertTrue(self.game.echo_branch.completed)
+        self.assertTrue(self.game.collapse.paused)
+        self.assertFalse(self.game.has_event("chapter_4_completed"))
+        self.assertEqual((self.game.chapter, self.game.solved_puzzles, self.game.chapter3_mechanisms), progress[:3])
+        self.assertEqual(set(self.game.inventory) - progress[3], set(ITEMS.values()))
+        self.assertTrue(set(ITEMS.values()).issubset(self.game.discovered_items))
+
+    def test_map_navigation_and_entry_spawns(self):
+        ui = self.f.game_ui
+        vp = ui.get_space_viewport_surface(self.screen)
+        maps = MapManager(self.f.layout, ui, self.game)
+        targets = InteractionTargetManager(self.f.layout, ui, self.game)
+        player = Player(0, 0)
+        nav = NavigationController(PathfindingManager(ui), player, self.game, targets, self.f.interaction)
+        for room, preset in zip(ROOMS, ROOM_PRESETS, strict=True):
+            self.preset(preset)
+            self.assertEqual(room, self.game.current_space)
+            self.assertEqual(ui.load_image(self.f.layout["spaces"][room]["background"]["asset"]).get_size(), (800, 600))
+            data = maps.build_space_runtime_data(room, vp)
+            objects, regions = data["object_rects"], data["interaction_rects"]
+            walls, poly = list(data["collision_rects"].values()), data["walkable_polygon"]
+            for entry in (None, *self.f.layout["spaces"][room].get("entry_spawns", {})):
+                self.assertTrue(maps.place_player(player, room, vp, entry_object_id=entry))
+                self.assertTrue(player.point_in_polygon(player.rect.midbottom, poly))
+                self.assertFalse(any(player.get_collision_rect().colliderect(wall) for wall in walls))
+            for obj in ROOMS[room]:
+                with self.subTest(room=room, obj=obj):
+                    maps.place_player(player, room, vp)
+                    nav.navigate_to_click(objects[obj].center, vp, walls, poly, objects, regions)
+                    for _ in range(600):
+                        if nav.pending_interaction is None:
+                            break
+                        nav.update_player(1 / 60, set(), walls, poly, vp, objects, regions)
+                    self.assertEqual(self.f.ui.current_object_id, obj)
+                    self.f.ui.close()
+
+    def test_saved_presets_dialogues_drafts_and_old_crossroads(self):
+        temp = Path(gettempdir()) / f"i2p-echo-{uuid4().hex}"
+        temp.mkdir()
+        self.addCleanup(temp.rmdir)
+        path = temp / "slot_1.json"
+        self.addCleanup(path.unlink, missing_ok=True)
+        player = Player(210, 200)
+        player.direction = 3
+        saves = SaveController(game=self.game, player=player, hotbar_controller=None,
+                               dialogue_controller=self.f.dialogue, story_manager=self.story)
+        with patch.object(save_manager, "SAVE_DIR", temp):
+            displays = [key for key, _ in DEV_PRESETS["Chapter 4 Echo"]]
+            for key in (*displays, "entry_dialogue", "third_dialogue", "recording", "fourth_dialogue"):
+                with self.subTest(key=key):
+                    self.f.ui.close()
+                    transits = {"entry_dialogue": "entry", "third_dialogue": "anchor",
+                                "recording": "power", "fourth_dialogue": "gate"}
+                    self.preset(transits.get(key, key.removeprefix("chapter4_echo_")))
+                    if key == "entry_dialogue":
+                        self.echo.action("c4_echo_door", "enter")
+                    elif key in ("third_dialogue", "chapter4_echo_anchor"):
+                        self.dial("e2_anchor", "0346" if key == "third_dialogue" else "0123")
+                        if key == "third_dialogue":
+                            self.echo.action("e2_anchor", "submit")
+                    elif key == "recording":
+                        self.echo.action("e3_monitor", "operate")
+                    elif key in ("fourth_dialogue", "chapter4_echo_gate"):
+                        self.dial("e3_gate", "97" if key == "fourth_dialogue" else "09")
+                        if key == "fourth_dialogue":
+                            self.echo.action("e3_gate", "submit")
+                    if self.f.dialogue.lines:
+                        self.f.dialogue.current_index = 1
+                    expected = (self.game.current_scene, self.game.current_space, self.game.echo_branch,
+                                self.f.dialogue.current_index, player.rect.center, player.direction)
+                    saves._save(1, (800, 600), None, screenshot=None)
+                    data = {}
+                    self.assertTrue(save_manager.load_game(self.game, 1, player=player, restored_session=data))
+                    self.assertTrue(self.story.chapter4.restore(data.get("dialogue")))
+                    self.assertEqual((self.game.current_scene, self.game.current_space, self.game.echo_branch,
+                                      self.f.dialogue.current_index, player.rect.center, player.direction), expected)
+                    if key == "chapter4_echo_entry":
+                        self.assertTrue(self.echo.available("c4_echo_door"))
+                    if key == "chapter4_echo_done":
+                        self.assertFalse(self.echo.available("c4_echo_door"))
+                        invalid = json.loads(path.read_text(encoding="utf-8"))
+                        invalid["inventory"].remove("echo_last_page")
+                        path.write_text(json.dumps(invalid), encoding="utf-8")
+                        self.assertFalse(save_manager.load_game(GameManager(), 1))
+
+    def test_ui_at_supported_sizes_and_shared_gm_presets(self):
+        ui = self.f.game_ui
+        entries = [key for key, _ in DEV_PRESETS["Chapter 4 Echo"]]
+        self.dev.select_category("Chapter 4 Echo")
+        for size in ((640, 480), (800, 600), (1024, 768), (1200, 900)):
+            screen = pygame.Surface(size)
+            gm = ui.draw_gm_skip_screen(screen, (-1, -1), 7)
+            self.assertEqual([key for _, key in gm["stages"]], entries)
+            f8 = DeveloperUI(ui).draw(screen, (-1, -1), self.dev, self.game, False)
+            self.assertEqual([key for key in f8 if key.startswith("chapter4_echo_")], entries)
+            for preset, target, expected in (("anchor", "e2_anchor", 4), ("gate", "e3_gate", 2),
+                                              ("past", "e2_frame", 0), ("entry", "c4_echo_door", 0)):
+                self.preset(preset)
+                self.assertTrue(self.f.interaction.open_object(target))
+                controls = self.f.ui.draw(screen, (-1, -1))
+                self.assertEqual(sum(isinstance(key, tuple) for key in controls), expected * 2)
+                self.assertTrue(all(screen.get_rect().contains(rect) for rect in controls.values()))
+                self.f.ui.close()

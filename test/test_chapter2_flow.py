@@ -39,6 +39,8 @@ def load_data(name):
 
 
 def home_function(name, namespace):
+    from managers.echo_story import ECHO_BACKGROUNDS
+    namespace.setdefault("ECHO_BACKGROUNDS", ECHO_BACKGROUNDS)
     # 僅載入正式函式，避免測試啟動遊戲常駐迴圈
     namespace.setdefault("HANDOFFS", HANDOFFS)
     namespace.setdefault("ROUTE_A_SCENES", ROUTE_A_SCENES)

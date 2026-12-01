@@ -1,4 +1,140 @@
 {
+    "e2_past": {
+        "name": "T-3 夕陽門",
+        "type": "inspectable",
+        "space": "E2_HALL"
+    },
+    "e2_now": {
+        "name": "T+0 晨光門",
+        "type": "inspectable",
+        "space": "E2_HALL"
+    },
+    "e2_future": {
+        "name": "T+7 夜色門",
+        "type": "inspectable",
+        "space": "E2_HALL"
+    },
+    "e2_anchor": {
+        "name": "重置後的錨點終端",
+        "type": "inspectable",
+        "space": "E2_HALL"
+    },
+    "e2_frame": {
+        "name": "少一格的門框",
+        "type": "inspectable",
+        "space": "E2_PAST"
+    },
+    "e2_exit_past": {
+        "name": "回白色通道",
+        "type": "inspectable",
+        "space": "E2_PAST"
+    },
+    "e2_paper": {
+        "name": "翻面的拓印紙",
+        "type": "inspectable",
+        "space": "E2_NOW"
+    },
+    "e2_exit_now": {
+        "name": "回白色通道",
+        "type": "inspectable",
+        "space": "E2_NOW"
+    },
+    "e2_page": {
+        "name": "倒放的陪伴日記",
+        "type": "inspectable",
+        "space": "E2_FUTURE"
+    },
+    "e2_exit_future": {
+        "name": "回白色通道",
+        "type": "inspectable",
+        "space": "E2_FUTURE"
+    },
+    "e3_monitor": {
+        "name": "倒數呼吸器",
+        "type": "inspectable",
+        "space": "E3_WARD"
+    },
+    "e3_ward_machine": {
+        "name": "裂隙通往機房",
+        "type": "inspectable",
+        "space": "E3_WARD"
+    },
+    "e3_ward_hall": {
+        "name": "裂隙通往白門",
+        "type": "inspectable",
+        "space": "E3_WARD"
+    },
+    "e3_valve": {
+        "name": "逆向分流閥",
+        "type": "inspectable",
+        "space": "E3_MACHINE"
+    },
+    "e3_machine_ward": {
+        "name": "裂隙通往病房",
+        "type": "inspectable",
+        "space": "E3_MACHINE"
+    },
+    "e3_machine_hall": {
+        "name": "裂隙通往白門",
+        "type": "inspectable",
+        "space": "E3_MACHINE"
+    },
+    "e3_gate": {
+        "name": "白門讀數器",
+        "type": "inspectable",
+        "space": "E3_HALL"
+    },
+    "e3_hall_ward": {
+        "name": "裂隙通往病房",
+        "type": "inspectable",
+        "space": "E3_HALL"
+    },
+    "e3_hall_machine": {
+        "name": "裂隙通往機房",
+        "type": "inspectable",
+        "space": "E3_HALL"
+    },
+    "e4_clock": {
+        "name": "停在 03:46 的時鐘",
+        "type": "inspectable",
+        "space": "E4_LAB"
+    },
+    "e4_chute": {
+        "name": "吐出字條的控制台",
+        "type": "inspectable",
+        "space": "E4_LAB"
+    },
+    "e4_home": {
+        "name": "通往原實驗室的白門",
+        "type": "inspectable",
+        "space": "E4_LAB"
+    },
+    "echo_mark": {
+        "name": "缺了一角的三角刻痕",
+        "type": "item",
+        "description": "回聲門支線。過去那扇門框上刻出的記號。這一輪少了一角。",
+        "ui_asset": "assets/素材庫/第四章/回聲門支線/物件/帶刻痕的木門框.png"
+    },
+    "echo_trace": {
+        "name": "反面的拓印",
+        "type": "item",
+        "description": "回聲門支線。這一輪的凹痕印在紙的背面。",
+        "ui_asset": "assets/素材庫/第二章/T+0/empty_paper.png"
+    },
+    "echo_reading": {
+        "name": "03:46 的校準紀錄",
+        "type": "item",
+        "description": "回聲門支線。終端機停在實驗啟動前一分鐘。白廊的校準座標為 0346。",
+        "ui_asset": "assets/素材庫/第四章/物件/實驗紀錄.png"
+    },
+    "echo_last_page": {
+        "name": "改寫後的第六頁",
+        "type": "item",
+        "description": "回聲門支線。三角旁有兩個小點，並多出一句「我聽見了」。那一分鐘確實留下來了。",
+        "ui_asset": "assets/素材庫/第二章/T+0/empty_paper.png",
+        "reply_marks": true,
+        "reply_note": "我聽見了"
+    },
     "c4_last_record": {
         "name": "最後一段實驗紀錄",
         "type": "item",

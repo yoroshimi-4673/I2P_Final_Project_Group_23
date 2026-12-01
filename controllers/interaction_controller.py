@@ -2,7 +2,8 @@
 from managers.chapter3_mechanisms import OBJECT_ROOMS
 from managers.chapter3_story import EVIDENCE
 from managers.day_cycle import WARD
-from managers.lab_investigation import CROSSROADS, CROSSROADS_TARGETS, LAB_SPACE, PALM, lab_target_available
+from managers.lab_investigation import CROSSROADS, CROSSROADS_TARGETS, LAB_SPACE, PALM
+from managers.echo_branch import ITEMS as ECHO_ITEMS, ROOMS as ECHO_ROOMS
 
 import pygame
 from game_states import DIALOGUE, SPACE
@@ -49,13 +50,9 @@ class InteractionController:
     ):
         if self.game.current_space == WARD and object_id.startswith("b_"):
             return self.story_manager.chapter4.open_ward_object(object_id)
+        if self.game.current_space in ECHO_ROOMS or self.game.current_scene == CROSSROADS:
+            return self.open_echo_station(object_id)
         if self.game.current_space == LAB_SPACE:
-            if self.game.current_scene == CROSSROADS:
-                if not lab_target_available(self.game, object_id):
-                    return False
-                self.reset_interaction_focus()
-                self.interaction_ui.open_message(CROSSROADS_TARGETS[object_id], object_id)
-                return True
             if not self.story_manager.chapter4.inspect_lab_object(object_id):
                 return False
             self.reset_interaction_focus()
@@ -339,6 +336,41 @@ class InteractionController:
             )
 
         self.reset_interaction_focus()
+
+    def open_echo_station(self, object_id, error=None):
+        view = self.story_manager.chapter4.echo.view(object_id)
+        if view is None:
+            return False
+        caption, options, digits = view
+        self.reset_interaction_focus()
+        self.interaction_ui.current_object_id = object_id
+        self.interaction_ui.mode = "echo_station"
+        self.interaction_ui.result = dict(caption=caption, options=options, digits=digits, error=error)
+        return True
+
+    def _echo_click(self, buttons, position):
+        for action, rect in buttons.items():
+            if not rect.collidepoint(position):
+                continue
+            obj = self.interaction_ui.current_object_id
+            if action == "back":
+                self.return_from_interaction()
+                return
+            result = self.story_manager.chapter4.echo.action(obj, action)
+            if result == "placeholder":
+                self.interaction_ui.open_message(CROSSROADS_TARGETS[obj], obj)
+            elif result in ("close", "travel"):
+                if result == "travel":
+                    self.pending_entry_object = obj  # 使用來源物件選擇對應出生點
+                self.return_from_interaction()
+            elif result in ECHO_ITEMS.values():
+                self.show_dialogue_item_notification(result)
+                self.interaction_ui.notification["echo_station"] = obj
+            elif result:
+                errors = {"bad_code": "讀數不吻合。可以重新輸入。",
+                          "bad_shape": "彩帶留下的是三條邊。再仔細看它的折角。"}
+                self.open_echo_station(obj, errors.get(result))
+            return
 
     def show_dialogue_item_notification(self, display_id):
         """沿用道具通知顯示劇情中的物品變化。"""
@@ -864,6 +896,16 @@ class InteractionController:
 
         if not self.interaction_ui.is_open():
             return
+        if self.interaction_ui.mode == "echo_station":
+            if event.key == pygame.K_ESCAPE:
+                self.return_from_interaction()
+            return
+        if self.interaction_ui.mode == "item_notification" and event.key in (pygame.K_ESCAPE, pygame.K_RETURN):
+            station = (self.interaction_ui.notification or {}).get("echo_station")
+            if station:
+                self.interaction_ui.close()
+                self.open_echo_station(station)
+                return
 
         if self.interaction_ui.mode == "story_evidence" and event.key in (pygame.K_ESCAPE, pygame.K_RETURN):
             return  # 必要證據視窗不接受取消操作
@@ -1007,6 +1049,8 @@ class InteractionController:
             return
 
         mode = self.interaction_ui.mode
+        if mode == "echo_station":
+            return self._echo_click(buttons, mouse_pos)
         panel_close = buttons.get("panel_close")
         if panel_close is not None and panel_close.collidepoint(mouse_pos):
             self.return_from_interaction()  # 完整面板的右上角也能返回
@@ -1601,8 +1645,11 @@ class InteractionController:
             ].collidepoint(
                 mouse_pos
             ):
-
-                if self.puzzle_completion_stage in ("before_completion", "notifications"):
+                station = (self.interaction_ui.notification or {}).get("echo_station")
+                if station:
+                    self.interaction_ui.close()
+                    self.open_echo_station(station)
+                elif self.puzzle_completion_stage in ("before_completion", "notifications"):
                     self.show_next_item_notification()
                     self.finish_interaction_sequence()
                 else:

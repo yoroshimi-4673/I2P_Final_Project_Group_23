@@ -1,6 +1,8 @@
 import pygame
 from managers.day_cycle import WARD, ward_target_available
 from managers.lab_investigation import LAB_SPACE, lab_target_available
+from managers.echo_branch import ROOMS as ECHO_ROOMS
+from managers.echo_story import ECHO_EXPLORE
 
 
 class InteractionTargetManager:
@@ -37,6 +39,10 @@ class InteractionTargetManager:
         )
 
     def get_available_target(self, space_id, object_id, object_rects, interaction_rects):
+        if space_id in ECHO_ROOMS and (
+                self.game.current_scene != ECHO_EXPLORE or not self.game.echo_branch
+                or not self.game.echo_branch.contains(space_id, object_id)):
+            return None
         if space_id == WARD and not ward_target_available(self.game, object_id):
             return None  # 尚未開放的物件無法成為目標
         if space_id == LAB_SPACE and not lab_target_available(self.game, object_id):

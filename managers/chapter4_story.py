@@ -1,6 +1,7 @@
 from game_states import DAY_BOARD, MEMORY_DOORS, PARKOUR, SPACE, SUCCESS, TIME_LINK, TIMING_CALIBRATION
 from managers.time_link import ERAS, TimeLink
 from managers.timing_calibration import TimingCalibration
+from managers.echo_story import ECHO_SCENES, EchoStory
 from managers.day_cycle import ACTIVITIES, EXPLORE, WARD, DayCycle, ward_target_available
 from managers.lab_investigation import CROSSROADS, INVESTIGATIONS, LAB_SCENE, LAB_SPACE, PALM, LabInvestigation, lab_target_available
 from managers.parkour_manager import ParkourManager
@@ -57,7 +58,7 @@ FUTURE_REPLY = "c4_future_reply"
 CALIBRATED_EVENT = "c4_calibrated"
 TRANSFER_EVENT = "c4_transferred"
 REPLY_EVENT = "c4_reply_received"
-ROUTE_C_SCENES = {C_PENDING, LAB_SCENE, C_TIME_PENDING, *C_DIALOGUES, *C_TIME_SCENES}
+ROUTE_C_SCENES = {C_PENDING, LAB_SCENE, C_TIME_PENDING, *C_DIALOGUES, *C_TIME_SCENES, *ECHO_SCENES}
 
 
 class Chapter4Story:
@@ -67,6 +68,7 @@ class Chapter4Story:
         self.story = story
         self.game = story.game
         self.board_error = ""
+        self.echo = EchoStory(self)
 
     def start_route_c(self):
         game = self.game
@@ -78,6 +80,7 @@ class Chapter4Story:
         game.lab_investigation = LabInvestigation()  # 新路線保留前三章正式進度
         game.time_link = None
         game.timing_calibration = None
+        game.echo_branch = None
         self._play(C_INTRO, "chapter4_c_dialogue")
         return True
 
@@ -372,6 +375,8 @@ class Chapter4Story:
         return True
 
     def finish_dialogue(self, action):
+        if action == "chapter4_echo_dialogue":
+            return self.echo.finish_dialogue()
         if action == "chapter4_b_dialogue":
             return self._finish_b_dialogue()
         if action == "chapter4_c_dialogue":
@@ -412,6 +417,8 @@ class Chapter4Story:
                 return False
             self.game.collapse.paused = True
             self.game.counting = None
+            if scene in ECHO_SCENES:
+                return self.echo.restore(saved_dialogue)
             if scene in (C_TIME_PENDING, C_TIME_LINK):
                 return self._enter_time_link()
             if scene == C_TIMING_PENDING:

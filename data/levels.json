@@ -1,4 +1,66 @@
 {
+    "E2_HALL": {
+        "name": "偏移的白色通道",
+        "objects": [
+            "e2_past",
+            "e2_now",
+            "e2_future",
+            "e2_anchor"
+        ]
+    },
+    "E2_PAST": {
+        "name": "缺了一格的病房",
+        "objects": [
+            "e2_frame",
+            "e2_exit_past"
+        ]
+    },
+    "E2_NOW": {
+        "name": "左右顛倒的病房",
+        "objects": [
+            "e2_paper",
+            "e2_exit_now"
+        ]
+    },
+    "E2_FUTURE": {
+        "name": "時間停住的病房",
+        "objects": [
+            "e2_page",
+            "e2_exit_future"
+        ]
+    },
+    "E3_WARD": {
+        "name": "倒數病房",
+        "objects": [
+            "e3_monitor",
+            "e3_ward_machine",
+            "e3_ward_hall"
+        ]
+    },
+    "E3_MACHINE": {
+        "name": "反流機房",
+        "objects": [
+            "e3_valve",
+            "e3_machine_ward",
+            "e3_machine_hall"
+        ]
+    },
+    "E3_HALL": {
+        "name": "白門走廊",
+        "objects": [
+            "e3_gate",
+            "e3_hall_ward",
+            "e3_hall_machine"
+        ]
+    },
+    "E4_LAB": {
+        "name": "尚未啟動的實驗室",
+        "objects": [
+            "e4_clock",
+            "e4_chute",
+            "e4_home"
+        ]
+    },
     "C4_LAB": {
         "name": "深層實驗室",
         "objects": [

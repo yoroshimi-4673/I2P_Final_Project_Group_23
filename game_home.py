@@ -16,6 +16,7 @@ from managers.ending_manager import EndingManager
 from ui.parkour_ui import ParkourUI
 from ui.time_link_ui import TimeLinkUI
 from ui.timing_calibration_ui import TimingCalibrationUI
+from managers.echo_story import ECHO_BACKGROUNDS, ECHO_SCENES
 from controllers.frame_sequence import BRIDGE_BACKGROUND, make_bridge_sequence
 
 from ui.dialogue_ui import (
@@ -494,6 +495,11 @@ def draw_dialogue_background(
         dialogue_controller.dialogue_id
     )
 
+    if dialogue_id in ECHO_BACKGROUNDS:
+        surface.fill((12, 18, 24))
+        game_ui.draw_background_asset(surface, ECHO_BACKGROUNDS[dialogue_id])
+        return
+
     if dialogue_id in C_DIALOGUES:
         surface.fill((12, 18, 24))
         game_ui.draw_background_asset(surface, "assets/素材庫/第四章/原始場景/原始實驗室_過場.png")
@@ -893,7 +899,7 @@ def advance_current_dialogue():
 
 def skip_current_dialogue():
     """直接跳過目前整段對話，保留該段最後的道具提示並銜接後續劇情或謎題。"""
-    if dialogue_controller.dialogue_id in B_DIALOGUES | C_DIALOGUES:
+    if dialogue_controller.dialogue_id in B_DIALOGUES | C_DIALOGUES or dialogue_controller.dialogue_id in ECHO_BACKGROUNDS:
         return  # 陪伴及結局必須播放到段落結束
     lines = getattr(dialogue_controller, "lines", [])
     start_idx = getattr(dialogue_controller, "current_index", 0)
@@ -2461,6 +2467,7 @@ while running:
                     and game.current_scene not in EVIDENCE and game.current_scene not in HANDOFFS
                     and game.current_scene != GOOD_END
                     and game.current_scene not in B_DIALOGUES | C_DIALOGUES
+                    and game.current_scene not in ECHO_BACKGROUNDS
                     and not (game.current_scene or "").startswith(("scene_17", "scene_19", "scene_20_a", "scene_21_a", "scene_22_a"))):
                 skip_dialogue_button_rect = game_ui.draw_skip_dialogue_button(
                     screen, mouse_pos, has_hud=dialogue_has_hud,
@@ -2537,7 +2544,7 @@ while running:
                 allow_save=(ui_screen == UI_GAME and not gm_trial_mode),
                 trial_mode=(ui_screen == UI_GAME and gm_trial_mode),
                 allow_load=(ui_screen == UI_GAME and (
-                    game.game_state in (TIME_LINK, TIMING_CALIBRATION) or game.current_scene in C_DIALOGUES
+                    game.game_state in (TIME_LINK, TIMING_CALIBRATION) or game.current_scene in C_DIALOGUES | ECHO_SCENES
                 )),
             )
         )
@@ -2699,7 +2706,7 @@ while running:
             # Interaction優先於所有底層遊戲點擊
             # =================================================
 
-            if (interaction_ui.mode == "story_evidence" and settings_button_rect
+            if (interaction_ui.mode in ("story_evidence", "echo_station") and settings_button_rect
                     and settings_button_rect.collidepoint(mouse_pos)):
                 ui_overlay = "settings"  # 可讀取其他進度但不略過證據
             elif interaction_ui.is_open():

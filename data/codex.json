@@ -32,7 +32,7 @@
         {
             "id": "chapter_4",
             "title": "Chapter 4",
-            "items": ["c4_last_record", "c4_future_reply"]
+            "items": ["c4_last_record", "c4_future_reply", "echo_mark", "echo_trace", "echo_reading", "echo_last_page"]
         }
     ]
 }

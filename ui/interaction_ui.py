@@ -1,6 +1,7 @@
 import pygame
 
 from ui.dialogue_ui import wrap_text
+from ui.echo_station_ui import draw_station
 
 
 class InteractionUI:
@@ -693,6 +694,9 @@ class InteractionUI:
         if not self.is_open():
 
             return {}
+
+        if self.mode == "echo_station":
+            return draw_station(self, screen, mouse_pos)
 
         handlers = {
             "container": self.draw_container,

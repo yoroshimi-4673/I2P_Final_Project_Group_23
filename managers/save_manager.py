@@ -19,6 +19,8 @@ from managers.chapter4_story import (
     ROUTE_A_SCENES, ROUTE_B_SCENES, ROUTE_C_SCENES,
 )
 from managers.lab_investigation import LabInvestigation
+from managers.echo_branch import EVENTS as ECHO_EVENTS, ITEMS as ECHO_ITEMS, ROOMS as ECHO_ROOMS, EchoBranch
+from managers.echo_story import DIALOGUE_PROGRESS, ECHO_EXPLORE, ECHO_SCENES
 from managers.time_link import TimeLink
 from managers.timing_calibration import TimingCalibration
 from managers.day_cycle import DayCycle
@@ -46,6 +48,33 @@ def get_thumbnail_path(slot):
 def _slot_source(slot):
     path = get_save_path(slot)
     return LEGACY_SAVE_PATH if slot == 1 and not path.exists() else path
+
+
+def _validate_echo(data, scene):
+    saved = data.get("echo_branch")
+    inventory, discovered, events = (data.get(key, []) for key in ("inventory", "discovered_items", "story_events"))
+    if saved is None:
+        if (scene in ECHO_SCENES or data.get("current_space") in ECHO_ROOMS
+                or any(value in inventory or value in discovered or value + "_obtained" in events
+                       for value in ECHO_ITEMS.values()) or any(value in events for value in ECHO_EVENTS.values())):
+            raise ValueError("Missing echo branch progress")
+        return
+    echo = EchoBranch.from_dict(saved)
+    space = data.get("current_space")
+    if scene == ECHO_EXPLORE:
+        valid_scene = space in ECHO_ROOMS and echo.contains(space, ECHO_ROOMS[space][0])
+    elif scene == CROSSROADS:
+        valid_scene = echo.completed
+    else:
+        valid_scene = DIALOGUE_PROGRESS.get(scene) == echo.progress
+    # 道具與事件必須符合已完成的因果節點
+    if (data.get("chapter4_route") != "C" or not valid_scene
+            or any((item in inventory) != (echo.progress >= step)
+                   or (item in discovered) != (echo.progress >= step)
+                   or (item + "_obtained" in events) != (echo.progress >= step)
+                   for step, item in ECHO_ITEMS.items())
+            or any((event in events) != (echo.progress >= step) for step, event in ECHO_EVENTS.items())):
+        raise ValueError("Echo branch does not match the scene")
 
 
 def _read_slot(path):
@@ -106,36 +135,43 @@ def _read_slot(path):
         if route != "C" or scene not in ROUTE_C_SCENES - {C_PENDING}:
             raise ValueError("Lab investigation requires route C")
         state = LabInvestigation.from_dict(lab)
-        if state.palm_read != (scene in C_TIME_SCENES | {C_MERGE, C_TIME_PENDING}):
+        if state.palm_read != (scene in C_TIME_SCENES | ECHO_SCENES | {C_MERGE, C_TIME_PENDING}):
             raise ValueError("Lab investigation does not match the scene")
     elif scene in ROUTE_C_SCENES - {C_PENDING}:
         raise ValueError("Missing lab investigation")
     time_link = data.get("time_link")
     link = None
     if time_link is not None:
-        if route != "C" or scene not in C_TIME_SCENES:
+        if route != "C" or scene not in C_TIME_SCENES | ECHO_SCENES:
             raise ValueError("Time link requires route C")
         link = TimeLink.from_dict(time_link)
         expected_state = {
             C_TIME_LINK: TIME_LINK, C_TIME_REPLY: DIALOGUE, C_TIMING_PENDING: SUCCESS,
             C_TIMING_INTRO: DIALOGUE, C_TIMING: TIMING_CALIBRATION, C_TIMING_CONFIRMED: DIALOGUE,
             C_TRANSFER: DIALOGUE, C_TIME_RETURN: TIME_LINK, C_RECEIVED: DIALOGUE, CROSSROADS: SPACE,
-        }[scene]
+        }.get(scene, SPACE if scene == ECHO_EXPLORE else DIALOGUE)
         # 跨日回信階段須對應存檔旗標
-        received = scene in (C_RECEIVED, CROSSROADS)
+        received = scene in (C_RECEIVED, CROSSROADS) or scene in ECHO_SCENES
         expected_era = "present" if scene in (C_TIME_RETURN, C_RECEIVED, CROSSROADS) else "future"
+        if scene in ECHO_SCENES:
+            expected_era = "present"
+        space = data.get("current_space")
+        if scene == ECHO_EXPLORE:
+            valid_space = space in ECHO_ROOMS
+        else:
+            valid_space = space == {"echo_recording": "E3_WARD", CROSSROADS: "C4_LAB"}.get(scene)
         if (link.queued != (scene != C_TIME_LINK) or link.received != received
                 or (link.queued and link.era != expected_era)
                 or data.get("game_state") != expected_state
-                or data.get("current_space") != ("C4_LAB" if scene == CROSSROADS else None)
+                or not valid_space
                 or data.get("chapter", 0) < 3 or "chapter_3_completed" not in data.get("story_events", [])):
             raise ValueError("Time link does not match the scene")
-    elif scene in C_TIME_SCENES or data.get("game_state") == TIME_LINK:
+    elif scene in C_TIME_SCENES | ECHO_SCENES or data.get("game_state") == TIME_LINK:
         raise ValueError("Missing time link progress")
     calibration = data.get("timing_calibration")
-    if scene in C_TIMING_SCENES:
+    if scene in C_TIMING_SCENES | ECHO_SCENES:
         timing = TimingCalibration.from_dict(calibration)
-        transferred = scene in (C_TRANSFER, C_TIME_RETURN, C_RECEIVED, CROSSROADS)
+        transferred = scene in (C_TRANSFER, C_TIME_RETURN, C_RECEIVED, CROSSROADS) or scene in ECHO_SCENES
         inventory, discovered, events = (data.get(key, []) for key in ("inventory", "discovered_items", "story_events"))
         # 劇情、所得道具與機關進度須一致
         if (timing.transferred != transferred or (transferred and link is None)
@@ -149,6 +185,7 @@ def _read_slot(path):
             raise ValueError("Calibration does not match the scene")
     elif calibration is not None or data.get("game_state") == TIMING_CALIBRATION:
         raise ValueError("Unexpected calibration progress")
+    _validate_echo(data, scene)
     retry = data.get("chapter3_retry")
     if retry is not None:
         if not isinstance(retry, dict):
@@ -442,6 +479,8 @@ def save_game(
         save_data["time_link"] = game.time_link.to_dict()
     if game.timing_calibration is not None:
         save_data["timing_calibration"] = game.timing_calibration.to_dict()
+    if game.echo_branch is not None:
+        save_data["echo_branch"] = game.echo_branch.to_dict()
     if game.counting is not None:
         save_data["counting"] = asdict(game.counting)
     if game.chapter4_route is not None:
@@ -644,6 +683,8 @@ def load_game(
     game.time_link = TimeLink.from_dict(link) if link is not None else None
     timing = save_data.get("timing_calibration")
     game.timing_calibration = TimingCalibration.from_dict(timing) if timing is not None else None
+    echo = save_data.get("echo_branch")
+    game.echo_branch = EchoBranch.from_dict(echo) if echo is not None else None
     game.memory_doors = (None if save_data.get("chapter4_route") in ("B", "C") else
                          MemoryDoors.from_dict(doors) if doors is not None else MemoryDoors())
     saved_counting = save_data.get("counting")
