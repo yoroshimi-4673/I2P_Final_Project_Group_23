@@ -58,6 +58,8 @@ class SettingsController:
 
         if "save" in settings_buttons and settings_buttons["save"].collidepoint(mouse_pos):
             return "open_save"
+        if "load" in settings_buttons and settings_buttons["load"].collidepoint(mouse_pos):
+            return "open_load"
 
         if settings_buttons[
             "slider"

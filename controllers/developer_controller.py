@@ -91,7 +91,10 @@ DEV_PRESETS = {
         ("chapter4_c_notes", "已調查實驗紀錄"),
         ("chapter4_c_palm", "三項調查完成 · 掌心可用"),
         ("chapter4_c_merge", "藍紫世界線合併"),
-        ("chapter4_c_time", "時間聯動 · 待續"),
+        ("chapter4_c_time", "時間聯動 · 初始"),
+        ("chapter4_c_carved", "已刻下三角 · T+0"),
+        ("chapter4_c_rubbed", "已完成拓印 · T+7"),
+        ("chapter4_c_reply", "回信完成 · 劇情"),
     ),
 }
 
@@ -165,6 +168,7 @@ class DeveloperController:
 
         if preset_id == "chapter1_intro":
             self.story.start_new_game()
+            self.game.chapter3_trial = True
         else:
             self.game.reset_game()
             self.story.reset_story_state()
@@ -515,10 +519,14 @@ class DeveloperController:
         self.story.chapter3.continue_to_chapter4()
         finish = self.story.finish_dialogue_action
         inspect = self.story.chapter4.inspect_lab_object
+        action = self.story.chapter4.time_link_action
         # 以正式前置流程建立實驗室測試點
         steps = (finish, finish, lambda: inspect(INVESTIGATIONS[0]),
                  lambda: [inspect(key) for key in INVESTIGATIONS[1:]],
-                 lambda: inspect(PALM), finish)
+                 lambda: inspect(PALM), finish,
+                 lambda: (action("carve"), action("present")),
+                 lambda: (action("rub"), action("future")),
+                 lambda: action("reply"))
         for step in steps[:index]:
             step()
 

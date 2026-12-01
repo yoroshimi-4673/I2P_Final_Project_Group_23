@@ -8,12 +8,13 @@ from ui.codex_ui import CodexUI
 from managers.chapter3_mechanisms import ROOMS
 from managers.chapter3_story import EVIDENCE, HANDOFFS
 from managers.chapter4_story import (
-    B_COMPLETE, B_DIALOGUES, C_DIALOGUES, C_TIME_PENDING, COMPLETE, GOOD_END,
+    B_COMPLETE, B_DIALOGUES, C_DIALOGUES, C_TIMING_PENDING, C_TIME_REPLY, COMPLETE, GOOD_END,
     ROUTE_A_SCENES, ROUTE_B_SCENES, ROUTE_C_SCENES,
 )
 from managers.day_cycle import WARD
 from managers.ending_manager import EndingManager
 from ui.parkour_ui import ParkourUI
+from ui.time_link_ui import TimeLinkUI
 from controllers.frame_sequence import BRIDGE_BACKGROUND, make_bridge_sequence
 
 from ui.dialogue_ui import (
@@ -53,6 +54,7 @@ from game_states import (
     SUCCESS,
     COUNTING,
     DAY_BOARD,
+    TIME_LINK,
     MEMORY_DOORS,
     PARKOUR,
     GAME_OVER
@@ -493,6 +495,9 @@ def draw_dialogue_background(
     if dialogue_id in C_DIALOGUES:
         surface.fill((12, 18, 24))
         game_ui.draw_background_asset(surface, "assets/素材庫/第四章/原始場景/原始實驗室_過場.png")
+        if dialogue_id == C_TIME_REPLY:
+            area = game_ui.scale_rect(surface, dict(x=533, y=85, width=224, height=188))
+            time_link_ui.draw_evidence(surface, game.time_link, area)
         return
 
     if dialogue_id in B_DIALOGUES:
@@ -857,6 +862,7 @@ developer_controller = DeveloperController(
 )
 developer_ui = DeveloperUI(game_ui)
 parkour_ui = ParkourUI(game_ui)
+time_link_ui = TimeLinkUI(game_ui)
 developer_buttons = {}
 MENU_NAVIGATION_KEYS = {
     pygame.K_UP: "up", pygame.K_DOWN: "down",
@@ -1021,6 +1027,7 @@ def jump_to_gm_stage(stage_id):
 
     start_new_game()
     gm_trial_mode = True
+    game.chapter3_trial = True  # 早期章節試玩也沿用重試限制
 
     if stage_id.startswith(("chapter2_", "chapter3_", "chapter4_")):
         # 選單與開發工具共用章節前置狀態
@@ -1105,6 +1112,15 @@ def open_game_save(return_after_save=False):
     save_controller.open_ingame(last_gameplay_frame, return_after_save)
     settings_controller.stop_volume_drag()
     ui_overlay = "save"
+
+
+def handle_time_link_click(buttons, position):
+    if ui_screen != UI_GAME or ui_overlay is not None or game.game_state != TIME_LINK:
+        return False  # 設定及存檔介面攔截底層點擊
+    for action, rect in buttons.items():
+        if rect.collidepoint(position):
+            return story_manager.chapter4.time_link_action(action)
+    return False
 
 
 def get_4_3_window_size(width, height, previous_size=(800, 600)):
@@ -1533,6 +1549,7 @@ while running:
     counting_buttons = {}
     memory_buttons = {}
     day_buttons = {}
+    time_link_buttons = {}
     counting_input_ready = bool(game.game_state == COUNTING and game.counting.phase == "waiting")
     dialogue_has_hud = False
 
@@ -1818,7 +1835,7 @@ while running:
                     parkour_keys.add(event.key)
                 continue
 
-            if ui_screen == UI_GAME and game.game_state == DAY_BOARD:
+            if ui_screen == UI_GAME and game.game_state in (DAY_BOARD, TIME_LINK):
                 if event.key == pygame.K_ESCAPE:
                     ui_overlay = "settings"
                 continue
@@ -2147,6 +2164,10 @@ while running:
             parkour_ui.draw(screen, game.parkour)
             settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
 
+        elif game.game_state == TIME_LINK:
+            time_link_buttons = time_link_ui.draw(screen, mouse_pos, game)
+            settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
+
         elif game.game_state == DAY_BOARD:
             day_buttons = game_ui.draw_day_board(screen, mouse_pos, game.day_cycle, story_manager.chapter4.board_error)
             settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
@@ -2355,10 +2376,10 @@ while running:
             if game.current_scene in (COMPLETE, B_COMPLETE):
                 ending_id = "first_day" if game.current_scene == B_COMPLETE else "tomorrow"
                 ending_buttons = game_ui.draw_good_end_01(screen, mouse_pos, ending_id)
-            elif game.current_scene == C_TIME_PENDING:
+            elif game.current_scene == C_TIMING_PENDING:
                 ending_buttons = game_ui.draw_chapter2_end(
                     screen, mouse_pos, allow_save=not gm_trial_mode, pending=True,
-                    pending_title="時間聯動 · 開發中", allow_load=True,
+                    pending_title="雙向校準・開發中", allow_load=True,
                 )
             elif game.current_scene == "chapter_2_end":
                 ending_buttons = game_ui.draw_chapter2_end(screen, mouse_pos, allow_save=not gm_trial_mode)
@@ -2492,6 +2513,10 @@ while running:
                 mouse_pos,
                 settings_controller.volume,
                 allow_save=(ui_screen == UI_GAME and not gm_trial_mode),
+                trial_mode=(ui_screen == UI_GAME and gm_trial_mode),
+                allow_load=(ui_screen == UI_GAME and (
+                    game.game_state == TIME_LINK or game.current_scene in (C_TIME_REPLY, C_TIMING_PENDING)
+                )),
             )
         )
 
@@ -2567,6 +2592,11 @@ while running:
             elif result == "open_save":
 
                 open_game_save()
+
+            elif result == "open_load":
+                save_controller.open_start()
+                save_controller.open_slots("load")
+                ui_overlay = "save"
 
             elif result == "close_settings":
 
@@ -2699,6 +2729,9 @@ while running:
             # =================================================
             # Choice
             # =================================================
+
+            elif game.game_state == TIME_LINK:
+                handle_time_link_click(time_link_buttons, mouse_pos)
 
             elif game.game_state == DAY_BOARD:
                 for action, rect in day_buttons.items():

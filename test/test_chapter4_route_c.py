@@ -7,9 +7,9 @@ from uuid import uuid4
 from controllers.developer_controller import DEV_PRESETS, DeveloperController
 from controllers.navigation_controller import NavigationController
 from controllers.save_controller import SaveController
-from game_states import DIALOGUE, SPACE, SUCCESS
+from game_states import DIALOGUE, SPACE, TIME_LINK
 from managers import save_manager
-from managers.chapter4_story import C_FATHERS, C_INTRO, C_MERGE, C_PENDING, C_TIME_PENDING
+from managers.chapter4_story import C_FATHERS, C_INTRO, C_MERGE, C_PENDING, C_TIME_LINK, C_TIME_REPLY
 from managers.game_manager import GameManager
 from managers.interaction_target_manager import InteractionTargetManager
 from managers.lab_investigation import INVESTIGATIONS, LAB_SCENE, LAB_SPACE, PALM
@@ -86,7 +86,7 @@ class Chapter4RouteCTests(unittest.TestCase):
         self.assertEqual(self.game.current_scene, C_MERGE)
         self.assertFalse(self.story.chapter4.inspect_lab_object(PALM))
         finish()
-        self.assertEqual((self.game.current_scene, self.game.game_state), (C_TIME_PENDING, SUCCESS))
+        self.assertEqual((self.game.current_scene, self.game.game_state), (C_TIME_LINK, TIME_LINK))
         self.assertEqual(self.game.chapter, 3)
         self.assertEqual(self.game.inventory, inventory)
         self.assertEqual(self.game.story_events, events)
@@ -149,8 +149,9 @@ class Chapter4RouteCTests(unittest.TestCase):
             player.direction = 3
             saves = SaveController(game=self.game, player=player, hotbar_controller=None,
                                    dialogue_controller=self.f.dialogue, story_manager=self.story)
-            scenes = (C_INTRO, C_FATHERS, LAB_SCENE, LAB_SCENE, LAB_SCENE, C_MERGE, C_TIME_PENDING)
-            for key, scene in zip(keys, scenes):
+            scenes = (C_INTRO, C_FATHERS, LAB_SCENE, LAB_SCENE, LAB_SCENE, C_MERGE,
+                      C_TIME_LINK, C_TIME_LINK, C_TIME_LINK, C_TIME_REPLY)
+            for key, scene in zip(keys, scenes, strict=True):
                 with self.subTest(key=key):
                     self.assertTrue(self.dev.apply_preset(key, gm=True))
                     self.assertEqual(self.game.current_scene, scene)
@@ -166,6 +167,7 @@ class Chapter4RouteCTests(unittest.TestCase):
                     f.build(clone)
                     self.assertTrue(f.story.chapter4.restore(session.get("dialogue")))
                     self.assertEqual(clone.lab_investigation, self.game.lab_investigation)
+                    self.assertEqual(clone.time_link, self.game.time_link)
                     self.assertEqual((clone.current_scene, clone.current_space, clone.game_state),
                                      (scene, self.game.current_space, self.game.game_state))
                     self.assertEqual(f.dialogue.current_index, self.f.dialogue.current_index)

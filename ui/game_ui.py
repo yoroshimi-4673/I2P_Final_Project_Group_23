@@ -1661,11 +1661,13 @@ class GameUI:
         self,
         screen,
         game,
-        mouse_pos
+        mouse_pos,
+        *,
+        projection_space=None,
     ):
         """繪製目前探索空間與正式圖片素材。"""
 
-        current_space = game.current_space
+        current_space = projection_space or game.current_space
 
         space_layout = self.ui_layout[
             "spaces"
@@ -1767,7 +1769,7 @@ class GameUI:
                     white_background_threshold=object_layout.get("white_background_threshold", 245),
                 )
 
-                if not asset_drawn:
+                if not asset_drawn and projection_space is None:
                     label = object_layout.get("label", object_id)
                     if current_space == WARD and game.day_cycle:
                         day = game.day_cycle
@@ -1848,7 +1850,8 @@ class GameUI:
             label = self.font_small.render("日曆停在同一天", True, (225, 225, 230))
             screen.blit(label, label.get_rect(midtop=(screen.get_width() // 2, self.scale_y(screen, 96))))
 
-        self.draw_chapter2_guide_arrows(screen, game)  # 場景素材完成後疊上房門箭頭
+        if projection_space is None:
+            self.draw_chapter2_guide_arrows(screen, game)
         return object_rects
 
 
@@ -1978,6 +1981,8 @@ class GameUI:
         mouse_pos,
         volume,
         allow_save=True,
+        trial_mode=False,
+        allow_load=False,
     ):
         """繪製共用設定Overlay。"""
 
@@ -2214,6 +2219,12 @@ class GameUI:
         if allow_save:
             buttons["save"] = pygame.Rect(modal_rect.x + 35, modal_rect.y + 295, 110, 35)
             self.draw_button(screen, "存檔", buttons["save"], buttons["save"].collidepoint(mouse_pos))
+        elif trial_mode:
+            notice = self.font_small.render("試玩模式不支援正式存檔", True, (239, 219, 164))
+            screen.blit(notice, (modal_rect.x + 35, modal_rect.y + 302))
+        if allow_load:
+            buttons["load"] = pygame.Rect(modal_rect.right - 155, modal_rect.y + 295, 120, 35)
+            self.draw_button(screen, "讀取存檔", buttons["load"], buttons["load"].collidepoint(mouse_pos))
 
         buttons["menu"] = pygame.Rect(
             modal_rect.x + 45,

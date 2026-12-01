@@ -11,12 +11,16 @@ from tempfile import NamedTemporaryFile
 from managers.chapter3_mechanisms import Chapter3Mechanisms, ROOMS
 from managers.chapter3_story import SNAPSHOT_DICTS, SNAPSHOT_LISTS
 from managers.counting_game import CountingGame
-from managers.chapter4_story import B_PENDING, C_MERGE, C_PENDING, C_TIME_PENDING, ROUTE_A_SCENES, ROUTE_B_SCENES, ROUTE_C_SCENES
+from managers.chapter4_story import (
+    B_PENDING, C_MERGE, C_PENDING, C_TIME_LINK, C_TIME_PENDING, C_TIME_REPLY,
+    C_TIME_SCENES, C_TIMING_PENDING, ROUTE_A_SCENES, ROUTE_B_SCENES, ROUTE_C_SCENES,
+)
 from managers.lab_investigation import LabInvestigation
+from managers.time_link import TimeLink
 from managers.day_cycle import DayCycle
 from managers.memory_doors import MemoryDoors
 from managers.parkour_manager import ParkourManager
-from game_states import CHOICE, COUNTING, DAY_BOARD, DIALOGUE, GAME_OVER, MEMORY_DOORS, PARKOUR, PASSWORD, SPACE, SUCCESS
+from game_states import CHOICE, COUNTING, DAY_BOARD, DIALOGUE, GAME_OVER, MEMORY_DOORS, PARKOUR, PASSWORD, SPACE, SUCCESS, TIME_LINK
 
 
 BASE_DIR = Path(__file__).resolve().parent  # 取得save_manager.py所在的專案根目錄
@@ -52,7 +56,7 @@ def _read_slot(path):
     for key in ("puzzle_attempts", "scene13_anchor_slots", "player", "hotbar", "session", "save_metadata"):
         if key in data and not isinstance(data[key], dict):
             raise ValueError(f"Invalid save field: {key}")
-    if "game_state" in data and data["game_state"] not in (SPACE, PASSWORD, DIALOGUE, CHOICE, COUNTING, MEMORY_DOORS, PARKOUR, GAME_OVER, SUCCESS, DAY_BOARD):
+    if "game_state" in data and data["game_state"] not in (SPACE, PASSWORD, DIALOGUE, CHOICE, COUNTING, MEMORY_DOORS, PARKOUR, GAME_OVER, SUCCESS, DAY_BOARD, TIME_LINK):
         raise ValueError("Invalid saved game state")
     for key in ("current_scene", "current_space"):
         if data.get(key) is not None and not isinstance(data[key], str):
@@ -98,10 +102,23 @@ def _read_slot(path):
         if route != "C" or scene not in ROUTE_C_SCENES - {C_PENDING}:
             raise ValueError("Lab investigation requires route C")
         state = LabInvestigation.from_dict(lab)
-        if state.palm_read != (scene in (C_MERGE, C_TIME_PENDING)):
+        if state.palm_read != (scene in C_TIME_SCENES | {C_MERGE, C_TIME_PENDING}):
             raise ValueError("Lab investigation does not match the scene")
     elif scene in ROUTE_C_SCENES - {C_PENDING}:
         raise ValueError("Missing lab investigation")
+    time_link = data.get("time_link")
+    if time_link is not None:
+        if route != "C" or scene not in C_TIME_SCENES:
+            raise ValueError("Time link requires route C")
+        link = TimeLink.from_dict(time_link)
+        expected_state = {C_TIME_LINK: TIME_LINK, C_TIME_REPLY: DIALOGUE, C_TIMING_PENDING: SUCCESS}[scene]
+        # 跨日回信階段須對應存檔旗標
+        if (link.queued != (scene != C_TIME_LINK) or link.received
+                or (link.queued and link.era != "future")
+                or data.get("game_state") != expected_state or data.get("current_space") is not None):
+            raise ValueError("Time link does not match the scene")
+    elif scene in C_TIME_SCENES or data.get("game_state") == TIME_LINK:
+        raise ValueError("Missing time link progress")
     retry = data.get("chapter3_retry")
     if retry is not None:
         if not isinstance(retry, dict):
@@ -391,6 +408,8 @@ def save_game(
         save_data["day_cycle"] = game.day_cycle.to_dict()  # 保存重置前後的病房狀態
     if game.lab_investigation is not None:
         save_data["lab_investigation"] = game.lab_investigation.to_dict()  # 只保存調查識別碼與掌心進度
+    if game.time_link is not None:
+        save_data["time_link"] = game.time_link.to_dict()
     if game.counting is not None:
         save_data["counting"] = asdict(game.counting)
     if game.chapter4_route is not None:
@@ -589,6 +608,8 @@ def load_game(
     game.day_cycle = DayCycle.from_dict(day) if day is not None else None
     lab = save_data.get("lab_investigation")
     game.lab_investigation = LabInvestigation.from_dict(lab) if lab is not None else None
+    link = save_data.get("time_link")
+    game.time_link = TimeLink.from_dict(link) if link is not None else None
     game.memory_doors = (None if save_data.get("chapter4_route") in ("B", "C") else
                          MemoryDoors.from_dict(doors) if doors is not None else MemoryDoors())
     saved_counting = save_data.get("counting")

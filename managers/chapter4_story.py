@@ -1,6 +1,7 @@
-from game_states import DAY_BOARD, MEMORY_DOORS, PARKOUR, SPACE, SUCCESS
+from game_states import DAY_BOARD, MEMORY_DOORS, PARKOUR, SPACE, SUCCESS, TIME_LINK
+from managers.time_link import ERAS, TimeLink
 from managers.day_cycle import ACTIVITIES, EXPLORE, WARD, DayCycle, ward_target_available
-from managers.lab_investigation import LAB_SCENE, LAB_SPACE, PALM, LabInvestigation, lab_target_available
+from managers.lab_investigation import INVESTIGATIONS, LAB_SCENE, LAB_SPACE, PALM, LabInvestigation, lab_target_available
 from managers.parkour_manager import ParkourManager
 from managers.memory_doors import MEMORIES, MemoryDoors
 
@@ -38,8 +39,12 @@ C_INTRO = "scene_20_c"
 C_FATHERS = "scene_21_c"
 C_MERGE = "scene_22_c_merge"
 C_TIME_PENDING = "chapter_4_c_time_link_pending"
-C_DIALOGUES = {C_INTRO, C_FATHERS, C_MERGE}
-ROUTE_C_SCENES = {C_PENDING, LAB_SCENE, C_TIME_PENDING, *C_DIALOGUES}
+C_TIME_LINK = "chapter_4_c_time_link"
+C_TIME_REPLY = "scene_22_c_time_reply"
+C_TIMING_PENDING = "chapter_4_c_timing_pending"
+C_TIME_SCENES = {C_TIME_LINK, C_TIME_REPLY, C_TIMING_PENDING}
+C_DIALOGUES = {C_INTRO, C_FATHERS, C_MERGE, C_TIME_REPLY}
+ROUTE_C_SCENES = {C_PENDING, LAB_SCENE, C_TIME_PENDING, *C_DIALOGUES, *C_TIME_SCENES}
 
 
 class Chapter4Story:
@@ -58,6 +63,7 @@ class Chapter4Story:
         game.collapse.paused = True
         game.counting = game.parkour = game.memory_doors = game.day_cycle = None
         game.lab_investigation = LabInvestigation()  # 新路線保留前三章正式進度
+        game.time_link = None
         self._play(C_INTRO, "chapter4_c_dialogue")
         return True
 
@@ -72,9 +78,37 @@ class Chapter4Story:
     def _show_c(self, scene):
         self.game.current_scene = scene
         self.game.current_space = LAB_SPACE if scene == LAB_SCENE else None
-        self.game.game_state = SPACE if scene == LAB_SCENE else SUCCESS
+        self.game.game_state = {LAB_SCENE: SPACE, C_TIME_LINK: TIME_LINK}.get(scene, SUCCESS)
         self.story.dialogue_after_action = None
         self.story.dialogue_controller.start(scene, [])
+
+    def _enter_time_link(self):
+        game = self.game
+        lab = game.lab_investigation
+        if (game.chapter4_route != "C" or game.chapter < 3 or not game.has_event("chapter_3_completed")
+                or lab is None or not lab.palm_read or not lab.seen.issuperset(INVESTIGATIONS)
+                or game.current_scene not in (C_MERGE, C_TIME_PENDING, C_TIME_LINK)
+                or (game.current_scene == C_MERGE and self.story.dialogue_after_action is not None)):
+            return False
+        if game.time_link is None:
+            game.time_link = TimeLink()  # 首次進入才建立投影進度
+        if game.time_link.queued:
+            return False
+        self._show_c(C_TIME_LINK)
+        return True
+
+    def time_link_action(self, action):
+        game = self.game
+        if (game.chapter4_route != "C" or game.current_scene != C_TIME_LINK
+                or game.game_state != TIME_LINK or game.time_link is None):
+            return False
+        if action in ERAS:
+            return game.time_link.select_era(action)
+        if not game.time_link.perform_action(action):
+            return False
+        if action == "reply":
+            self._play(C_TIME_REPLY, "chapter4_c_dialogue")
+        return True
 
     def _finish_c_dialogue(self):
         scene = self.game.current_scene
@@ -85,7 +119,9 @@ class Chapter4Story:
         elif scene == C_FATHERS:
             self._show_c(LAB_SCENE)
         elif scene == C_MERGE and self.game.lab_investigation.palm_read:
-            self._show_c(C_TIME_PENDING)  # 停在下一批謎題正式入口
+            self._enter_time_link()
+        elif scene == C_TIME_REPLY and self.game.time_link and self.game.time_link.queued:
+            self._show_c(C_TIMING_PENDING)  # 回信播完才到雙向校準入口
 
     def start_route_b(self):
         if (self.game.current_scene not in ("chapter_3_end", B_PENDING)
@@ -285,6 +321,8 @@ class Chapter4Story:
                 return False
             self.game.collapse.paused = True
             self.game.counting = None
+            if scene in (C_TIME_PENDING, C_TIME_LINK):
+                return self._enter_time_link()
             if scene in C_DIALOGUES:
                 self._play(scene, "chapter4_c_dialogue")
                 self._restore_dialogue_position(scene, saved_dialogue)
