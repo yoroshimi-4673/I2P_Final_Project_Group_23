@@ -211,3 +211,21 @@
 主要程式變更在 game_home.py、ui/dialogue_ui.py、新增的 ui/story_dialogue_box.py 和 ui/frame_renderer.py。data/ui_layout.json 集中外框及頭像參數。controllers/save_controller.py、managers/save_manager.py、story/chapter4_story.py 處理可選的分頁位置。新增 test/test_dialogue_ui.py，並擴充 test/test_full_game_routes.py。
 
 [九幕代表性離屏截圖](ui01-preview.jpg)涵蓋 640×480、800×600、1024×768、1200×900。截圖使用 SDL dummy。仍待在真實視窗確認視覺比例、鍵鼠手感、視窗拖曳與實機讀檔後的分頁銜接。
+
+## UI-02 正式選擇及共用按鍵框
+
+基準為 codex_test 的 cfa58ee。參考網站版 app.js 的 choice-console、chapter-voice 及 choice-options，並使用 Pygame UI-01 的共用框架與字型。
+
+- 第一章 Scene04 顯示 307 病房、現有線索圖示、提問及三個選項。第三章 Scene18 和 Scene19 顯示黎念頭像、原提問及三個選項。三幕都採場景底部面板，傳入探索 viewport 時限於該區。
+- 根據各選項實際字寬，加上 A／B／C 區、內距和按鈕間距，計算是否可三欄等寬橫排。空間不足改為直排並依文字行數增加按鈕高度。提問為 22 邏輯 px，選項為 19 邏輯 px。
+- ButtonRenderer.draw(screen, rect, text, shortcut=…, icon=…, asset=…, state=…, font=…) 回傳實際可用 Rect。動態按鈕用九宮格框與程式文字，指定完整素材時等比例繪製，沿用圖內文字。未載入時回退到程式按鈕。支援 normal、hovered、pressed、selected、keyboard_focus、disabled。按下效果只偏移繪製，停用按鈕移除命中並阻止鍵盤確認。
+- 外框沿用 dialogue 切片 79／78／79／78 → 18／18／18／18，按鍵沿用 button 切片 67／53／67／53 → 9／7／9／7。黎念使用 story_dialogue.portraits 的 nian.png，頭像框沿用 save_slot 的 104／104／104／104 → 18／18／18／18。順序均為左、上、右、下。三種框共用 UI-01 的 FrameRenderer。
+- 資料中的六張第三章完整選項圖及檔案均保留。Scene18／19 的選項面板由動態按鈕繪製。ChoiceController 仍傳回原始選項資料，滑鼠和 A／B／C 共用確認流程，上下方向鍵保留並加上左右方向鍵，Enter 確認目前選項。
+- 修改 game_home.py、ui/dialogue_ui.py、ui/game_ui.py。新增 ui/button_renderer.py、ui/choice_renderer.py、test/test_choice_ui.py，以及 [UI-04 設計規格](UI_DESIGN_SPEC.md) 和 [五幕離屏截圖](ui02-preview.jpg)。UI-04 終端機及時間資訊區的名稱、讀數來源、顯示時機及外觀仍待確認。
+
+| SDL dummy 完整回歸 | 項目 | 通過 | 失敗 | 錯誤 | 跳過 | 時間 |
+|---|---:|---:|---:|---:|---:|---:|
+| 整合前 | 289 | 281 | 5 | 0 | 3 | 54.859 秒 |
+| 整合後 | 293 | 285 | 5 | 0 | 3 | 34.263 秒 |
+
+五筆皆為既有 E2_PAST 出口尋路失敗。R01～R07、UI-01、存檔、GM／F8 與各路線通過既有回歸。四種視窗尺寸、窄區直排、滑鼠懸停及鍵盤焦點均有離屏渲染與命中檢查。正式存檔與永久結局檔案前後一致。實際視窗的拖曳、按住快捷鍵、Overlay 進出及滑鼠操作仍待人工複驗。

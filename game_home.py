@@ -29,7 +29,6 @@ from ui.dialogue_ui import (
     draw_dialogue_box,
     draw_choice_panel
 )
-from ui.story_dialogue_box import StoryDialogueBox
 
 from managers.game_manager import GameManager
 from managers.puzzle_manager import PuzzleManager
@@ -215,7 +214,7 @@ interaction_target_manager = InteractionTargetManager(ui_layout, game_ui, game) 
 dialogue_controller = DialogueController(
     typing_speed=ui_layout["story_dialogue"]["typing_speed"],
 )
-story_dialogue_box = StoryDialogueBox(game_ui)
+story_dialogue_box = game_ui.story_dialogue_box
 
 choice_controller = ChoiceController()
 
@@ -1322,58 +1321,36 @@ def handle_save_action(action):
 # Choice Keyboard
 # ============================================================
 
-def handle_choice_key(event):
-    """處理Choice畫面的鍵盤操作。"""
-
-    selected_option = None
-
-    if event.key == pygame.K_UP:
-
+def handle_choice_key(event, *, overlay=None):
+    """使用原選擇控制器處理鍵盤輸入。"""
+    if overlay is not None or choice_controller.finished or getattr(event, "repeat", False):
+        return
+    if event.key in (pygame.K_UP, pygame.K_LEFT):
         choice_controller.move_up()
-
-    elif event.key == pygame.K_DOWN:
-
+    elif event.key in (pygame.K_DOWN, pygame.K_RIGHT):
         choice_controller.move_down()
+    else:
+        shortcuts = {pygame.K_a: "A", pygame.K_b: "B", pygame.K_c: "C"}
+        option = None
+        if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            option = choice_controller.select_current()
+        elif event.key in shortcuts:
+            option = choice_controller.select_by_id(shortcuts[event.key])
+        if option is not None:
+            story_manager.start_choice_result(option)
 
-    elif event.key == pygame.K_RETURN:
 
-        selected_option = (
-            choice_controller
-            .select_current()
-        )
+def handle_choice_click(buttons, position, *, overlay=None):
+    if overlay is not None or choice_controller.finished:
+        return
+    for rect, option in buttons:
+        if rect.collidepoint(position):
+            # 滑鼠和鍵盤共用同一次確認
+            selected = choice_controller.select_by_id(option["id"])
+            if selected is not None:
+                story_manager.start_choice_result(selected)
+            return
 
-    elif event.key == pygame.K_a:
-
-        selected_option = (
-            choice_controller
-            .select_by_id(
-                "A"
-            )
-        )
-
-    elif event.key == pygame.K_b:
-
-        selected_option = (
-            choice_controller
-            .select_by_id(
-                "B"
-            )
-        )
-
-    elif event.key == pygame.K_c:
-
-        selected_option = (
-            choice_controller
-            .select_by_id(
-                "C"
-            )
-        )
-
-    if selected_option is not None:
-
-        story_manager.start_choice_result(
-            selected_option
-        )
 
 # ============================================================
 # Codex Navigation
@@ -1965,9 +1942,7 @@ while running:
                 == CHOICE
             ):
 
-                handle_choice_key(
-                    event
-                )
+                handle_choice_key(event, overlay=ui_overlay)
 
                 continue
 
@@ -2292,17 +2267,17 @@ while running:
                 game_ui.draw_chapter3_cinematic(screen, choice_controller.choice_id)
                 if choice_controller.choice_id == "scene_19_choice":
                     game_ui.draw_chapter3_final_status(screen, game.collapse.remaining)
-                choice_rects = game_ui.draw_chapter3_choices(screen, mouse_pos, choice_controller)
+                choice_rects = game_ui.draw_chapter3_choices(
+                    screen, click_pos or mouse_pos, choice_controller, pressed=click_pos is not None and ui_overlay is None,
+                )
             else:
                 choice_data = story_manager.dialogues.get(choice_controller.choice_id, {})
                 if not game_ui.draw_background_asset(screen, choice_data.get("background")):
                     game_ui.draw_room_307(screen)
                 choice_rects = draw_choice_panel(
-                    screen,
-                    choice_controller,
-                    game_ui.font_large,
-                    game_ui.font_ui,
-                    mouse_pos
+                    screen, choice_controller, game_ui.font_large, game_ui.font_ui,
+                    click_pos or mouse_pos, dialogue_box=story_dialogue_box,
+                    pressed=click_pos is not None and ui_overlay is None,
                 )
 
             settings_button_rect = (
@@ -2879,24 +2854,7 @@ while running:
 
             elif game.game_state == CHOICE:
 
-                for (
-                    option_rect,
-                    option
-                ) in choice_rects:
-
-                    if (
-                        option_rect
-                        .collidepoint(
-                            mouse_pos
-                        )
-                    ):
-
-                        story_manager.start_choice_result(
-                            option
-                        )
-
-                        break
-
+                handle_choice_click(choice_rects, mouse_pos, overlay=ui_overlay)
 
             # =================================================
             # Space

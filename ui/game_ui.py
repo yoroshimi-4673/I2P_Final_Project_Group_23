@@ -1,5 +1,6 @@
 from pathlib import Path
 from math import ceil, cos, tau
+from functools import cached_property
 
 from mechanisms.chapter3.counting_game import HINTS, START
 from mechanisms.chapter4.memory_doors import MEMORIES
@@ -7,6 +8,8 @@ from story.chapter4_story import RUN_PENDING
 from mechanisms.chapter4.day_cycle import ACTIVITIES, WARD, ward_target_available
 from mechanisms.chapter4.lab_investigation import CROSSROADS, LAB_SPACE, PALM, lab_target_available
 from ui.time_link_ui import TimeLinkUI
+from ui.choice_renderer import draw_story_choices
+from ui.story_dialogue_box import StoryDialogueBox
 from managers.ending_manager import ENDINGS
 
 from mechanisms.chapter3.chapter3_mechanisms import OBJECT_ROOMS, ROOMS, TANK_HINT
@@ -596,23 +599,13 @@ class GameUI:
 
     CHAPTER3_FLICKER = (1.2, 0.24, 55)
 
-    def draw_chapter3_choices(self, screen, mouse_pos, controller):
-        panel = self.scale_rect(screen, {"x": 38, "y": 413, "width": 724, "height": 139})
-        pygame.draw.rect(screen, (18, 29, 34), panel, border_radius=6)
-        prompt = self.font_ui.render(controller.prompt, True, (235, 245, 240))
-        screen.blit(prompt, prompt.get_rect(center=(panel.centerx, panel.top + panel.height // 4)))
-        buttons = []
-        width = (panel.width - 28) // 3
-        for index, option in enumerate(controller.options):
-            area = pygame.Rect(panel.x + 8 + index * (width + 6), panel.centery, width, panel.height // 3)
-            image = self.load_image(option["asset"])
-            rect = self.get_fitted_image_rect(image, area) if image is not None else area
-            if not self.draw_asset(screen, option["asset"], rect):
-                self.draw_button(screen, option["text"], rect, rect.collidepoint(mouse_pos))
-            if index == controller.selected_index or rect.collidepoint(mouse_pos):
-                pygame.draw.rect(screen, (142, 228, 194), rect, 1, border_radius=3)
-            buttons.append((rect, option))
-        return buttons
+    @cached_property
+    def story_dialogue_box(self):
+        return StoryDialogueBox(self)
+
+    def draw_chapter3_choices(self, screen, mouse_pos, controller, *, area=None, pressed=False):
+        return draw_story_choices(screen, controller, self.story_dialogue_box, mouse_pos,
+                                  area=area, pressed=pressed, chapter3=True)
 
     def draw_chapter3_final_status(self, screen, remaining, status=None):
         label = f"坍縮 {remaining:g}"

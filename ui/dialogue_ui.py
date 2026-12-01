@@ -262,6 +262,7 @@ class ChoiceController:
                     ),
 
                     "asset": option_data.get("asset"),
+                    **({"enabled": False} if option_data.get("enabled") is False else {}),
 
                     "target_space": option_data.get(
                         "target_space"
@@ -279,36 +280,36 @@ class ChoiceController:
     def move_up(self):
         """選擇上一個選項。"""
 
-        if not self.options:
+        if self.finished:
             return
 
-        self.selected_index = (
-            self.selected_index - 1
-        ) % len(self.options)
+        self.move_selection(-1)
 
 
     def move_down(self):
         """選擇下一個選項。"""
 
-        if not self.options:
+        if self.finished:
             return
 
-        self.selected_index = (
-            self.selected_index + 1
-        ) % len(self.options)
+        self.move_selection(1)
+
+    def move_selection(self, direction):
+        # 方向鍵略過停用項並保留循環操作
+        for distance in range(1, len(self.options) + 1):
+            index = (self.selected_index + direction * distance) % len(self.options)
+            if self.options[index].get("enabled", True):
+                self.selected_index = index
+                return
 
 
     def select_current(self):
         """選擇目前反白項目。"""
 
-        if not self.options:
+        if self.finished or not self.options:
             return None
 
-        self.finished = True
-
-        return self.options[
-            self.selected_index
-        ]
+        return self.select_by_id(self.options[self.selected_index]["id"])
 
 
     def select_by_id(
@@ -317,6 +318,8 @@ class ChoiceController:
     ):
         """使用A/B/C等ID直接選擇。"""
 
+        if self.finished:
+            return None
         option_id = option_id.upper()
 
         for (
@@ -328,7 +331,7 @@ class ChoiceController:
 
             if (
                 option["id"].upper()
-                == option_id
+                == option_id and option.get("enabled", True)
             ):
 
                 self.selected_index = index
@@ -591,9 +594,17 @@ def draw_choice_panel(
     controller,
     font_title,
     font_text,
-    mouse_pos
+    mouse_pos,
+    *,
+    dialogue_box=None,
+    area=None,
+    pressed=False,
 ):
     """繪製Choice Panel並回傳按鈕Rect。"""
+
+    if dialogue_box is not None:
+        from ui.choice_renderer import draw_story_choices
+        return draw_story_choices(screen, controller, dialogue_box, mouse_pos, area=area, pressed=pressed)
 
     width, height = screen.get_size()
 
