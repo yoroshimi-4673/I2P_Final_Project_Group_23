@@ -1,4 +1,16 @@
 {
+    "C4_WARD": {
+        "name": "三〇七病房",
+        "objects": [
+            "b_book",
+            "b_meal",
+            "b_draw",
+            "b_diary",
+            "b_chair",
+            "b_frame",
+            "b_white_door"
+        ]
+    },
     "A": {
         "name": "空間A",
         "convergence_rate": 73,

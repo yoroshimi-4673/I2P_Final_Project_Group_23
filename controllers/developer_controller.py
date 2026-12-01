@@ -1,4 +1,6 @@
 from managers.counting_game import STEP_SECONDS
+from managers.day_cycle import ACTIVITIES, EMBLEMS
+from managers.parkour_manager import ParkourManager
 from managers.interaction_manager import enter_door
 
 
@@ -46,7 +48,40 @@ DEV_PRESETS = {
         ("chapter4_a_two", "已完成兩扇門"),
         ("chapter4_a_all", "三扇門全部完成"),
         ("chapter4_a_link", "三角刻痕 · 時間聯動"),
-        ("chapter4_a_run", "追上回音 · 待續"),
+        ("chapter4_a_run", "生日窗台 · 起點"),
+        ("chapter4_a_lift", "生日窗台 · 平台"),
+        ("chapter4_a_run_two", "307 病房 · 起點"),
+        ("chapter4_a_cart", "307 病房 · 推車"),
+        ("chapter4_a_shutter", "307 病房 · 捲簾"),
+        ("chapter4_a_run_three", "空白頁 · 起點"),
+        ("chapter4_a_paper", "空白頁 · 紙頁橋"),
+        ("chapter4_a_paper_hint", "空白頁 · 第三次提示"),
+        ("chapter4_a_anchors", "三處錨點完成"),
+        ("chapter4_a_lab", "Scene 22-A"),
+        ("chapter4_a_good_story", "明天見 · 劇情"),
+        ("chapter4_a_good_complete", "明天見 · 完成"),
+    ),
+    "Chapter 4 B": (
+        ("chapter4_b_intro", "Scene 20-B · 開場"),
+        ("chapter4_b_morning", "第一天 · 上午"),
+        ("chapter4_b_lunch", "第一天 · 午餐"),
+        ("chapter4_b_draw", "第一天 · 畫畫"),
+        ("chapter4_b_diary", "第一天 · 日記"),
+        ("chapter4_b_last_line", "第一天 · 結束"),
+        ("chapter4_b_wake", "第二天 · 醒來"),
+        ("chapter4_b_marks", "留痕測試"),
+        ("chapter4_b_wax", "蠟筆 · 尚未重置"),
+        ("chapter4_b_wax_reset", "蠟筆 · 記號消失"),
+        ("chapter4_b_wood", "木框 · 尚未驗證"),
+        ("chapter4_b_wood_reset", "木框 · 刻痕驗證"),
+        ("chapter4_b_link", "三角刻痕 · 時間聯動"),
+        ("chapter4_b_board", "還原一天 · 初始"),
+        ("chapter4_b_one", "還原一天 · 一格"),
+        ("chapter4_b_two", "還原一天 · 兩格"),
+        ("chapter4_b_door", "白門 · 可互動"),
+        ("chapter4_b_hall", "Scene 22-B"),
+        ("chapter4_b_end", "第一天 · 結局劇情"),
+        ("chapter4_b_complete", "第一天 · 完成介面"),
     ),
 }
 
@@ -124,7 +159,10 @@ class DeveloperController:
             self.game.reset_game()
             self.story.reset_story_state()
             self.game.chapter3_trial = True  # 測試點快照保留試玩識別
-            getattr(self, f"_{preset_id}")()
+            if preset_id.startswith("chapter4_b_"):
+                self._chapter4_b_checkpoint(preset_id)
+            else:
+                getattr(self, f"_{preset_id}")()
         self.close()
         return True
 
@@ -421,6 +459,43 @@ class DeveloperController:
         self.game.complete_event("chapter_1_completed")  # 補齊第四章試玩用的前置完成旗標
         self.story.chapter3.continue_to_chapter4()
 
+    def _chapter4_b_checkpoint(self, preset_id):
+        index = [key for key, _ in DEV_PRESETS["Chapter 4 B"]].index(preset_id)
+        self._chapter3_end_b()
+        self.game.complete_event("chapter_1_completed")
+        self.story.chapter3.continue_to_chapter4()
+        finish = self.story.finish_dialogue_action
+        chapter = self.story.chapter4
+        # 循正式互動建立各測試點的前置狀態
+        steps = [
+            finish,
+            *(lambda obj=obj: (chapter.open_ward_object(obj), finish()) for obj in ACTIVITIES[:3]),
+            lambda: chapter.open_ward_object("b_diary"),
+            finish,
+            lambda: (finish(), chapter.open_ward_object("b_frame")),
+            lambda: (chapter.board_action("wax"), chapter.board_action("back")),
+            lambda: chapter.open_ward_object("b_chair"),
+        ]
+        # 正確工具可在沒有錯誤測試的情況下驗證
+        if index >= 10:
+            steps = steps[:7] + [
+                lambda: (chapter.board_action("wood"), chapter.board_action("back")),
+                lambda: chapter.open_ward_object("b_chair"),
+                finish,
+                finish,
+                *(lambda emblem=emblem: chapter.board_action(emblem) for emblem in EMBLEMS[:2]),
+                lambda: (chapter.board_action(EMBLEMS[2]), finish()),
+                lambda: chapter.open_ward_object("b_white_door"),
+                finish,
+                finish,
+            ]
+            index -= 2
+        for step in steps[:index]:
+            step()
+        if preset_id.endswith("_last_line"):
+            dialogue = self.story.dialogue_controller
+            dialogue.current_index = len(dialogue.lines) - 1
+
     def _chapter4_memory_checkpoint(self, completed=0, active=None):
         self._chapter4_a_intro()
         self.story.finish_dialogue_action()
@@ -458,4 +533,55 @@ class DeveloperController:
 
     def _chapter4_a_run(self):
         self._chapter4_a_link()
+        self.story.finish_dialogue_action()
+
+    def _parkour_checkpoint(self, section, *, x=None, time=0, preview=False):
+        self._chapter4_a_run()
+        # 重用正式進場並建立已完成區段紀錄
+        self.game.parkour = ParkourManager.from_dict({
+            "section": section, "completed": list(range(section)),
+            "failures": [0, 0, 3 if preview else 0], "preview_seen": False,
+        })
+        for index in range(section):
+            self.game.complete_event(f"chapter4_a_anchor_{index + 1}")
+        if x is not None:
+            self.game.parkour.x = x
+        self.game.parkour.time = time
+
+    def _chapter4_a_lift(self):
+        self._parkour_checkpoint(0, x=320, time=.33)
+
+    def _chapter4_a_run_two(self):
+        self._parkour_checkpoint(1)
+
+    def _chapter4_a_cart(self):
+        self._parkour_checkpoint(1, x=383, time=.24)
+
+    def _chapter4_a_shutter(self):
+        self._parkour_checkpoint(1, x=811, time=3.3)
+
+    def _chapter4_a_run_three(self):
+        self._parkour_checkpoint(2)
+
+    def _chapter4_a_paper(self):
+        self._parkour_checkpoint(2, x=349, time=1.9)
+
+    def _chapter4_a_paper_hint(self):
+        self._parkour_checkpoint(2, preview=True)
+
+    def _chapter4_a_anchors(self):
+        self._chapter4_a_run_three()
+        self.game.parkour.completed.append(2)
+        self.story.chapter4.finish_parkour_section()
+
+    def _chapter4_a_lab(self):
+        self._chapter4_a_anchors()
+        self.story.finish_dialogue_action()
+
+    def _chapter4_a_good_story(self):
+        self._chapter4_a_lab()
+        self.story.finish_dialogue_action()
+
+    def _chapter4_a_good_complete(self):
+        self._chapter4_a_good_story()
         self.story.finish_dialogue_action()

@@ -7,7 +7,10 @@ import pygame
 from ui.codex_ui import CodexUI
 from managers.chapter3_mechanisms import ROOMS
 from managers.chapter3_story import EVIDENCE, HANDOFFS
-from managers.chapter4_story import ROUTE_A_SCENES
+from managers.chapter4_story import B_COMPLETE, B_DIALOGUES, COMPLETE, GOOD_END, ROUTE_A_SCENES, ROUTE_B_SCENES
+from managers.day_cycle import WARD
+from managers.ending_manager import EndingManager
+from ui.parkour_ui import ParkourUI
 from controllers.frame_sequence import BRIDGE_BACKGROUND, make_bridge_sequence
 
 from ui.dialogue_ui import (
@@ -46,7 +49,9 @@ from game_states import (
     PASSWORD,
     SUCCESS,
     COUNTING,
+    DAY_BOARD,
     MEMORY_DOORS,
+    PARKOUR,
     GAME_OVER
 )
 
@@ -168,6 +173,12 @@ clock = pygame.time.Clock()
 # ============================================================
 
 game = GameManager()
+ending_manager = EndingManager()
+try:
+    game.unlocked_endings = ending_manager.unlocked()
+except (OSError, ValueError) as error:
+    print(f"[Endings] {error}")
+    game.unlocked_endings = set()
 puzzle_manager = PuzzleManager(game, puzzles, objects)
 puzzle_controller = PuzzleController(puzzle_manager)  # 所有謎題共用單一輸入控制器
 
@@ -258,6 +269,9 @@ navigation_controller = NavigationController(
 
 # 儲存目前玩家持續按住的移動按鍵
 pressed_keys = set()
+parkour_keys = set()
+parkour_jump = False
+parkour_focused = True
 
 # 記錄Player目前已套用出生點的空間
 last_player_space = None
@@ -473,7 +487,13 @@ def draw_dialogue_background(
         dialogue_controller.dialogue_id
     )
 
-    if dialogue_id and dialogue_id.startswith(("scene_20_a", "scene_21_a")):
+    if dialogue_id in B_DIALOGUES:
+        line = dialogue_controller.get_current_line() or {}
+        surface.fill((0, 0, 0) if line.get("blackout") else (29, 32, 39))
+        return
+
+    if dialogue_id and (dialogue_id.startswith(("scene_20_a", "scene_21_a", "scene_22_a"))
+                        or dialogue_id == GOOD_END):
         surface.fill((12, 18, 24))  # 第四章固定劇情暫用純色底圖
         return
 
@@ -828,6 +848,7 @@ developer_controller = DeveloperController(
     game, story_manager, interaction_controller, enabled=DEVELOPER_MODE_ENABLED
 )
 developer_ui = DeveloperUI(game_ui)
+parkour_ui = ParkourUI(game_ui)
 developer_buttons = {}
 MENU_NAVIGATION_KEYS = {
     pygame.K_UP: "up", pygame.K_DOWN: "down",
@@ -855,6 +876,8 @@ def advance_current_dialogue():
 
 def skip_current_dialogue():
     """直接跳過目前整段對話，保留該段最後的道具提示並銜接後續劇情或謎題。"""
+    if dialogue_controller.dialogue_id in B_DIALOGUES:
+        return  # 陪伴及結局必須播放到段落結束
     lines = getattr(dialogue_controller, "lines", [])
     start_idx = getattr(dialogue_controller, "current_index", 0)
     last_notification = None
@@ -876,12 +899,22 @@ def skip_current_dialogue():
 def finish_dialogue_and_open_ready_puzzle():
     """對話結束後開啟已準備好的謎題介面。"""
 
+    global last_player_space
     pending_puzzle_id = story_manager.pending_puzzle_id
     action = story_manager.finish_dialogue_action()
     if action == "chapter3_evidence":
         interaction_controller.sync_chapter3_evidence()
     if action in ("chapter_2_end", "chapter_3_end") and not gm_trial_mode:
         save_controller.autosave_active_slot(screen.get_size())
+    if action == "chapter4_b_respawn":
+        last_player_space = None  # 下一輪醒來從病房門口開始
+    if action in ("chapter4_good_end", "chapter4_normal_end") and not gm_trial_mode and not game.chapter3_trial:
+        # 正式結局只在最後一句播完後解鎖
+        try:
+            ending_manager.unlock("first_day" if action == "chapter4_normal_end" else "tomorrow")
+            game.unlocked_endings = ending_manager.unlocked()
+        except (OSError, ValueError) as error:
+            print(f"[Endings] {error}")
     if action == "complete_puzzle":
         interaction_controller.finish_puzzle_success_dialogue(pending_puzzle_id)
     if action in ("first_choice_a", "first_choice_b", "first_choice_c"):
@@ -907,6 +940,9 @@ def finish_dialogue_and_open_ready_puzzle():
 
 
 def reset_gameplay_ui():
+    global parkour_jump
+    parkour_keys.clear()
+    parkour_jump = False
     interaction_ui.close()
     interaction_controller.reset_puzzle_completion()
     interaction_controller.pending_post_interaction_dialogue = None
@@ -1128,7 +1164,7 @@ def restore_loaded_session(session):
     last_player_space = game.current_space if session["has_player_position"] else None
     last_gameplay_frame = None
 
-    if game.current_scene in ROUTE_A_SCENES and story_manager.chapter4.restore(session.get("dialogue")):
+    if game.current_scene in ROUTE_A_SCENES | ROUTE_B_SCENES and story_manager.chapter4.restore(session.get("dialogue")):
         pass
     elif game.current_scene in ("scene_17_evidence_photo", "scene_17_evidence_palm",
                                "chapter_3_bad_end_pending"):
@@ -1488,6 +1524,7 @@ while running:
     chapter3_retry_rect = None
     counting_buttons = {}
     memory_buttons = {}
+    day_buttons = {}
     counting_input_ready = bool(game.game_state == COUNTING and game.counting.phase == "waiting")
     dialogue_has_hud = False
 
@@ -1759,6 +1796,25 @@ while running:
             # Dialogue
             # ------------------------------------------------
 
+            if ui_screen == UI_GAME and game.game_state == PARKOUR:
+                if event.key == pygame.K_ESCAPE:
+                    ui_overlay = "settings"
+                    parkour_keys.clear()
+                    parkour_jump = False
+                elif parkour_focused and event.key in (
+                    pygame.K_a, pygame.K_d, pygame.K_LEFT, pygame.K_RIGHT,
+                    pygame.K_s, pygame.K_DOWN, pygame.K_SPACE,
+                ):
+                    if event.key == pygame.K_SPACE and event.key not in parkour_keys:
+                        parkour_jump = True
+                    parkour_keys.add(event.key)
+                continue
+
+            if ui_screen == UI_GAME and game.game_state == DAY_BOARD:
+                if event.key == pygame.K_ESCAPE:
+                    story_manager.chapter4.board_action("back")
+                continue
+
             if ui_screen == UI_GAME and game.game_state == MEMORY_DOORS:
                 if event.key == pygame.K_ESCAPE:
                     ui_overlay = "settings"
@@ -1885,6 +1941,7 @@ while running:
 
         elif event.type == pygame.KEYUP:
 
+            parkour_keys.discard(event.key)
             polygon_editor_controller.handle_keyup(event.key)
 
             # WASD放開時移除玩家移動狀態
@@ -1904,7 +1961,15 @@ while running:
         # Window Focus
         # ====================================================
 
+        elif event.type == pygame.WINDOWFOCUSGAINED:
+            parkour_focused = True
+
         elif event.type == pygame.WINDOWFOCUSLOST:
+            parkour_focused = False
+            parkour_keys.clear()
+            parkour_jump = False
+            if game.parkour is not None:
+                game.parkour.jump_requested = False
 
             polygon_editor_controller.clear_held_keys()
 
@@ -1940,10 +2005,26 @@ while running:
     else:
         flicker_elapsed = None
     if ui_screen == UI_GAME and ui_overlay is None:
-        if game.game_state == COUNTING:
+        if game.game_state == PARKOUR and parkour_focused:
+            direction = int(bool(parkour_keys & {pygame.K_d, pygame.K_RIGHT})) - int(
+                bool(parkour_keys & {pygame.K_a, pygame.K_LEFT}))
+            result = game.parkour.update(dt, direction=direction, jump=parkour_jump,
+                                        slide=bool(parkour_keys & {pygame.K_s, pygame.K_DOWN}))
+            parkour_jump = False
+            if result:
+                parkour_keys.clear()
+            if result == "complete" and story_manager.chapter4.finish_parkour_section():
+                if not gm_trial_mode and not game.chapter3_trial:
+                    save_controller.autosave_active_slot(screen.get_size())
+        elif game.game_state == COUNTING:
             story_manager.chapter3.update_counting(dt)
         elif game.game_state == DIALOGUE and game.current_scene in ("scene_19_a", "scene_19_b", "scene_19_c"):
             story_manager.chapter3.update_finale()
+    if game.game_state != PARKOUR or ui_overlay is not None:
+        parkour_keys.clear()
+        parkour_jump = False
+        if game.parkour is not None:
+            game.parkour.jump_requested = False
     if can_navigate_scene() and game.current_space in ROOMS:
         game.chapter3_mechanisms.update_exploration(game, dt)
         if game.collapse.update(dt):
@@ -1973,6 +2054,8 @@ while running:
 
     hide_player_this_frame = False  # 每幀預設允許顯示玩家角色
     if ui_screen == UI_GAME:
+        if last_player_space == WARD and game.current_space is None:
+            last_player_space = None  # 離開本輪後清除出生點快取
         vp_surface = game_ui.get_space_viewport_surface(screen)
         hide_player_this_frame = place_player_on_space_change(
             game.current_space, last_player_space, map_manager, player,
@@ -2051,6 +2134,14 @@ while running:
         # ----------------------------------------------------
         # Choice
         # ----------------------------------------------------
+
+        elif game.game_state == PARKOUR:
+            parkour_ui.draw(screen, game.parkour)
+            settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
+
+        elif game.game_state == DAY_BOARD:
+            day_buttons = game_ui.draw_day_board(screen, mouse_pos, game.day_cycle, story_manager.chapter4.board_error)
+            settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
 
         elif game.game_state == MEMORY_DOORS:
             memory_buttons = game_ui.draw_memory_doors(screen, mouse_pos, game.memory_doors, game.current_scene)
@@ -2187,7 +2278,7 @@ while running:
                 if DEBUG_COLLISION:
                     pygame.draw.rect(vp_surface, (0, 220, 255), player.get_collision_rect(), 2)
 
-                if ui_overlay is None and not interaction_ui.is_open():
+                if can_navigate_scene():
                     nearby_target = interaction_target_manager.get_interaction_target(
                         player,
                         game.current_space,
@@ -2253,7 +2344,10 @@ while running:
 
         elif game.game_state == SUCCESS:
 
-            if game.current_scene == "chapter_2_end":
+            if game.current_scene in (COMPLETE, B_COMPLETE):
+                ending_id = "first_day" if game.current_scene == B_COMPLETE else "tomorrow"
+                ending_buttons = game_ui.draw_good_end_01(screen, mouse_pos, ending_id)
+            elif game.current_scene == "chapter_2_end":
                 ending_buttons = game_ui.draw_chapter2_end(screen, mouse_pos, allow_save=not gm_trial_mode)
             elif game.current_scene in ("chapter_3_end", "chapter_4_a_pending", "chapter_4_b_pending", "chapter_4_c_pending"):
                 ending_buttons = game_ui.draw_chapter2_end(
@@ -2309,7 +2403,9 @@ while running:
 
             if (interaction_ui.mode != "item_notification"
                     and game.current_scene not in EVIDENCE and game.current_scene not in HANDOFFS
-                    and not (game.current_scene or "").startswith(("scene_17", "scene_19", "scene_20_a", "scene_21_a"))):
+                    and game.current_scene != GOOD_END
+                    and game.current_scene not in B_DIALOGUES
+                    and not (game.current_scene or "").startswith(("scene_17", "scene_19", "scene_20_a", "scene_21_a", "scene_22_a"))):
                 skip_dialogue_button_rect = game_ui.draw_skip_dialogue_button(
                     screen, mouse_pos, has_hud=dialogue_has_hud,
                 )
@@ -2591,6 +2687,12 @@ while running:
             # Choice
             # =================================================
 
+            elif game.game_state == DAY_BOARD:
+                for action, rect in day_buttons.items():
+                    if rect.collidepoint(mouse_pos):
+                        story_manager.chapter4.board_action(action)
+                        break
+
             elif game.game_state == MEMORY_DOORS:
                 for action, rect in memory_buttons.items():
                     if rect.collidepoint(mouse_pos):
@@ -2711,7 +2813,10 @@ while running:
                     mouse_pos
                 ):
 
-                    open_game_save(return_after_save=True)
+                    if game.current_scene == B_COMPLETE:
+                        handle_save_action(("menu", None))
+                    else:
+                        open_game_save(return_after_save=True)
 
 
     # ========================================================

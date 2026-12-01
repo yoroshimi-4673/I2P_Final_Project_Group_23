@@ -1,6 +1,7 @@
 """負責interaction的鍵盤焦點與輸入處理"""
 from managers.chapter3_mechanisms import OBJECT_ROOMS
 from managers.chapter3_story import EVIDENCE
+from managers.day_cycle import WARD
 
 import pygame
 from game_states import DIALOGUE, SPACE
@@ -45,6 +46,8 @@ class InteractionController:
         self,
         object_id
     ):
+        if self.game.current_space == WARD and object_id.startswith("b_"):
+            return self.story_manager.chapter4.open_ward_object(object_id)
         if not self.game.has_event("tutorial_interact_done"):
             self.game.complete_event("tutorial_interact_done")
         """開啟世界中的指定互動物件。"""

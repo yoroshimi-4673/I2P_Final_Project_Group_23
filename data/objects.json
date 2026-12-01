@@ -1,4 +1,39 @@
 {
+    "b_book": {
+        "name": "彩色繪本",
+        "type": "day_activity",
+        "space": "C4_WARD"
+    },
+    "b_meal": {
+        "name": "餐車／餐盤",
+        "type": "day_activity",
+        "space": "C4_WARD"
+    },
+    "b_draw": {
+        "name": "蠟筆與圖畫",
+        "type": "day_activity",
+        "space": "C4_WARD"
+    },
+    "b_diary": {
+        "name": "陪伴日記",
+        "type": "day_activity",
+        "space": "C4_WARD"
+    },
+    "b_chair": {
+        "name": "椅子",
+        "type": "day_activity",
+        "space": "C4_WARD"
+    },
+    "b_frame": {
+        "name": "病房門框",
+        "type": "day_activity",
+        "space": "C4_WARD"
+    },
+    "b_white_door": {
+        "name": "白門",
+        "type": "day_activity",
+        "space": "C4_WARD"
+    },
     "bed": {
         "name": "床",
         "type": "container",

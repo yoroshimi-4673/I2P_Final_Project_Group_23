@@ -11,3 +11,5 @@ SUCCESS = "success" #遊戲成功
 GAME_OVER = "game_over" #遊戲結束
 COUNTING = "counting"
 MEMORY_DOORS = "memory_doors"
+PARKOUR = "parkour"
+DAY_BOARD = "day_board"

@@ -8,6 +8,8 @@ from managers.chapter3_mechanisms import Chapter3Mechanisms
 
 class GameManager:
     def __init__(self):
+        self.parkour = None
+        self.day_cycle = None
         self.memory_doors = MemoryDoors()
         self.counting = None
         self.chapter4_route = None
@@ -162,6 +164,8 @@ class GameManager:
     # ======== New Game ======== #
 
     def reset_game(self):  # 將所有遊戲狀態重新恢復成全新遊戲
+        self.parkour = None
+        self.day_cycle = None
         self.memory_doors = MemoryDoors()
         self.counting = None
         self.chapter4_route = None

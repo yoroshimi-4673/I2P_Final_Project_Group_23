@@ -850,8 +850,9 @@ class StoryManager:
             if self.chapter3.finish_chapter(action[-1]):
                 return "chapter_3_end"
 
-        elif action in ("chapter4_show_memories", "chapter4_finish_memory", "chapter4_finish_link"):
-            self.chapter4.finish_dialogue(action)
+        elif action in ("chapter4_b_dialogue", "chapter4_show_memories", "chapter4_finish_memory", "chapter4_finish_link",
+                        "chapter4_follow_checkpoint", "chapter4_start_good_end", "chapter4_finish_good_end"):
+            return self.chapter4.finish_dialogue(action)
 
         elif action == "start_scene_16":
             self.start_scene_16()

@@ -11,9 +11,11 @@ from tempfile import NamedTemporaryFile
 from managers.chapter3_mechanisms import Chapter3Mechanisms, ROOMS
 from managers.chapter3_story import SNAPSHOT_DICTS, SNAPSHOT_LISTS
 from managers.counting_game import CountingGame
-from managers.chapter4_story import ROUTE_A_SCENES
+from managers.chapter4_story import B_PENDING, ROUTE_A_SCENES, ROUTE_B_SCENES
+from managers.day_cycle import DayCycle
 from managers.memory_doors import MemoryDoors
-from game_states import CHOICE, COUNTING, DIALOGUE, GAME_OVER, MEMORY_DOORS, PASSWORD, SPACE, SUCCESS
+from managers.parkour_manager import ParkourManager
+from game_states import CHOICE, COUNTING, DAY_BOARD, DIALOGUE, GAME_OVER, MEMORY_DOORS, PARKOUR, PASSWORD, SPACE, SUCCESS
 
 
 BASE_DIR = Path(__file__).resolve().parent  # 取得save_manager.py所在的專案根目錄
@@ -49,7 +51,7 @@ def _read_slot(path):
     for key in ("puzzle_attempts", "scene13_anchor_slots", "player", "hotbar", "session", "save_metadata"):
         if key in data and not isinstance(data[key], dict):
             raise ValueError(f"Invalid save field: {key}")
-    if "game_state" in data and data["game_state"] not in (SPACE, PASSWORD, DIALOGUE, CHOICE, COUNTING, MEMORY_DOORS, GAME_OVER, SUCCESS):
+    if "game_state" in data and data["game_state"] not in (SPACE, PASSWORD, DIALOGUE, CHOICE, COUNTING, MEMORY_DOORS, PARKOUR, GAME_OVER, SUCCESS, DAY_BOARD):
         raise ValueError("Invalid saved game state")
     for key in ("current_scene", "current_space"):
         if data.get(key) is not None and not isinstance(data[key], str):
@@ -70,6 +72,9 @@ def _read_slot(path):
     for value in (data.get("play_time", 0), data.get("save_metadata", {}).get("play_time", 0)):
         if type(value) not in (int, float) or not 0 <= value <= 2**53 or not math.isfinite(value):
             raise ValueError("Invalid play time")
+    parkour = data.get("parkour")
+    if parkour is not None:
+        ParkourManager.from_dict(parkour)
     doors = data.get("memory_doors")
     if doors is not None:
         MemoryDoors.from_dict(doors)
@@ -79,6 +84,13 @@ def _read_slot(path):
     route = data.get("chapter4_route")
     if route is not None and route not in ("A", "B", "C"):
         raise ValueError("Invalid chapter four route")
+    day = data.get("day_cycle")
+    if day is not None:
+        if route != "B":
+            raise ValueError("Day cycle requires route B")
+        DayCycle.from_dict(day)
+    elif data.get("current_scene") in ROUTE_B_SCENES - {B_PENDING} or data.get("game_state") == DAY_BOARD:
+        raise ValueError("Missing day cycle progress")
     retry = data.get("chapter3_retry")
     if retry is not None:
         if not isinstance(retry, dict):
@@ -360,8 +372,12 @@ def save_game(
         )
     }
 }
+    if game.parkour is not None:
+        save_data["parkour"] = game.parkour.to_dict()  # 儲存區段檢查點而非即時座標
     if game.current_scene in ROUTE_A_SCENES:
         save_data["memory_doors"] = game.memory_doors.to_dict()  # 記憶門進度以識別碼保存
+    if game.day_cycle is not None:
+        save_data["day_cycle"] = game.day_cycle.to_dict()  # 保存重置前後的病房狀態
     if game.counting is not None:
         save_data["counting"] = asdict(game.counting)
     if game.chapter4_route is not None:
@@ -553,8 +569,13 @@ def load_game(
         hotbar_controller.selected_item = None
 
     # 舊病房存檔沿用未操作的安全初始狀態
+    parkour = save_data.get("parkour")
+    game.parkour = ParkourManager.from_dict(parkour) if parkour is not None else None
     doors = save_data.get("memory_doors")
-    game.memory_doors = MemoryDoors.from_dict(doors) if doors is not None else MemoryDoors()
+    day = save_data.get("day_cycle")
+    game.day_cycle = DayCycle.from_dict(day) if day is not None else None
+    game.memory_doors = (None if save_data.get("chapter4_route") == "B" else
+                         MemoryDoors.from_dict(doors) if doors is not None else MemoryDoors())
     saved_counting = save_data.get("counting")
     game.counting = CountingGame.from_save(saved_counting) if saved_counting is not None else None
     game.chapter4_route = save_data.get("chapter4_route")
