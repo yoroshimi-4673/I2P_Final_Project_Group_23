@@ -5,6 +5,7 @@ from managers.counting_game import HINTS
 from managers.memory_doors import MEMORIES
 from managers.chapter4_story import RUN_PENDING
 from managers.day_cycle import ACTIVITIES, WARD, ward_target_available
+from managers.lab_investigation import LAB_SPACE, PALM, lab_target_available
 from managers.ending_manager import ENDINGS
 
 from managers.chapter3_mechanisms import OBJECT_ROOMS, ROOMS, TANK_HINT
@@ -730,7 +731,7 @@ class GameUI:
             status = error or "依照今天發生的順序壓印。"
         else:
             choices = {"wax": "蠟筆｜紙上留痕", "wood": "壓花棒｜門框留痕"}
-            status = ("記號已留下。回到病房，坐上椅子等待明天。" if day.mark_tool else
+            status = ("記號已留下。" if day.mark_tool else
                       "如果妳忘了昨天，把今天刻在這裡。")
         text = self.font_ui.render(status, True, (240, 240, 242))
         screen.blit(text, text.get_rect(center=(screen.get_width() // 2, self.scale_y(screen, 275))))
@@ -741,17 +742,19 @@ class GameUI:
             rect = self.scale_rect(screen, dict(x=start + index * (width + 12), y=318, width=width, height=48))
             buttons[key] = rect
             self.draw_button(screen, label, rect, rect.collidepoint(mouse_pos) or day.mark_tool == key)
-        rect = self.scale_rect(screen, dict(x=313, y=435, width=174, height=45))
-        buttons["back"] = rect
-        self.draw_button(screen, "返回病房", rect, rect.collidepoint(mouse_pos))
+        if day.can_wait:
+            rect = self.scale_rect(screen, dict(x=270, y=435, width=260, height=45))
+            buttons["wait"] = rect
+            self.draw_button(screen, "坐回椅子，等到隔天", rect, rect.collidepoint(mouse_pos))
         return buttons
 
-    def draw_chapter2_end(self, screen, mouse_pos, *, allow_save=True, chapter=2, route=None, pending=False):
+    def draw_chapter2_end(self, screen, mouse_pos, *, allow_save=True, chapter=2, route=None,
+                          pending=False, pending_title=None, allow_load=False):
         screen.fill((25, 25, 32))
         cx, cy = screen.get_rect().center
         label = "第二章已完成" if chapter == 2 else f"第三章已完成 · 路線 {route}"
         if pending:
-            label = f"第四章 · 路線 {route} 待續"
+            label = pending_title or f"第四章 · 路線 {route} 待續"
         title = self.font_title.render(label, True, (245, 245, 245))
         screen.blit(title, title.get_rect(center=(cx, cy - 90)))
         actions = [("settings", "設定"), ("menu", "返回主選單")]
@@ -759,6 +762,8 @@ class GameUI:
             actions.insert(0, ("continue", "繼續第三章" if chapter == 2 else "繼續第四章"))
         if allow_save:
             actions.insert(1, ("save", "儲存進度"))
+        if allow_load:
+            actions.insert(-1, ("load", "讀取存檔"))
         buttons = {}
         for index, (action, label) in enumerate(actions):
             rect = pygame.Rect(cx - 100, cy - 40 + index * 50, 200, 42)
@@ -1259,16 +1264,11 @@ class GameUI:
     def get_space_objective_text(self, game):
         """回傳右側面板「目前目標」的劇情探索指引。"""
         room = game.current_space
+        if room == LAB_SPACE and game.lab_investigation:
+            return ("將掌心的 7 貼上讀取區。" if lab_target_available(game, "c_palm") else
+                    "調查實驗紀錄、樣本匣與主控制台。")
         if room == WARD and game.day_cycle:
             day = game.day_cycle
-            if day.white_door:
-                return "到走廊盡頭查看白門。"
-            if day.linked:
-                return "在門框依序壓下今天的圖案。"
-            if day.mark_tool:
-                return "坐上椅子，確認記號能否留到下一天。"
-            if day.loop:
-                return "查看門框，試著把記號留到下一天。"
             return "今天要做的事：" + self.objects[ACTIVITIES[day.activity]]["name"]
         mechanisms = getattr(game, "chapter3_mechanisms", None)
         if room in ROOMS and mechanisms is not None:
@@ -1402,6 +1402,8 @@ class GameUI:
         for obj_id, rect in object_rects.items():
             if game.current_space == WARD and not ward_target_available(game, obj_id):
                 continue  # 鎖定中的物件不顯示互動標記
+            if game.current_space == LAB_SPACE and not lab_target_available(game, obj_id):
+                continue
             obj_layout = space_objects.get(obj_id, {})
             req_event = obj_layout.get("visible_after_event")
             if req_event and not game.has_event(req_event):
@@ -1732,6 +1734,8 @@ class GameUI:
             "objects",
             {}
         ).items():
+            if current_space == LAB_SPACE and object_id == PALM and not lab_target_available(game, PALM):
+                continue  # 掌心讀取標示隨探索進度開放
             # 尚未發現的物件不繪圖或顯示名稱
             required_event = object_layout.get("visible_after_event")
             if required_event and not game.has_event(required_event):
@@ -1768,10 +1772,6 @@ class GameUI:
                     if current_space == WARD and game.day_cycle:
                         day = game.day_cycle
                         label = day.daily_objects.get(object_id, label)
-                        if object_id == "b_frame" and day.loop:
-                            label = "門框 △△" if day.wood_mark else "門框 △"
-                        elif object_id == "b_draw" and day.paper_mark:
-                            label = "紙上有記號"
                     color = (
                         (120, 125, 145)
                         if hovered
@@ -2378,14 +2378,14 @@ class GameUI:
         # 第四章按路線分頁以容納測試點
         cur_y += 34
         buttons = {"chapters": {}, "stages": [], "back": None}
-        tab_w = max(84, self.scale_x(screen, 92))
+        tab_w = min(self.scale_x(screen, 92), (frame_rect.right - pad_x - 60) // 6)
         tab_h = 34
         tab_gap = 10
 
-        for ch in range(1, 6):
+        for ch in range(1, 7):
             tab_rect = pygame.Rect(pad_x + (ch - 1) * (tab_w + tab_gap), cur_y, tab_w, tab_h)
             is_active = (ch == selected_chapter)
-            ch_names = {1: "第一章", 2: "第二章", 3: "第三章", 4: "第四章 A", 5: "第四章 B"}
+            ch_names = {1: "第一章", 2: "第二章", 3: "第三章", 4: "第四章 A", 5: "第四章 B", 6: "第四章 C"}
             self._draw_styled_menu_button(
                 screen,
                 ch_names[ch],
@@ -2486,6 +2486,10 @@ class GameUI:
                 {"id": key, "title": label, "desc": "", "thumb": None, "enabled": True}
                 for key, label in DEV_PRESETS["Chapter 4 B"]
             ],
+            6: [
+                {"id": key, "title": label, "desc": "", "thumb": None, "enabled": True}
+                for key, label in DEV_PRESETS["Chapter 4 C"]
+            ],
         }
 
         # 4. 繪製 2×2 關卡卡片網格
@@ -2497,8 +2501,8 @@ class GameUI:
         card_h = max(72, self.scale_y(screen, 82))
 
         stages = chapter_stages.get(selected_chapter, [])
-        columns = 3 if selected_chapter in (4, 5) else 2
-        if selected_chapter in (3, 4, 5):
+        columns = 3 if selected_chapter >= 4 else 2
+        if selected_chapter >= 3:
             # 多列測試點保留底部返回按鈕空間
             row_gap = 4
             col_gap = 8
@@ -2515,7 +2519,7 @@ class GameUI:
             )
             enabled = stage["enabled"]
             hovered = enabled and card_rect.collidepoint(mouse_pos)
-            if selected_chapter in (4, 5):
+            if selected_chapter >= 4:
                 pygame.draw.rect(screen, (52, 82, 87) if hovered else (25, 42, 48), card_rect)
                 title = self.font_small.render(stage["title"], True, (235, 242, 245))
                 inner = card_rect.inflate(-8, -4)

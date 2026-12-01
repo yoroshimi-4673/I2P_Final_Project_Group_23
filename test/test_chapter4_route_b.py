@@ -82,7 +82,7 @@ class Chapter4RouteBTests(unittest.TestCase):
         self.assertIsNone(self.game.current_space)
         self.story.finish_dialogue_action()
         self.assertEqual((self.game.current_scene, self.game.day_cycle.loop, self.game.day_cycle.activity),
-                         (EXPLORE, 1, 0))
+                         (B_BOARD, 1, 0))
         self.assertFalse(self.game.collapse.update(24))
         self.assertIsNone(self.game.counting)
         self.assertTrue(self.game.has_knowledge("chapter_1_clue"))
@@ -105,18 +105,12 @@ class Chapter4RouteBTests(unittest.TestCase):
         obstacles = list(runtime["collision_rects"].values())
         for suffix, obj in (
             ("morning", "b_book"), ("lunch", "b_meal"), ("draw", "b_draw"), ("diary", "b_diary"),
-            ("wax", "b_chair"), ("wax_reset", "b_frame"), ("door", "b_white_door"),
         ):
             with self.subTest(obj=obj):
                 self.dev.apply_preset(f"chapter4_b_{suffix}")
-                if obj == "b_frame":
-                    self.story.finish_dialogue_action()
                 self.assertTrue(maps.place_player(player, WARD, vp))
                 self.assertIsNotNone(targets.get_available_target(WARD, obj, objects, regions))
-                if obj != "b_white_door":
-                    self.assertIsNone(targets.get_available_target(WARD, "b_white_door", objects, regions))
-                    nav.navigate_to_click(objects["b_white_door"].center, vp, obstacles, polygon, objects, regions)
-                    self.assertIsNone(nav.pending_interaction)
+                self.assertEqual(set(objects), set(ACTIVITIES))
                 nav.navigate_to_click(objects[obj].center, vp, obstacles, polygon, objects, regions)
                 self.assertEqual(nav.pending_interaction, (WARD, obj))
                 for _ in range(600):
@@ -132,10 +126,10 @@ class Chapter4RouteBTests(unittest.TestCase):
                     nav.navigate_to_click(objects[obj].center, vp, obstacles, polygon, objects, regions)
                     self.assertIn(self.game.game_state, (DIALOGUE, DAY_BOARD))
 
-    def test_panel_and_manual_white_door(self):
+    def test_panel_wait_and_automatic_white_door(self):
         self.dev.apply_preset("chapter4_b_wood")
         self.assertFalse(self.game.day_cycle.verified)
-        self.f.open("b_chair")
+        self.assertTrue(self.story.chapter4.board_action("wait"))
         self.assertEqual(self.game.current_scene, B_WOOD)
         self.assertTrue(self.game.day_cycle.verified)
         self.story.finish_dialogue_action()
@@ -153,17 +147,35 @@ class Chapter4RouteBTests(unittest.TestCase):
         self.assertFalse(self.game.day_cycle.white_door)
         self.assertFalse(chapter.board_action("draw"))
         self.story.finish_dialogue_action()
-        self.assertEqual(self.game.current_scene, EXPLORE)
         self.assertTrue(self.game.day_cycle.white_door)
-        self.f.open("b_white_door")
         self.assertEqual(self.game.current_scene, B_HALL)
-        self.assertEqual(self.game.current_space, WARD)
+        self.assertIsNone(self.game.current_space)
         self.story.finish_dialogue_action()
         self.assertEqual(self.game.current_scene, B_END)
         self.assertEqual(self.game.chapter, 3)
         self.story.finish_dialogue_action()
         self.assertEqual((self.game.current_scene, self.game.game_state, self.game.chapter),
                          (B_COMPLETE, SUCCESS, 4))
+
+    def test_wax_reset_and_legacy_white_door_save(self):
+        self.dev.apply_preset("chapter4_b_marks")
+        chapter = self.story.chapter4
+        self.assertFalse(chapter.board_action("wait"))
+        self.assertTrue(chapter.board_action("wax"))
+        self.assertTrue(self.game.day_cycle.paper_mark)
+        self.assertTrue(chapter.board_action("wait"))
+        self.assertEqual(self.game.current_scene, B_WAX)
+        self.assertFalse(self.game.day_cycle.paper_mark)
+        self.story.finish_dialogue_action()
+        self.assertEqual(self.game.current_scene, B_BOARD)
+        self.dev.apply_preset("chapter4_b_hall")
+        self.game.current_space, self.game.current_scene, self.game.game_state = WARD, EXPLORE, SPACE
+        with patch.object(save_manager, "SAVE_DIR", self.temp_saves()):
+            save_manager.save_game(self.game, 1)
+            self.assertTrue(save_manager.load_game(self.game, 1))
+            self.assertTrue(chapter.restore(None))
+            self.assertEqual(self.game.current_scene, B_HALL)
+            self.assertEqual(self.game.day_cycle.prefix, list(EMBLEMS))
 
     def test_ward_and_panel_render_at_supported_sizes(self):
         ui = self.f.game_ui
@@ -173,13 +185,16 @@ class Chapter4RouteBTests(unittest.TestCase):
                 self.dev.apply_preset("chapter4_b_morning")
                 vp = ui.get_space_viewport_surface(screen)
                 objects = ui.draw_space(vp, self.game, (-1, -1))
-                self.assertTrue(vp.get_rect().contains(objects["b_white_door"]))
+                self.assertEqual(set(objects), set(ACTIVITIES))
                 self.dev.apply_preset("chapter4_b_marks")
                 controls = ui.draw_day_board(screen, (-1, -1), self.game.day_cycle, "")
-                self.assertEqual(set(controls), {"wax", "wood", "back"})
+                self.assertEqual(set(controls), {"wax", "wood"})
+                self.story.chapter4.board_action("wax")
+                controls = ui.draw_day_board(screen, (-1, -1), self.game.day_cycle, "")
+                self.assertIn("wait", controls)
                 self.dev.apply_preset("chapter4_b_two")
                 controls = ui.draw_day_board(screen, (-1, -1), self.game.day_cycle, "從這一格重試。")
-                self.assertEqual(set(controls), {*EMBLEMS, "back"})
+                self.assertEqual(set(controls), set(EMBLEMS))
                 self.assertTrue(all(screen.get_rect().contains(rect) for rect in controls.values()))
                 self.assertEqual(set(ui.draw_good_end_01(screen, (-1, -1), "first_day")), {"menu", "settings"})
 

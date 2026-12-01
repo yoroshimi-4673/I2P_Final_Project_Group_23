@@ -18,7 +18,7 @@ from controllers.navigation_controller import NavigationController
 from controllers.puzzle_controller import PuzzleController
 from game_states import COUNTING, DIALOGUE, GAME_OVER, PASSWORD, SPACE
 from managers.chapter3_story import HANDOFFS
-from managers.chapter4_story import B_DIALOGUES, GOOD_END, ROUTE_A_SCENES, ROUTE_B_SCENES
+from managers.chapter4_story import B_DIALOGUES, C_DIALOGUES, GOOD_END, ROUTE_A_SCENES, ROUTE_B_SCENES, ROUTE_C_SCENES
 from managers.game_manager import GameManager
 from managers.map_manager import MapManager
 from managers.pathfinding_manager import PathfindingManager
@@ -44,6 +44,8 @@ def home_function(name, namespace):
     namespace.setdefault("ROUTE_A_SCENES", ROUTE_A_SCENES)
     namespace.setdefault("ROUTE_B_SCENES", ROUTE_B_SCENES)
     namespace.setdefault("B_DIALOGUES", B_DIALOGUES)
+    namespace.setdefault("C_DIALOGUES", C_DIALOGUES)
+    namespace.setdefault("ROUTE_C_SCENES", ROUTE_C_SCENES)
     namespace.setdefault("GOOD_END", GOOD_END)
     namespace.setdefault("COUNTING", COUNTING)
     tree = ast.parse((ROOT / "game_home.py").read_text(encoding="utf-8"))

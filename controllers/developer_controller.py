@@ -1,5 +1,6 @@
 from managers.counting_game import STEP_SECONDS
 from managers.day_cycle import ACTIVITIES, EMBLEMS
+from managers.lab_investigation import INVESTIGATIONS, PALM
 from managers.parkour_manager import ParkourManager
 from managers.interaction_manager import enter_door
 
@@ -78,10 +79,19 @@ DEV_PRESETS = {
         ("chapter4_b_board", "還原一天 · 初始"),
         ("chapter4_b_one", "還原一天 · 一格"),
         ("chapter4_b_two", "還原一天 · 兩格"),
-        ("chapter4_b_door", "白門 · 可互動"),
+        ("chapter4_b_imprinted", "還原一天 · 成功劇情"),
         ("chapter4_b_hall", "Scene 22-B"),
         ("chapter4_b_end", "第一天 · 結局劇情"),
         ("chapter4_b_complete", "第一天 · 完成介面"),
+    ),
+    "Chapter 4 C": (
+        ("chapter4_c_intro", "Scene 20-C · 03:47"),
+        ("chapter4_c_fathers", "Scene 21-C · 兩個父親"),
+        ("chapter4_c_lab", "Scene 22-C · 實驗室"),
+        ("chapter4_c_notes", "已調查實驗紀錄"),
+        ("chapter4_c_palm", "三項調查完成 · 掌心可用"),
+        ("chapter4_c_merge", "藍紫世界線合併"),
+        ("chapter4_c_time", "時間聯動 · 待續"),
     ),
 }
 
@@ -161,6 +171,8 @@ class DeveloperController:
             self.game.chapter3_trial = True  # 測試點快照保留試玩識別
             if preset_id.startswith("chapter4_b_"):
                 self._chapter4_b_checkpoint(preset_id)
+            elif preset_id.startswith("chapter4_c_"):
+                self._chapter4_c_checkpoint(preset_id)
             else:
                 getattr(self, f"_{preset_id}")()
         self.close()
@@ -472,20 +484,20 @@ class DeveloperController:
             *(lambda obj=obj: (chapter.open_ward_object(obj), finish()) for obj in ACTIVITIES[:3]),
             lambda: chapter.open_ward_object("b_diary"),
             finish,
-            lambda: (finish(), chapter.open_ward_object("b_frame")),
-            lambda: (chapter.board_action("wax"), chapter.board_action("back")),
-            lambda: chapter.open_ward_object("b_chair"),
+            finish,
+            lambda: chapter.board_action("wax"),
+            lambda: chapter.board_action("wait"),
         ]
         # 正確工具可在沒有錯誤測試的情況下驗證
         if index >= 10:
             steps = steps[:7] + [
-                lambda: (chapter.board_action("wood"), chapter.board_action("back")),
-                lambda: chapter.open_ward_object("b_chair"),
+                lambda: chapter.board_action("wood"),
+                lambda: chapter.board_action("wait"),
                 finish,
                 finish,
                 *(lambda emblem=emblem: chapter.board_action(emblem) for emblem in EMBLEMS[:2]),
-                lambda: (chapter.board_action(EMBLEMS[2]), finish()),
-                lambda: chapter.open_ward_object("b_white_door"),
+                lambda: chapter.board_action(EMBLEMS[2]),
+                finish,
                 finish,
                 finish,
             ]
@@ -495,6 +507,20 @@ class DeveloperController:
         if preset_id.endswith("_last_line"):
             dialogue = self.story.dialogue_controller
             dialogue.current_index = len(dialogue.lines) - 1
+
+    def _chapter4_c_checkpoint(self, preset_id):
+        index = [key for key, _ in DEV_PRESETS["Chapter 4 C"]].index(preset_id)
+        self._chapter3_end_c()
+        self.game.complete_event("chapter_1_completed")
+        self.story.chapter3.continue_to_chapter4()
+        finish = self.story.finish_dialogue_action
+        inspect = self.story.chapter4.inspect_lab_object
+        # 以正式前置流程建立實驗室測試點
+        steps = (finish, finish, lambda: inspect(INVESTIGATIONS[0]),
+                 lambda: [inspect(key) for key in INVESTIGATIONS[1:]],
+                 lambda: inspect(PALM), finish)
+        for step in steps[:index]:
+            step()
 
     def _chapter4_memory_checkpoint(self, completed=0, active=None):
         self._chapter4_a_intro()

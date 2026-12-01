@@ -122,12 +122,10 @@ class Chapter3Story:
     def continue_to_chapter4(self):
         if self.game.chapter4_route == "B":
             return self.story.chapter4.start_route_b()
-        if self.game.current_scene == "chapter_3_end" and self.game.chapter4_route in ("A", "C"):
-            if self.game.chapter4_route == "A":
-                return self.story.chapter4.start_route_a()
-            # 其他路線保留各自的第四章接續點
-            self.game.current_scene = "chapter_4_" + self.game.chapter4_route.lower() + "_pending"
-            return True
+        if self.game.chapter4_route == "C":
+            return self.story.chapter4.start_route_c()
+        if self.game.chapter4_route == "A":
+            return self.story.chapter4.start_route_a()
         return False
 
     def restore_retry(self):

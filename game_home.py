@@ -7,7 +7,10 @@ import pygame
 from ui.codex_ui import CodexUI
 from managers.chapter3_mechanisms import ROOMS
 from managers.chapter3_story import EVIDENCE, HANDOFFS
-from managers.chapter4_story import B_COMPLETE, B_DIALOGUES, COMPLETE, GOOD_END, ROUTE_A_SCENES, ROUTE_B_SCENES
+from managers.chapter4_story import (
+    B_COMPLETE, B_DIALOGUES, C_DIALOGUES, C_TIME_PENDING, COMPLETE, GOOD_END,
+    ROUTE_A_SCENES, ROUTE_B_SCENES, ROUTE_C_SCENES,
+)
 from managers.day_cycle import WARD
 from managers.ending_manager import EndingManager
 from ui.parkour_ui import ParkourUI
@@ -487,6 +490,11 @@ def draw_dialogue_background(
         dialogue_controller.dialogue_id
     )
 
+    if dialogue_id in C_DIALOGUES:
+        surface.fill((12, 18, 24))
+        game_ui.draw_background_asset(surface, "assets/素材庫/第四章/原始場景/原始實驗室_過場.png")
+        return
+
     if dialogue_id in B_DIALOGUES:
         line = dialogue_controller.get_current_line() or {}
         surface.fill((0, 0, 0) if line.get("blackout") else (29, 32, 39))
@@ -876,7 +884,7 @@ def advance_current_dialogue():
 
 def skip_current_dialogue():
     """直接跳過目前整段對話，保留該段最後的道具提示並銜接後續劇情或謎題。"""
-    if dialogue_controller.dialogue_id in B_DIALOGUES:
+    if dialogue_controller.dialogue_id in B_DIALOGUES | C_DIALOGUES:
         return  # 陪伴及結局必須播放到段落結束
     lines = getattr(dialogue_controller, "lines", [])
     start_idx = getattr(dialogue_controller, "current_index", 0)
@@ -1164,7 +1172,7 @@ def restore_loaded_session(session):
     last_player_space = game.current_space if session["has_player_position"] else None
     last_gameplay_frame = None
 
-    if game.current_scene in ROUTE_A_SCENES | ROUTE_B_SCENES and story_manager.chapter4.restore(session.get("dialogue")):
+    if game.current_scene in ROUTE_A_SCENES | ROUTE_B_SCENES | ROUTE_C_SCENES and story_manager.chapter4.restore(session.get("dialogue")):
         pass
     elif game.current_scene in ("scene_17_evidence_photo", "scene_17_evidence_palm",
                                "chapter_3_bad_end_pending"):
@@ -1812,7 +1820,7 @@ while running:
 
             if ui_screen == UI_GAME and game.game_state == DAY_BOARD:
                 if event.key == pygame.K_ESCAPE:
-                    story_manager.chapter4.board_action("back")
+                    ui_overlay = "settings"
                 continue
 
             if ui_screen == UI_GAME and game.game_state == MEMORY_DOORS:
@@ -2347,6 +2355,11 @@ while running:
             if game.current_scene in (COMPLETE, B_COMPLETE):
                 ending_id = "first_day" if game.current_scene == B_COMPLETE else "tomorrow"
                 ending_buttons = game_ui.draw_good_end_01(screen, mouse_pos, ending_id)
+            elif game.current_scene == C_TIME_PENDING:
+                ending_buttons = game_ui.draw_chapter2_end(
+                    screen, mouse_pos, allow_save=not gm_trial_mode, pending=True,
+                    pending_title="時間聯動 · 開發中", allow_load=True,
+                )
             elif game.current_scene == "chapter_2_end":
                 ending_buttons = game_ui.draw_chapter2_end(screen, mouse_pos, allow_save=not gm_trial_mode)
             elif game.current_scene in ("chapter_3_end", "chapter_4_a_pending", "chapter_4_b_pending", "chapter_4_c_pending"):
@@ -2404,7 +2417,7 @@ while running:
             if (interaction_ui.mode != "item_notification"
                     and game.current_scene not in EVIDENCE and game.current_scene not in HANDOFFS
                     and game.current_scene != GOOD_END
-                    and game.current_scene not in B_DIALOGUES
+                    and game.current_scene not in B_DIALOGUES | C_DIALOGUES
                     and not (game.current_scene or "").startswith(("scene_17", "scene_19", "scene_20_a", "scene_21_a", "scene_22_a"))):
                 skip_dialogue_button_rect = game_ui.draw_skip_dialogue_button(
                     screen, mouse_pos, has_hud=dialogue_has_hud,
@@ -2796,6 +2809,10 @@ while running:
                         story_manager.start_chapter3()
                 elif ending_buttons.get("save") and ending_buttons["save"].collidepoint(mouse_pos):
                     open_game_save()
+                elif ending_buttons.get("load") and ending_buttons["load"].collidepoint(mouse_pos):
+                    save_controller.open_start()
+                    save_controller.open_slots("load")
+                    ui_overlay = "save"
                 elif ending_buttons[
                     "settings"
                 ].collidepoint(

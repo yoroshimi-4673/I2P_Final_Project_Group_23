@@ -360,6 +360,99 @@
         }
     },
     "spaces": {
+        "C4_LAB": {
+            "background": {
+                "asset": "assets/素材庫/第四章/地圖/深層實驗室.png"
+            },
+            "player": {
+                "x": 383,
+                "y": 448,
+                "width": 34,
+                "height": 46,
+                "center": [
+                    400,
+                    471
+                ]
+            },
+            "walkable_polygon": [
+                [
+                    42,
+                    194
+                ],
+                [
+                    758,
+                    194
+                ],
+                [
+                    775,
+                    560
+                ],
+                [
+                    24,
+                    560
+                ]
+            ],
+            "collision_zones": {
+                "lab_console": {
+                    "x": 280,
+                    "y": 194,
+                    "width": 256,
+                    "height": 39
+                },
+                "lab_workbench": {
+                    "x": 58,
+                    "y": 208,
+                    "width": 132,
+                    "height": 110
+                },
+                "lab_left_cabinet": {
+                    "x": 24,
+                    "y": 357,
+                    "width": 53,
+                    "height": 159
+                },
+                "lab_right_cabinet": {
+                    "x": 726,
+                    "y": 367,
+                    "width": 49,
+                    "height": 148
+                }
+            },
+            "objects": {
+                "c_notes": {
+                    "x": 191,
+                    "y": 256,
+                    "width": 34,
+                    "height": 25,
+                    "label": "實驗紀錄",
+                    "render_mode": "background"
+                },
+                "c_samples": {
+                    "x": 597,
+                    "y": 222,
+                    "width": 34,
+                    "height": 25,
+                    "label": "雙瓶樣本匣",
+                    "render_mode": "background"
+                },
+                "c_terminal": {
+                    "x": 386,
+                    "y": 225,
+                    "width": 34,
+                    "height": 25,
+                    "label": "主控制台",
+                    "render_mode": "background"
+                },
+                "c_palm": {
+                    "x": 433,
+                    "y": 252,
+                    "width": 34,
+                    "height": 25,
+                    "label": "掌心讀取區",
+                    "asset": "assets/素材庫/第四章/物件/掌心的7.png"
+                }
+            }
+        },
         "C4_WARD": {
             "background": {
                 "label": "三〇七病房｜沒有明天的世界"
@@ -416,27 +509,6 @@
                     "width": 74,
                     "height": 36,
                     "label": "陪伴日記"
-                },
-                "b_chair": {
-                    "x": 238,
-                    "y": 367,
-                    "width": 74,
-                    "height": 36,
-                    "label": "椅子"
-                },
-                "b_frame": {
-                    "x": 83,
-                    "y": 386,
-                    "width": 74,
-                    "height": 36,
-                    "label": "病房門框"
-                },
-                "b_white_door": {
-                    "x": 653,
-                    "y": 372,
-                    "width": 74,
-                    "height": 36,
-                    "label": "白門"
                 }
             },
             "collision_zones": {
@@ -467,27 +539,6 @@
                     "width": 70,
                     "height": 28,
                     "interaction_object": "b_diary"
-                },
-                "b_chair": {
-                    "x": 240,
-                    "y": 371,
-                    "width": 70,
-                    "height": 28,
-                    "interaction_object": "b_chair"
-                },
-                "b_frame": {
-                    "x": 85,
-                    "y": 390,
-                    "width": 70,
-                    "height": 28,
-                    "interaction_object": "b_frame"
-                },
-                "b_white_door": {
-                    "x": 655,
-                    "y": 376,
-                    "width": 70,
-                    "height": 28,
-                    "interaction_object": "b_white_door"
                 }
             }
         },

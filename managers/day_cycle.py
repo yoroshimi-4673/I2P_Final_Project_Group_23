@@ -39,11 +39,11 @@ class DayCycle:
     def available(self, object_id):
         if object_id in ACTIVITIES:
             return not self.verified and self.activity < len(ACTIVITIES) and object_id == ACTIVITIES[self.activity]
-        return {
-            "b_frame": self.loop > 0 and not self.white_door,
-            "b_chair": self.mark_tool is not None and not self.verified,
-            "b_white_door": self.white_door,
-        }.get(object_id, False)
+        return False
+
+    @property
+    def can_wait(self):
+        return self.mark_tool is not None and not self.verified
 
     def finish_activity(self, object_id):
         if object_id not in ACTIVITIES or not self.available(object_id):

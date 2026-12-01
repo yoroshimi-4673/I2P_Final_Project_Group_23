@@ -1,5 +1,6 @@
 import pygame
 from managers.day_cycle import WARD, ward_target_available
+from managers.lab_investigation import LAB_SPACE, lab_target_available
 
 
 class InteractionTargetManager:
@@ -38,6 +39,8 @@ class InteractionTargetManager:
     def get_available_target(self, space_id, object_id, object_rects, interaction_rects):
         if space_id == WARD and not ward_target_available(self.game, object_id):
             return None  # 尚未開放的物件無法成為目標
+        if space_id == LAB_SPACE and not lab_target_available(self.game, object_id):
+            return None  # 前置調查完成後才允許讀取
         object_rect = object_rects.get(object_id)
         interaction_rect = interaction_rects.get(object_id)
         if object_rect is None or interaction_rect is None:

@@ -11,7 +11,8 @@ from tempfile import NamedTemporaryFile
 from managers.chapter3_mechanisms import Chapter3Mechanisms, ROOMS
 from managers.chapter3_story import SNAPSHOT_DICTS, SNAPSHOT_LISTS
 from managers.counting_game import CountingGame
-from managers.chapter4_story import B_PENDING, ROUTE_A_SCENES, ROUTE_B_SCENES
+from managers.chapter4_story import B_PENDING, C_MERGE, C_PENDING, C_TIME_PENDING, ROUTE_A_SCENES, ROUTE_B_SCENES, ROUTE_C_SCENES
+from managers.lab_investigation import LabInvestigation
 from managers.day_cycle import DayCycle
 from managers.memory_doors import MemoryDoors
 from managers.parkour_manager import ParkourManager
@@ -91,6 +92,16 @@ def _read_slot(path):
         DayCycle.from_dict(day)
     elif data.get("current_scene") in ROUTE_B_SCENES - {B_PENDING} or data.get("game_state") == DAY_BOARD:
         raise ValueError("Missing day cycle progress")
+    lab = data.get("lab_investigation")
+    scene = data.get("current_scene")
+    if lab is not None:
+        if route != "C" or scene not in ROUTE_C_SCENES - {C_PENDING}:
+            raise ValueError("Lab investigation requires route C")
+        state = LabInvestigation.from_dict(lab)
+        if state.palm_read != (scene in (C_MERGE, C_TIME_PENDING)):
+            raise ValueError("Lab investigation does not match the scene")
+    elif scene in ROUTE_C_SCENES - {C_PENDING}:
+        raise ValueError("Missing lab investigation")
     retry = data.get("chapter3_retry")
     if retry is not None:
         if not isinstance(retry, dict):
@@ -378,6 +389,8 @@ def save_game(
         save_data["memory_doors"] = game.memory_doors.to_dict()  # 記憶門進度以識別碼保存
     if game.day_cycle is not None:
         save_data["day_cycle"] = game.day_cycle.to_dict()  # 保存重置前後的病房狀態
+    if game.lab_investigation is not None:
+        save_data["lab_investigation"] = game.lab_investigation.to_dict()  # 只保存調查識別碼與掌心進度
     if game.counting is not None:
         save_data["counting"] = asdict(game.counting)
     if game.chapter4_route is not None:
@@ -574,7 +587,9 @@ def load_game(
     doors = save_data.get("memory_doors")
     day = save_data.get("day_cycle")
     game.day_cycle = DayCycle.from_dict(day) if day is not None else None
-    game.memory_doors = (None if save_data.get("chapter4_route") == "B" else
+    lab = save_data.get("lab_investigation")
+    game.lab_investigation = LabInvestigation.from_dict(lab) if lab is not None else None
+    game.memory_doors = (None if save_data.get("chapter4_route") in ("B", "C") else
                          MemoryDoors.from_dict(doors) if doors is not None else MemoryDoors())
     saved_counting = save_data.get("counting")
     game.counting = CountingGame.from_save(saved_counting) if saved_counting is not None else None

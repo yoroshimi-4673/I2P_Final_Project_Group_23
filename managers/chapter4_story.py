@@ -1,5 +1,6 @@
 from game_states import DAY_BOARD, MEMORY_DOORS, PARKOUR, SPACE, SUCCESS
 from managers.day_cycle import ACTIVITIES, EXPLORE, WARD, DayCycle, ward_target_available
+from managers.lab_investigation import LAB_SCENE, LAB_SPACE, PALM, LabInvestigation, lab_target_available
 from managers.parkour_manager import ParkourManager
 from managers.memory_doors import MEMORIES, MemoryDoors
 
@@ -32,6 +33,13 @@ B_ACTIVITIES = {obj: f"scene_21_{obj}" for obj in ACTIVITIES}
 B_DIALOGUES = {B_INTRO, B_WAKE, B_WAX, B_WOOD, B_LINK, B_IMPRINTED, B_HALL, B_END,
                *B_ACTIVITIES.values()}
 ROUTE_B_SCENES = {B_PENDING, EXPLORE, B_BOARD, B_COMPLETE, *B_DIALOGUES}
+C_PENDING = "chapter_4_c_pending"
+C_INTRO = "scene_20_c"
+C_FATHERS = "scene_21_c"
+C_MERGE = "scene_22_c_merge"
+C_TIME_PENDING = "chapter_4_c_time_link_pending"
+C_DIALOGUES = {C_INTRO, C_FATHERS, C_MERGE}
+ROUTE_C_SCENES = {C_PENDING, LAB_SCENE, C_TIME_PENDING, *C_DIALOGUES}
 
 
 class Chapter4Story:
@@ -41,6 +49,43 @@ class Chapter4Story:
         self.story = story
         self.game = story.game
         self.board_error = ""
+
+    def start_route_c(self):
+        game = self.game
+        if (game.current_scene not in ("chapter_3_end", C_PENDING) or game.chapter4_route != "C"
+                or game.chapter < 3 or not game.has_event("chapter_3_completed")):
+            return False
+        game.collapse.paused = True
+        game.counting = game.parkour = game.memory_doors = game.day_cycle = None
+        game.lab_investigation = LabInvestigation()  # 新路線保留前三章正式進度
+        self._play(C_INTRO, "chapter4_c_dialogue")
+        return True
+
+    def inspect_lab_object(self, object_id):
+        if not lab_target_available(self.game, object_id):
+            return False
+        self.game.lab_investigation.inspect(object_id)
+        if object_id == PALM:
+            self._play(C_MERGE, "chapter4_c_dialogue")
+        return True
+
+    def _show_c(self, scene):
+        self.game.current_scene = scene
+        self.game.current_space = LAB_SPACE if scene == LAB_SCENE else None
+        self.game.game_state = SPACE if scene == LAB_SCENE else SUCCESS
+        self.story.dialogue_after_action = None
+        self.story.dialogue_controller.start(scene, [])
+
+    def _finish_c_dialogue(self):
+        scene = self.game.current_scene
+        if self.game.chapter4_route != "C" or self.game.lab_investigation is None:
+            return
+        if scene == C_INTRO:
+            self._play(C_FATHERS, "chapter4_c_dialogue")
+        elif scene == C_FATHERS:
+            self._show_c(LAB_SCENE)
+        elif scene == C_MERGE and self.game.lab_investigation.palm_read:
+            self._show_c(C_TIME_PENDING)  # 停在下一批謎題正式入口
 
     def start_route_b(self):
         if (self.game.current_scene not in ("chapter_3_end", B_PENDING)
@@ -60,7 +105,7 @@ class Chapter4Story:
 
     def _show_b(self, scene=EXPLORE, mode=SPACE):
         self.game.current_scene = scene
-        self.game.current_space = None if mode == SUCCESS else WARD
+        self.game.current_space = WARD if mode == SPACE else None
         self.game.game_state = mode
         self.story.dialogue_after_action = None
         self.story.dialogue_controller.start(scene, [])
@@ -69,14 +114,7 @@ class Chapter4Story:
     def open_ward_object(self, object_id):
         if not ward_target_available(self.game, object_id):
             return False
-        if object_id in B_ACTIVITIES:
-            self._play_b(B_ACTIVITIES[object_id])
-        elif object_id == "b_frame":
-            self._show_b(B_BOARD, DAY_BOARD)
-        elif object_id == "b_chair":
-            self._next_day()
-        elif object_id == "b_white_door":
-            self._play_b(B_HALL)
+        self._play_b(B_ACTIVITIES[object_id])
         return True
 
     def _next_day(self):
@@ -99,8 +137,10 @@ class Chapter4Story:
         if self.game.current_scene != B_BOARD or self.game.game_state != DAY_BOARD:
             return False
         day = self.game.day_cycle
-        if action == "back":
-            self._show_b()
+        if action == "wait":
+            if not day.can_wait:
+                return False
+            self._next_day()  # 直接在固定面板結束當天
         elif not day.linked:
             return day.mark(action)
         else:
@@ -129,9 +169,11 @@ class Chapter4Story:
             day.linked = True  # 時間聯動播完才開放壓印
             self.game.complete_event("chapter4_b_mark_verified")
             self._show_b(B_BOARD, DAY_BOARD)
+        elif scene in (B_WAKE, B_WAX):
+            self._show_b(B_BOARD, DAY_BOARD)
         elif scene == B_IMPRINTED:
             day.white_door = True
-            self._show_b()
+            self._play_b(B_HALL)
         elif scene == B_HALL:
             self._play_b(B_END)
         elif scene == B_END and day.white_door:
@@ -139,6 +181,8 @@ class Chapter4Story:
             self.game.complete_event("chapter_4_completed")
             self._show_b(B_COMPLETE, SUCCESS)
             return "chapter4_normal_end"
+        elif day.loop:
+            self._show_b(B_BOARD, DAY_BOARD)  # 舊版重複陪伴存檔回到面板
         else:
             self._show_b()
         return None
@@ -203,6 +247,8 @@ class Chapter4Story:
     def finish_dialogue(self, action):
         if action == "chapter4_b_dialogue":
             return self._finish_b_dialogue()
+        if action == "chapter4_c_dialogue":
+            return self._finish_c_dialogue()
         scene = self.game.current_scene
         state = self.game.memory_doors
         if action == "chapter4_show_memories" and scene == INTRO:
@@ -232,6 +278,19 @@ class Chapter4Story:
         scene = self.game.current_scene
         if self.game.chapter4_route == "B":
             return self._restore_b(scene, saved_dialogue)
+        if self.game.chapter4_route == "C":
+            if scene == C_PENDING:
+                return self.start_route_c()
+            if scene not in ROUTE_C_SCENES or self.game.lab_investigation is None:
+                return False
+            self.game.collapse.paused = True
+            self.game.counting = None
+            if scene in C_DIALOGUES:
+                self._play(scene, "chapter4_c_dialogue")
+                self._restore_dialogue_position(scene, saved_dialogue)
+            else:
+                self._show_c(scene)
+            return True
         if scene not in ROUTE_A_SCENES or self.game.chapter4_route != "A":
             return False
         if scene == LEGACY_ENTRY:
@@ -282,6 +341,12 @@ class Chapter4Story:
         elif scene == B_COMPLETE:
             self._show_b(B_COMPLETE, SUCCESS)
         elif scene == B_BOARD:
+            self._show_b(B_BOARD, DAY_BOARD)
+        elif self.game.day_cycle.complete:
+            self.game.day_cycle.white_door = True  # 舊存檔略過等待白門互動
+            self.game.current_space = None
+            self._play_b(B_HALL)
+        elif self.game.day_cycle.loop:
             self._show_b(B_BOARD, DAY_BOARD)
         else:
             self._show_b()

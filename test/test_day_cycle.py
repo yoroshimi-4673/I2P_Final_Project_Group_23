@@ -24,7 +24,7 @@ class DayCycleTests(unittest.TestCase):
         day.next_day()
         for _ in range(3):
             self.assertTrue(day.mark("wax"))
-            self.assertTrue(day.available("b_chair"))
+            self.assertTrue(day.can_wait)
             self.assertFalse(day.next_day())
             self.assertFalse(day.paper_mark)
             self.assertFalse(day.verified)

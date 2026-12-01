@@ -40,7 +40,7 @@ class Chapter4FlowTests(unittest.TestCase):
         for route in "BC":
             flow.prepare_developer_fixture(self.dev, "chapter3_end_" + route.lower())
             self.assertTrue(self.story.chapter3.continue_to_chapter4())
-            self.assertEqual(self.game.current_scene, B_INTRO if route == "B" else "chapter_4_c_pending")
+            self.assertEqual(self.game.current_scene, B_INTRO if route == "B" else "scene_20_c")
         flow.prepare_developer_fixture(self.dev, "chapter3_end_a")
         self.game.complete_event("chapter_1_completed")
         self.game.learn_knowledge("existing_knowledge")
@@ -165,6 +165,8 @@ class Chapter4FlowTests(unittest.TestCase):
 
         self.assertFalse(self.story.chapter4.start_parkour())
         self.assertTrue(self.dev.apply_preset("chapter4_a_run"))
+        inventory = list(self.game.inventory)
+        discovered = list(self.game.discovered_items)
         for segment in range(3):
             run = self.game.parkour
             self.assertEqual(traverse(run), "complete")
@@ -180,6 +182,8 @@ class Chapter4FlowTests(unittest.TestCase):
         self.f.finish()
         self.assertEqual((self.game.current_scene, self.game.game_state, self.game.chapter), (COMPLETE, SUCCESS, 4))
         self.assertFalse(self.game.has_event("chapter_3_bad"))
+        self.assertEqual(self.game.inventory, inventory)
+        self.assertEqual(self.game.discovered_items, discovered)
 
     def test_legacy_run_pending_loads_first_parkour_section(self):
         self.assertTrue(self.dev.apply_preset("chapter4_a_run"))

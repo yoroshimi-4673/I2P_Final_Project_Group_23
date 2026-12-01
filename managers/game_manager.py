@@ -10,6 +10,7 @@ class GameManager:
     def __init__(self):
         self.parkour = None
         self.day_cycle = None
+        self.lab_investigation = None
         self.memory_doors = MemoryDoors()
         self.counting = None
         self.chapter4_route = None
@@ -166,6 +167,7 @@ class GameManager:
     def reset_game(self):  # 將所有遊戲狀態重新恢復成全新遊戲
         self.parkour = None
         self.day_cycle = None
+        self.lab_investigation = None
         self.memory_doors = MemoryDoors()
         self.counting = None
         self.chapter4_route = None

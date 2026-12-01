@@ -1,14 +1,20 @@
 {
+    "C4_LAB": {
+        "name": "深層實驗室",
+        "objects": [
+            "c_notes",
+            "c_samples",
+            "c_terminal",
+            "c_palm"
+        ]
+    },
     "C4_WARD": {
         "name": "三〇七病房",
         "objects": [
             "b_book",
             "b_meal",
             "b_draw",
-            "b_diary",
-            "b_chair",
-            "b_frame",
-            "b_white_door"
+            "b_diary"
         ]
     },
     "A": {

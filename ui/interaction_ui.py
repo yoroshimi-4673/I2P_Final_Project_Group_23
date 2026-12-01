@@ -1056,14 +1056,19 @@ class InteractionUI:
             )
         )
 
+        obj = self.objects.get(self.current_object_id, {})
+        # 實驗室調查沿用視窗並顯示道具圖
+        art = obj.get("ui_asset") if obj.get("space") == "C4_LAB" else None
+        preview = pygame.Rect(modal.x + 25, modal.y + 72, 105, 105)
+        inset = 120 if art and self.game_ui.draw_asset(screen, art, preview) else 0
         self.draw_multiline_text(
             screen,
             self.result[
                 "description"
             ],
-            modal.x + 25,
+            modal.x + 25 + inset,
             modal.y + 75,
-            modal.width - 50
+            modal.width - 50 - inset
         )
 
         back_rect = pygame.Rect(
