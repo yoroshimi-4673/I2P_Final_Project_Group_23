@@ -44,6 +44,39 @@ class SaveUI:
         except (OSError, pygame.error):
             return None
 
+    def _draw_9slice_slot(self, screen, img, rect, border=135, border_scale=0.38):
+        trimmed = img.get_bounding_rect()
+        if trimmed.width > 0 and trimmed.height > 0:
+            img = img.subsurface(trimmed)
+
+        iw, ih = img.get_size()
+        sb = max(12, min(border, iw // 3, ih // 3))
+        db = max(10, min(int(sb * border_scale), rect.width // 4, rect.height // 3))
+        x0, y0, w, h = rect.x, rect.y, rect.width, rect.height
+        cw, ch = w - 2 * db, h - 2 * db
+        scw, sch = iw - 2 * sb, ih - 2 * sb
+
+        # 四角（等比例縮小以變薄）
+        screen.blit(pygame.transform.smoothscale(img.subsurface((0, 0, sb, sb)), (db, db)), (x0, y0))
+        screen.blit(pygame.transform.smoothscale(img.subsurface((iw - sb, 0, sb, sb)), (db, db)), (x0 + w - db, y0))
+        screen.blit(pygame.transform.smoothscale(img.subsurface((0, ih - sb, sb, sb)), (db, db)), (x0, y0 + h - db))
+        screen.blit(pygame.transform.smoothscale(img.subsurface((iw - sb, ih - sb, sb, sb)), (db, db)), (x0 + w - db, y0 + h - db))
+
+        # 上下邊（取不含中間突出的平滑邊段）
+        if cw > 0:
+            screen.blit(pygame.transform.smoothscale(img.subsurface((sb, 0, scw, sb)), (cw, db)), (x0 + db, y0))
+            screen.blit(pygame.transform.smoothscale(img.subsurface((sb, ih - sb, scw, sb)), (cw, db)), (x0 + db, y0 + h - db))
+
+        # 左右邊（避開正中央大銅扣，改取上下平滑金屬邊段拉伸，避免壓到左邊縮圖）
+        if ch > 0:
+            side_h = max(8, sch // 4)
+            screen.blit(pygame.transform.smoothscale(img.subsurface((0, sb, sb, side_h)), (db, ch)), (x0, y0 + db))
+            screen.blit(pygame.transform.smoothscale(img.subsurface((iw - sb, sb, sb, side_h)), (db, ch)), (x0 + w - db, y0 + db))
+
+        # 中央深色底
+        if cw > 0 and ch > 0:
+            screen.blit(pygame.transform.smoothscale(img.subsurface((sb, sb, scw, sch)), (cw, ch)), (x0 + db, y0 + db))
+
     def _buttons(self, screen, mouse, choices, center_x, y, focused_action=None, vertical=False):
         width = 270 if vertical else 150
         x = center_x - (width if vertical else len(choices) * (width + 16) - 16) // 2
@@ -130,14 +163,26 @@ class SaveUI:
             row = self._rect(screen, 55, y, 690, 120)
             focused = controller.focused_slot == slot
             hovered = row.collidepoint(mouse)
-            fill = self.FOCUS if focused else (210, 221, 216) if hovered else self.PANEL
-            color = self.ON_FOCUS if focused else self.INK
-            pygame.draw.rect(screen, fill, row, border_radius=6)
-            pygame.draw.rect(screen, self.INK if focused or hovered else self.BORDER,
-                             row, width=2 if focused or hovered else 1, border_radius=6)
-            self._text(screen, f"SLOT {slot}", 73, y + 7, color=color)
+            slot_frame_img = self.game_ui.load_image("assets/素材庫/UI/UI框/存檔欄框.png")
+            if slot_frame_img is not None:
+                self._draw_9slice_slot(screen, slot_frame_img, row, border=135, border_scale=0.38)
+                color = self.ON_FOCUS
+                if focused:
+                    overlay = pygame.Surface(row.size, pygame.SRCALPHA)
+                    overlay.fill((255, 235, 160, 45))
+                    screen.blit(overlay, row.topleft)
+                    pygame.draw.rect(screen, (240, 210, 120), row, width=2, border_radius=6)
+                elif hovered:
+                    pygame.draw.rect(screen, (210, 221, 216), row, width=2, border_radius=6)
+            else:
+                fill = self.FOCUS if focused else (210, 221, 216) if hovered else self.PANEL
+                color = self.ON_FOCUS if focused else self.INK
+                pygame.draw.rect(screen, fill, row, border_radius=6)
+                pygame.draw.rect(screen, self.INK if focused or hovered else self.BORDER,
+                                 row, width=2 if focused or hovered else 1, border_radius=6)
+            self._text(screen, f"SLOT {slot}", 95, y + 20, color=color)
             if slot == controller.active_save_slot:
-                self._text(screen, "CURRENT", 660, y + 7, color=color)
+                self._text(screen, "CURRENT", 625, y + 20, color=color)
             self.draw_thumbnail(screen, info, y)
             self.draw_slot_metadata(screen, info, y, color)
             buttons[slot] = row
@@ -151,8 +196,8 @@ class SaveUI:
         return buttons
 
     def draw_thumbnail(self, screen, info, y):
-        preview = self._rect(screen, 73, y + 30, 135, 84)
-        pygame.draw.rect(screen, (179, 192, 187), preview)
+        preview = self._rect(screen, 95, y + 44, 112, 56)
+        pygame.draw.rect(screen, (62, 72, 74), preview, border_radius=4)
         image = self._thumbnail(info["thumbnail_path"])
         if image is not None:
             scaled = self.game_ui.scale_image_to_fit(image, preview)
@@ -166,22 +211,22 @@ class SaveUI:
         font = self.game_ui.font_ui
         if not info["exists"]:
             status = "CORRUPTED DATA" if info["status"] == "CORRUPTED" else "NO DATA"
-            self._text(screen, status, 234, y + 54, font=font, color=color)
+            self._text(screen, status, 224, y + 58, font=font, color=color)
             return
 
         metadata = info["metadata"]
-        self._text(screen, metadata.get("chapter_name", ""), 234, y + 28, font=font, color=color, width=275)
-        self._text(screen, metadata.get("space_name", ""), 234, y + 60, font=font, color=color, width=275)
+        self._text(screen, metadata.get("chapter_name", ""), 224, y + 40, font=font, color=color, width=265)
+        self._text(screen, metadata.get("space_name", ""), 224, y + 70, font=font, color=color, width=265)
         seconds = max(0, int(metadata.get("play_time", 0)))
         hours, minutes = divmod(seconds // 60, 60)
-        self._text(screen, "PLAY TIME", 526, y + 30, color=color)
-        self._text(screen, f"{hours:02d}:{minutes:02d}:{seconds % 60:02d}", 526, y + 54, font=font, color=color)
+        self._text(screen, "PLAY TIME", 506, y + 42, color=color)
+        self._text(screen, f"{hours:02d}:{minutes:02d}:{seconds % 60:02d}", 506, y + 66, font=font, color=color)
 
         saved_at = str(metadata.get("saved_at", ""))
         try:
             date = datetime.fromisoformat(saved_at)
         except ValueError:
-            self._text(screen, saved_at, 526, y + 85, color=color, width=205)
+            self._text(screen, saved_at, 506, y + 86, color=color, width=195)
         else:
-            self._text(screen, date.strftime("%Y-%m-%d"), 634, y + 53, color=color)
-            self._text(screen, date.strftime("%H:%M"), 634, y + 79, color=color)
+            self._text(screen, date.strftime("%Y-%m-%d"), 614, y + 45, color=color)
+            self._text(screen, date.strftime("%H:%M"), 614, y + 70, color=color)
