@@ -23,6 +23,7 @@ from ui.coordinate_ui import draw_coordinates, draw_photo_back
 from game_states import COORDINATES, ZERO_SILENCE
 from controllers.frame_sequence import BRIDGE_BACKGROUND, make_bridge_sequence
 
+from ui.terminal_readings import remember_terminal_line
 from ui.dialogue_ui import (
     DialogueController,
     ChoiceController,
@@ -908,7 +909,10 @@ tutorial_guide_buttons = {}
 
 def advance_current_dialogue():
     line = dialogue_controller.get_current_line() or {}  # 保留剛讀完的節點資料
+    scene, index = dialogue_controller.dialogue_id, dialogue_controller.current_index
     result = dialogue_controller.advance()
+    if scene and result in ("next_line", "dialogue_finished"):
+        remember_terminal_line(game, scene, index, line)
     if result in ("next_line", "dialogue_finished") and line.get("cue"):
         game.complete_event(line["cue"])  # 保留各幕獨立的音效觸發點
     if result == "dialogue_finished":
@@ -1562,6 +1566,7 @@ def story_dialogue_page_end(line, dialogue_id, start):
 
 
 dialogue_controller.page_limit = story_dialogue_page_end
+terminal_rect = None
 running = True
 
 while running:
@@ -1576,6 +1581,8 @@ while running:
     )
 
     click_pos = None
+    if ui_screen != UI_GAME or game.game_state not in (SPACE, DIALOGUE):
+        terminal_rect = None
 
     # 記錄本幀是否按下E鍵要求互動
     interact_pressed = False
@@ -1753,14 +1760,14 @@ while running:
 
             elif (
                 ui_screen == UI_GAME
-                and game.game_state == SPACE
+                and (game.game_state == SPACE or (game.game_state == DIALOGUE and terminal_rect is not None))
                 and ui_overlay is None
                 and not interaction_ui.is_open()
             ):
 
-                hotbar_controller.handle_wheel(
-                    event
-                )
+                scrolled = terminal_rect is not None and game_ui.terminal_panel.scroll(mouse_pos, event.y)
+                if not scrolled and game.game_state == SPACE:
+                    hotbar_controller.handle_wheel(event)
 
         # ====================================================
         # Keyboard
@@ -2474,6 +2481,7 @@ while running:
         # Space HUD & Hotbar（先畫外框與右側面板，再疊上道具格）
         # ====================================================
 
+        terminal_rect = None
         if (
             game.current_space is not None
             and (game.game_state in (SPACE, PASSWORD) or dialogue_has_hud)
@@ -2483,8 +2491,13 @@ while running:
                 game,
                 mouse_pos=mouse_pos,
                 sound_enabled=(settings_controller.volume > 0),
-                show_markers=show_interaction_markers
+                show_markers=show_interaction_markers,
+                show_terminal=game.game_state == SPACE or dialogue_has_hud,
+                terminal_dt=dt,
             )
+
+            if "_terminal_top" in space_hud_buttons:
+                terminal_rect = game_ui.terminal_panel.target_rect(screen, game_ui.get_sidebar_rect(screen))
 
             if game.game_state == SPACE or dialogue_has_hud or (
                 game.game_state == PASSWORD
@@ -2497,7 +2510,8 @@ while running:
                     hotbar_controller.selected_slot,
                     hotbar_controller.offset,
                     mouse_pos,
-                    top=space_hud_buttons["_sidebar_hotbar_top"] if game.current_space in ROOMS else None,
+                    top=space_hud_buttons["_sidebar_hotbar_top"] if terminal_rect or game.current_space in ROOMS else None,
+                    terminal_top=terminal_rect.top if terminal_rect else None,
                 )
 
 

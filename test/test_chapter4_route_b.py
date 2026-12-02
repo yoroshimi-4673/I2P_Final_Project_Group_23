@@ -280,6 +280,7 @@ class Chapter4RouteBTests(unittest.TestCase):
             self.game.chapter3_trial = False
             self.assertFalse(path.exists())
             advance = flow.home_function("advance_current_dialogue", {
+                "game": self.game,
                 "dialogue_controller": self.f.dialogue,
                 "interaction_controller": self.f.interaction,
                 "finish_dialogue_and_open_ready_puzzle": finish,

@@ -1,6 +1,7 @@
 from pathlib import Path
-from math import ceil, cos, tau
+from math import cos, tau
 from functools import cached_property
+from game_states import SPACE
 
 from mechanisms.chapter3.counting_game import HINTS, START
 from mechanisms.chapter4.memory_doors import MEMORIES
@@ -10,6 +11,7 @@ from mechanisms.chapter4.lab_investigation import CROSSROADS, LAB_SPACE, PALM, l
 from ui.time_link_ui import TimeLinkUI
 from ui.choice_renderer import draw_story_choices
 from ui.story_dialogue_box import StoryDialogueBox
+from ui.terminal_panel import TerminalPanel
 from managers.ending_manager import ENDINGS
 
 from mechanisms.chapter3.chapter3_mechanisms import OBJECT_ROOMS, ROOMS, TANK_HINT
@@ -1307,8 +1309,6 @@ class GameUI:
         if "name" in level:
             metadata["name"] = level["name"]
         metadata.update(level.get("hud", {}))
-        if space_id == "E2_HALL":
-            metadata["name"] += "・03:46"
         return metadata
 
     def get_space_display_name(self, space_id):
@@ -1386,7 +1386,7 @@ class GameUI:
 
         return None
 
-    def draw_tutorial_hint(self, screen, game):
+    def draw_tutorial_hint(self, screen, game, *, area=None):
         """將新手教學提示框繪製在右側面板下方的空白區域。"""
         hint_text = self.get_current_tutorial_text(game)
         if not hint_text:
@@ -1400,6 +1400,12 @@ class GameUI:
         slot_size = max(34, (inner_w - 6 * (visible_slots - 1)) // visible_slots)
         top_y = sb_rect.y + 195 + slot_size + 12 + 34 + 14
         avail_h = sb_rect.bottom - pad - top_y
+        if area is not None:
+            # 終端機下方不再疊蓋教學提示
+            sb_rect = area
+            inner_w = min(340, area.width - 2 * pad)
+            top_y = area.top + 8
+            avail_h = area.height - 16
         if avail_h < 56:
             return
 
@@ -1503,7 +1509,9 @@ class GameUI:
         game,
         mouse_pos=(0, 0),
         sound_enabled=True,
-        show_markers=True
+        show_markers=True,
+        show_terminal=True,
+        terminal_dt=0,
     ):
         """繪製探索畫面的頂部雙層導覽列、視窗外框與右側資訊面板。"""
         sw, sh = screen.get_size()
@@ -1621,15 +1629,6 @@ class GameUI:
                 border_color=(75, 105, 102),
                 icon_type="codex"
             )
-        countdown = getattr(game, "collapse", None)
-        if space_hud.get("collapse") and countdown is not None and countdown.remaining is not None:
-            # 場景列只讀取已計算的剩餘時間
-            clock_box = pygame.Rect(marker_rect.left - 126, sub_rect.centery - 9, 18, 18)
-            if not self.draw_shared_ui_asset(screen, "icons.time", clock_box):
-                pygame.draw.circle(screen, (245, 208, 140), clock_box.center, 7, 1)
-                pygame.draw.line(screen, (245, 208, 140), clock_box.center, clock_box.midtop, 1)
-            timer = self.font_small.render(f"坍縮 {ceil(countdown.remaining)}", True, (245, 208, 140))
-            screen.blit(timer, (clock_box.right + 5, sub_rect.centery - timer.get_height() // 2))
         hud_buttons["toggle_markers"] = marker_rect
         hud_buttons["codex"] = codex_rect
 
@@ -1642,25 +1641,26 @@ class GameUI:
         pygame.draw.rect(screen, (18, 27, 29), sb_rect, border_radius=4)
         pygame.draw.rect(screen, (64, 92, 90), sb_rect, width=1, border_radius=4)
 
-        pad = 14
+        compact = show_terminal and sh <= 600
+        pad = 12 if compact else 14
         cur_y = sb_rect.y + pad
 
         goal_icon = pygame.Rect(sb_rect.x + pad, cur_y, 17, 17)
         has_goal_icon = self.draw_shared_ui_asset(screen, "icons.clue", goal_icon)
         obj_header = self.font_small.render("目前目標" if has_goal_icon else "● 目前目標", True, (155, 225, 190))
         screen.blit(obj_header, (goal_icon.right + 5 if has_goal_icon else goal_icon.x, cur_y))
-        cur_y += 24
+        cur_y += 20 if compact else 24
 
         from ui.dialogue_ui import wrap_text
         goal_text = self.get_space_objective_text(game)
         for line in wrap_text(goal_text, self.font_small, sb_rect.width - pad * 2):
             line_surf = self.font_small.render(line, True, (225, 235, 232))
             screen.blit(line_surf, (sb_rect.x + pad, cur_y))
-            cur_y += 21
+            cur_y += 17 if compact else 21
 
-        cur_y += 8
+        cur_y += 5 if compact else 8
 
-        loc_box = pygame.Rect(sb_rect.x + pad, cur_y, sb_rect.width - pad * 2, 42)
+        loc_box = pygame.Rect(sb_rect.x + pad, cur_y, sb_rect.width - pad * 2, 30 if compact else 42)
         pygame.draw.rect(screen, (24, 36, 38), loc_box, border_radius=3)
         pygame.draw.rect(screen, (58, 84, 82), loc_box, width=1, border_radius=3)
 
@@ -1684,17 +1684,24 @@ class GameUI:
         )
         screen.blit(loc_val, (loc_box.right - loc_val.get_width() - 10, loc_box.centery - loc_val.get_height() // 2))
 
-        cur_y = loc_box.bottom + 14
+        cur_y = loc_box.bottom + (7 if compact else 14)
         pygame.draw.line(screen, (48, 68, 68), (sb_rect.x + pad, cur_y), (sb_rect.right - pad, cur_y), 1)
-        cur_y += 12
+        cur_y += 6 if compact else 12
 
         inv_title = self.font_small.render("道具欄", True, (185, 215, 210))
         inv_count = self.font_small.render(f"{len(game.inventory)} 件", True, (145, 175, 170))
         screen.blit(inv_title, (sb_rect.x + pad, cur_y))
         screen.blit(inv_count, (sb_rect.right - pad - inv_count.get_width(), cur_y))
 
-        hud_buttons["_sidebar_hotbar_top"] = cur_y + 26
-        self.draw_tutorial_hint(screen, game)
+        hud_buttons["_sidebar_hotbar_top"] = cur_y + (18 if compact else 26)
+        if show_terminal and "terminal_panel" in self.ui_layout:
+            terminal_rect = self.terminal_panel.target_rect(screen, sb_rect)
+            self.terminal_panel.draw(screen, terminal_rect, game, terminal_dt)
+            hud_buttons["_terminal_top"] = terminal_rect.top
+            if getattr(game, "game_state", SPACE) == SPACE:
+                self.draw_tutorial_hint(screen, game, area=vp_rect)
+        else:
+            self.draw_tutorial_hint(screen, game)
         return hud_buttons    
 
     # ========================================================
@@ -1921,10 +1928,6 @@ class GameUI:
 
             self.draw_decoration(screen, decoration, rect)
 
-        if current_space == WARD and projection_space is None:
-            label = self.font_small.render("日曆停在同一天", True, (225, 225, 230))
-            screen.blit(label, label.get_rect(midtop=(screen.get_width() // 2, self.scale_y(screen, 96))))
-
         if projection_space is None:
             self.draw_chapter2_guide_arrows(screen, game)
         return object_rects
@@ -1963,6 +1966,10 @@ class GameUI:
         ]
 
 
+    @cached_property
+    def terminal_panel(self):
+        return TerminalPanel(self, self.ui_layout["terminal_panel"])
+
     def draw_hotbar(
         self,
         screen,
@@ -1972,6 +1979,7 @@ class GameUI:
         mouse_pos,
         *,
         top=None,
+        terminal_top=None,
     ):
         """在右側資訊面板內繪製道具格與檢視按鈕。"""
         sb_rect = self.get_sidebar_rect(screen)
@@ -1979,13 +1987,22 @@ class GameUI:
         visible_slots = self.ui_layout["hotbar"].get("visible_slots", 5)
         gap = 6
         inner_w = sb_rect.width - pad * 2
-        slot_size = max(34, (inner_w - gap * (visible_slots - 1)) // visible_slots)
+        slot_size = max(30 if terminal_top else 34, (inner_w - gap * (visible_slots - 1)) // visible_slots)
 
         visible_inventory = self.get_visible_inventory(game, hotbar_offset)
         start_x = sb_rect.x + pad
         start_y = sb_rect.y + 195
         if top is not None:
             start_y = max(start_y, top)  # 長目標文字之後保留道具欄間距
+
+        inspect_gap, inspect_height, arrow_height = 12, 34, 25
+        if terminal_top is not None:
+            # 留出固定終端機空間與道具翻頁列
+            start_y = top if top is not None else start_y
+            inspect_gap = 4
+            inspect_height, arrow_height = (21, 16) if screen.get_height() <= 480 else (25, 19)
+            available = terminal_top - start_y - inspect_gap - inspect_height - arrow_height - 8
+            slot_size = min(slot_size, max(24, available))
 
         slot_rects = []
         for index in range(visible_slots):
@@ -2022,7 +2039,7 @@ class GameUI:
             if 0 <= selected_slot < len(visible_inventory)
             else None
         )
-        inspect_rect = pygame.Rect(start_x, start_y + slot_size + 12, inner_w, 34)
+        inspect_rect = pygame.Rect(start_x, start_y + slot_size + inspect_gap, inner_w, inspect_height)
         if selected_item_id:
             item_name = self.objects.get(selected_item_id, {}).get("name", selected_item_id)
             label = f"查看 {item_name}"
@@ -2047,14 +2064,14 @@ class GameUI:
                 ("left", "◀", start_x, offset > 0),
                 ("right", "▶", start_x + inner_w - 31, offset + len(visible_inventory) < total),
             ):
-                rect = pygame.Rect(x, row_y, 31, 25)
+                rect = pygame.Rect(x, row_y, 31, arrow_height)
                 self.draw_button(screen, label, rect, rect.collidepoint(mouse_pos), enabled=enabled)
                 if enabled:
                     arrows[key] = rect
             label = self.font_small.render(
                 f"{offset + 1}–{offset + len(visible_inventory)} / {total}", True, (215, 248, 232),
             )
-            screen.blit(label, label.get_rect(center=(start_x + inner_w // 2, row_y + 12)))
+            screen.blit(label, label.get_rect(center=(start_x + inner_w // 2, row_y + arrow_height // 2)))
 
         return {
             "slots": slot_rects,

@@ -1,4 +1,49 @@
 {
+    "terminal_panel": {
+        "frame": "console",
+        "source": [
+            88,
+            89,
+            88,
+            89
+        ],
+        "display": [
+            18,
+            18,
+            18,
+            18
+        ],
+        "padding": 18,
+        "outer_margin": 9,
+        "height": 172,
+        "minimum_height": 132,
+        "title_size": 15,
+        "clock_size": 25,
+        "reading_size": 14,
+        "message_size": 13,
+        "line_height": 17,
+        "flash_seconds": 0.38,
+        "fields": {
+            "T01": "空間時間",
+            "T02": "觀測錨點",
+            "T03": "相對年代",
+            "T04": "回聲時間標記",
+            "T05": "時間流動",
+            "S02": "世界線偏離率",
+            "S03": "共時性座標鎖定",
+            "S04": "迴圈起點",
+            "S05": "錨點狀態",
+            "S06": "終止條件",
+            "S08": "觀測狀態",
+            "M04": "坍縮剩餘",
+            "M05": "水流／供電",
+            "M09": "世界線合併",
+            "M11": "雙向校準",
+            "M12": "樣本傳輸",
+            "M13": "回聲門錨點",
+            "S09": "最新訊息"
+        }
+    },
     "story_dialogue": {
         "height_ratio": 0.26,
         "body_font_size": 22,
@@ -565,7 +610,7 @@
             "hud": {
                 "chapter": "折返・第二章",
                 "room_title": "偏移的白色通道",
-                "name": "偏移的白廊・03:46"
+                "name": "偏移的白廊"
             },
             "player": {
                 "x": 360,
@@ -1924,7 +1969,7 @@
                 "asset": "assets/素材庫/第四章/回聲門支線/地圖/第四章_03-46尚未啟動的實驗室.png"
             },
             "hud": {
-                "chapter": "折返・03:46",
+                "chapter": "折返",
                 "room_title": "尚未啟動的實驗室",
                 "name": "尚未啟動的實驗室"
             },

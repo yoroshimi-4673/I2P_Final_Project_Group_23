@@ -39,6 +39,8 @@ def load_data(name):
 
 
 def home_function(name, namespace):
+    from ui.terminal_readings import remember_terminal_line
+    namespace.setdefault("remember_terminal_line", remember_terminal_line)
     from story.final_story import D_DOOR, D_PHOTO, D_WAKE
     from mechanisms.chapter4.zero_investigation import ZERO_SCENE
     namespace.update({key: namespace.get(key, value) for key, value in
@@ -102,6 +104,7 @@ class Chapter2FlowTests(unittest.TestCase):
             "gm_trial_mode": False, "screen": self.screen, "save_controller": Mock(),
         })
         self.advance = home_function("advance_current_dialogue", {
+            "game": game,
             "dialogue_controller": self.dialogue,
             "interaction_controller": self.interaction,
             "finish_dialogue_and_open_ready_puzzle": self.finish,
