@@ -433,10 +433,10 @@ class PuzzleTests(unittest.TestCase):
     def test_binary_password_submits_on_sixth_digit(self):
         ui, interaction, story = self.make_ui()
         interaction.open_object("exit_door")
-        for digit in "10010":
+        for digit in "11110":
             key = pygame.K_0 + int(digit)
             interaction.handle_key(pygame.event.Event(pygame.KEYDOWN, key=key))
-        self.assertEqual(self.controller.input_text, "10010")
+        self.assertEqual(self.controller.input_text, "11110")
         self.assertFalse(self.game.is_puzzle_solved(self.puzzle_id))
         self.assertEqual(self.controller.remaining_attempts, 3)
         self.click(ui, interaction, "1")

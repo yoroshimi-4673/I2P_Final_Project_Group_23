@@ -1040,6 +1040,23 @@ class InteractionUI:
         mouse_pos
     ):
         """繪製一般調查Popup。"""
+        obj = self.objects.get(self.current_object_id, {})
+        if obj.get("inspection_layout") == "image":
+            asset = obj["ui_asset"]
+            image = self.game_ui.load_image(asset)
+            width, height = screen.get_size()
+            modal = self.draw_modal_base(screen, width, height, show_panel=False)
+            button_height = self.game_ui.scale_y(screen, 42)
+            gap = self.game_ui.scale_y(screen, 16)
+            # 預留按鈕高度後等比放大原圖
+            area = pygame.Rect(modal.x, modal.y, modal.width, modal.height - button_height - gap)
+            picture = self.game_ui.get_fitted_image_rect(image, area) if image is not None else area
+            self.game_ui.draw_asset(screen, asset, picture)
+            back = pygame.Rect(0, picture.bottom + gap, self.game_ui.scale_x(screen, 140), button_height)
+            back.centerx = modal.centerx
+            drawn = self.game_ui.draw_button(screen, "返回", back, back.collidepoint(mouse_pos))
+            return {"back": drawn or back}
+
         buttons = self.draw_object_panel_asset(screen)
         if buttons is not None:
             return buttons
@@ -1062,7 +1079,6 @@ class InteractionUI:
             )
         )
 
-        obj = self.objects.get(self.current_object_id, {})
         # 實驗室調查沿用視窗並顯示道具圖
         art = obj.get("ui_asset") if obj.get("space") == "C4_LAB" else None
         preview = pygame.Rect(modal.x + 25, modal.y + 72, 105, 105)

@@ -525,7 +525,7 @@ class GameUI:
                 screen.blit(scaled_close, fitted.topleft)
                 if enabled and hovered:
                     pygame.draw.rect(screen, (145, 225, 185), fitted, width=2, border_radius=4)
-                return
+                return fitted  # 回傳素材實際顯示的命中範圍
 
         frame_img = self.load_image("assets/素材庫/UI/UI框/按鍵框.png")
         if frame_img is not None:
@@ -1983,8 +1983,9 @@ class GameUI:
                 "normal"
             )
 
-            # 背景物件僅保留互動範圍不重繪
-            if render_mode != "background":
+            if render_mode == "background" and object_layout.get("draw_background_prop"):
+                self.draw_asset(screen, object_layout["asset"], rect)  # 獨立背景素材在角色之前繪製
+            elif render_mode != "background":
                 asset_drawn = self.draw_asset(
                     screen,
                     object_layout.get(

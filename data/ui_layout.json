@@ -2956,6 +2956,16 @@
                 ]
             ],
             "objects": {
+                "a_displayer": {
+                    "x": 342,
+                    "y": 53,
+                    "width": 113,
+                    "height": 53,
+                    "asset": "assets/素材庫/第一章/空間A/displayer.png",
+                    "label": "機台",
+                    "render_mode": "background",
+                    "draw_background_prop": true
+                },
                 "bed": {
                     "x": 70,
                     "y": 280,

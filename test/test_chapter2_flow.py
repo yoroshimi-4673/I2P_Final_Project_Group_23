@@ -533,7 +533,7 @@ class Chapter2FlowTests(unittest.TestCase):
     def enter_chapter2_from_chapter1_exit(self):
         self.assertEqual(self.game.current_space, "C")
         if not self.game.is_puzzle_solved("chapter1_password"):
-            self.password("exit_door", "100101")
+            self.password("exit_door", self.puzzles["chapter1_password"]["answer"])
             self.advance_puzzle_success("chapter1_password")
             self.click("ok")
             self.click("back")

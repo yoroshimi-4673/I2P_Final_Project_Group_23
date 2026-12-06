@@ -288,6 +288,13 @@
         "space": "A",
         "description": "你看向鏡子。鏡中的黎琛影像似乎比你的動作慢了大約0.5秒。"
     },
+    "a_displayer": {
+        "name": "機台",
+        "type": "inspectable",
+        "space": "A",
+        "ui_asset": "assets/素材庫/第一章/空間A/displayer_layout.png",
+        "inspection_layout": "image"
+    },
     "workbench": {
         "name": "工作檯",
         "type": "container",

@@ -4,7 +4,7 @@
         "ui_mode": "password",
         "input_type": "digits",
         "length": 6,
-        "answer": "100101",
+        "answer": "111101",
         "max_attempts": 3,
         "solved_flag": "chapter1_password_solved",
         "success_message": "ACCESS GRANTED",

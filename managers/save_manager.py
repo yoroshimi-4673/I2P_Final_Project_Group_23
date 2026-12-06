@@ -686,6 +686,8 @@ def load_game(
     # 舊存檔可能只有解謎紀錄，出口門現在也需要完成事件。
     if game.is_puzzle_solved("chapter1_password"):
         game.complete_event("chapter1_password_solved")
+    elif game.has_event("chapter1_password_solved"):
+        game.solve_puzzle("chapter1_password")  # 保留僅記錄解鎖事件的舊檔進度
 
     game.chapter = save_data.get(
         "chapter",
