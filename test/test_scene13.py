@@ -28,6 +28,7 @@ class Scene13Tests(unittest.TestCase):
         self.f.setUp()
         self.f.game.enter_space("CH2_CORRIDOR")
         self.f.game.current_scene = "scene_13_anchor_terminal"
+        self.f.game.complete_event("ch2_terminal_rules_seen")
         for item in ("past_fragment", "present_fragment", "future_fragment"):
             self.f.game.add_item(item)
 
@@ -42,7 +43,7 @@ class Scene13Tests(unittest.TestCase):
         f = self.f
         manager = MapManager(copy.deepcopy(f.layout), f.game_ui, f.game)
         before = manager.build_space_runtime_data("CH2_CORRIDOR", self.screen)
-        self.assertNotIn("ch2_terminal", before["object_rects"])
+        self.assertIn("ch2_terminal", before["object_rects"])
         self.assertNotIn("ch2_terminal_body", before["collision_rects"])
         f.game.enter_space("T3")
         f.game.complete_event("t3_completed")
@@ -53,7 +54,9 @@ class Scene13Tests(unittest.TestCase):
         self.assertEqual(f.game.game_state, SPACE)
         after = manager.build_space_runtime_data("CH2_CORRIDOR", self.screen)
         self.assertEqual(after["object_rects"]["ch2_terminal"], pygame.Rect(300, 220, 200, 160))
-        self.assertEqual(after["collision_rects"]["ch2_terminal_body"], pygame.Rect(320, 236, 160, 128))
+        self.assertNotIn("ch2_terminal_body", after["collision_rects"])
+        self.assertEqual(after["collision_polygons"]["ch2_terminal_body"].points,
+                         ((353, 253), (353, 353), (443, 353), (443, 253)))
         self.assertEqual(after["interaction_rects"]["ch2_terminal"], pygame.Rect(300, 216, 200, 168))
         asset = f.layout["spaces"]["CH2_CORRIDOR"]["objects"]["ch2_terminal"]["asset"]
         self.assertIsNotNone(f.game_ui.load_image(asset))
@@ -76,7 +79,7 @@ class Scene13Tests(unittest.TestCase):
 
         with patch.object(gui, "remove_near_white_background", wraps=gui.remove_near_white_background) as process:
             gui.draw_space(self.screen, f.game, (0, 0))
-            process.assert_not_called()
+            process.assert_called_once_with(original, threshold)
             f.game.complete_event("scene_13_started")
             gui.draw_space(self.screen, f.game, (0, 0))
             gui.draw_space(self.screen, f.game, (0, 0))

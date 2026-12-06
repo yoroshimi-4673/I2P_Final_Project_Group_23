@@ -103,7 +103,7 @@ class DeveloperModeTests(unittest.TestCase):
         self.assertEqual(self.game.current_space, "CH2_CORRIDOR")
 
     def test_corridor_t0_and_t7_power_variants(self):
-        self.apply("chapter2_corridor", space="CH2_CORRIDOR", state=DIALOGUE, dialogue="scene_09_entry")
+        self.apply("chapter2_corridor", space="CH2_CORRIDOR", state=SPACE, dialogue="scene_09_entry")
         self.assertEqual(self.game.chapter, 2)
         self.assertTrue(self.game.has_event("t0_unlocked"))
         self.apply("chapter2_t0", space="T0", state=DIALOGUE, dialogue="scene_10_entry")

@@ -182,8 +182,13 @@ class Chapter2FlowTests(unittest.TestCase):
         self.interaction.handle_click(buttons, buttons[control].center)
 
     def expect_dialogue(self, name):
-        self.assertEqual(self.game.game_state, DIALOGUE)
+        self.assertEqual(self.game.game_state, SPACE if name == "scene_09_entry" else DIALOGUE)
         self.assertEqual(self.dialogue.start.call_args.args[0], name)
+
+    def read_current_dialogue(self):
+        lines = self.dialogue.lines
+        while not self.dialogue.finished and self.dialogue.lines is lines:
+            self.advance()  # 走正式的各頁各句完成流程
 
     def click_circuit_tile(self, position):
         buttons = self.ui.draw(self.screen, (0, 0))
@@ -574,6 +579,9 @@ class Chapter2FlowTests(unittest.TestCase):
         self.acknowledge_rewards("present_fragment", "rubbing_paper")
         self.expect_dialogue("scene_10_fragment")
         self.game.current_space = "CH2_CORRIDOR"
+        self.game.current_scene = "scene_13_anchor_terminal"
+        self.game.complete_event("scene_13_started")
+        self.game.scene13_anchor_slots.update({slot: slot + "_fragment" for slot in ("past", "present", "future")})
         self.game.complete_event("anchor_age_puzzle_ready")
         self.finish()
         self.assertEqual(self.ui.mode, "multi_input")
@@ -597,7 +605,8 @@ class Chapter2FlowTests(unittest.TestCase):
         self.finish()
         self.open("ch2_terminal")
         self.expect_dialogue("scene_09_terminal")
-        self.finish()
+        self.read_current_dialogue()
+        self.click("close")
         for door, label in (("door_t7", "T+7"), ("door_t3", "T-3")):
             self.open(door)
             self.assertEqual(self.dialogue.start.call_args.args[1][0]["text"], label)
@@ -849,6 +858,8 @@ class Chapter2FlowTests(unittest.TestCase):
         self.game.current_scene = "scene_13_anchor_terminal"
         for item in ("past_fragment", "present_fragment", "future_fragment"):
             self.game.add_item(item)
+        self.game.complete_event("scene_13_started")
+        self.game.scene13_anchor_slots.update({slot: slot + "_fragment" for slot in ("past", "present", "future")})
         self.game.complete_event("anchor_age_puzzle_ready")
         self.open("ch2_terminal")
         self.assertEqual(self.manager.get_failure_stage("anchor_age_verification"), "far")

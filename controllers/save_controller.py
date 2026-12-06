@@ -74,9 +74,10 @@ class SaveController:
         if player_viewport_size is not None:
             session["player_viewport_size"] = list(player_viewport_size)  # 區分新版與舊版角色座標基準
         dialogue = self.dialogue_controller
-        if not dialogue.finished and (
-            self.game.game_state == DIALOGUE or self.story_manager.chapter2_entry_playing
-        ):
+        if dialogue is not None and not dialogue.finished and (
+            self.game.game_state == DIALOGUE
+            or (self.story_manager is not None and self.story_manager.chapter2_entry_playing)
+        ):  # 一般遊戲仍可保存走廊字幕進度
             session["dialogue"] = {  # 保留原有對話存檔的欄位與結構
                 "id": dialogue.dialogue_id,
                 "lines": dialogue.lines,

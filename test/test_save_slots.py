@@ -142,7 +142,7 @@ class SaveSlotTests(unittest.TestCase):
         action = Mock()
         state = {
             "save_controller": controller, "gm_trial_mode": True, "ui_overlay": "settings",
-            "settings_controller": Mock(), "handle_save_action": action,
+            "settings_controller": Mock(), "handle_save_action": action, "game": self.game,
         }
         open_save = home_function("open_game_save", state)
         open_save()

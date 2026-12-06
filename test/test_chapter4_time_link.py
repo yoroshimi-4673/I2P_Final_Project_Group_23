@@ -175,7 +175,8 @@ class Chapter4TimeLinkTests(unittest.TestCase):
     def test_new_game_clears_previous_trial_flags(self):
         self.dev.apply_preset("chapter4_c_time")
         state = {"gm_trial_mode": True, "game": self.game, "story_manager": self.story,
-                 "reset_gameplay_ui": Mock(), "hotbar_controller": Mock(), "UI_GAME": "game"}
+                 "reset_gameplay_ui": Mock(), "hotbar_controller": Mock(), "UI_GAME": "game",
+                 "demo_ending": Mock()}
         flow.home_function("start_new_game", state)()
         self.assertEqual((state["ui_screen"], state["ui_overlay"]), ("game", None))
         self.assertFalse(state["gm_trial_mode"])

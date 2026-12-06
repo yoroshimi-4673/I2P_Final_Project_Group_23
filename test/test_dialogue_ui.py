@@ -99,11 +99,11 @@ class DialogueUITests(unittest.TestCase):
             viewport = self.f.game_ui.get_space_viewport_rect(screen)
             dialogue = DialogueController()
             dialogue.start("scene_09_entry", [{"speaker": "旁白", "text": "試讀 T+7。"}])
-            self.assertEqual(self.box.draw(screen, dialogue, viewport), {})
+            self.assertEqual(set(self.box.draw(screen, dialogue, viewport)), {"skip"})
             dialogue.complete_current_line()
             controls = self.box.draw(screen, dialogue, viewport)
             self.assertTrue(viewport.contains(controls["continue"]))
-            self.assertNotIn("skip", controls)
+            self.assertTrue(viewport.contains(controls["skip"]))
             for flags in ({"hide_dialogue_box": True}, {"dialogue_display": "embedded_frame"},
                           {"dialogue_display": "embedded_text"}, {"blackout": True}):
                 scene = "true_end_01" if flags.get("blackout") else "intro"

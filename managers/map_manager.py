@@ -166,7 +166,7 @@ class MapManager:
                 # 同個物件的多個碰撞區合併為外框
                 previous = collision_by_object.get(object_id)
                 collision_by_object[object_id] = collision if previous is None else previous.union(collision)
-        # 餐車的互動距離沿用原本矩形
+        # 獨立保留物件原有互動距離
         for zone in space_layout.get("collision_zones", {}).values():
             if "interaction_bounds" in zone:
                 collision_by_object[zone["interaction_object"]] = self.game_ui.scale_rect(

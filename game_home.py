@@ -49,6 +49,7 @@ from ui.polygon_editor_ui import PolygonEditorUI
 from controllers.codex_controller import CodexController
 from controllers.settings_controller import SettingsController
 from controllers.save_controller import SaveController
+from ui.demo_ending import DemoEnding
 from controllers.developer_controller import DeveloperController
 from ui.developer_ui import DeveloperUI
 from ui.save_ui import SaveUI
@@ -867,6 +868,7 @@ UI_ENDING_CODEX = "ending_codex"
 ui_screen = UI_MENU  # 記錄目前主要顯示的UI頁面
 gm_selected_chapter = 1  # 記錄 GM 跳關目前選擇的章節頁籤
 gm_trial_mode = False  # 試玩模式旗標（不寫入存檔）
+demo_ending = DemoEnding()
 bridge_animation = make_bridge_sequence()
 flicker_elapsed = None
 gm_skip_buttons = {}
@@ -923,6 +925,10 @@ def advance_current_dialogue():
 
 def skip_current_dialogue():
     """直接跳過目前整段對話，保留該段最後的道具提示並銜接後續劇情或謎題。"""
+    if dialogue_controller.dialogue_id == "scene_09_terminal":
+        return  # 首次規則禁止整段略過
+    if dialogue_controller.dialogue_id == "scene_14" and game.demo_mode:
+        return  # 試玩結尾須完整播完四句
     if dialogue_controller.dialogue_id in B_DIALOGUES | C_DIALOGUES or dialogue_controller.dialogue_id in ECHO_BACKGROUNDS:
         return  # 陪伴及結局必須播放到段落結束
     lines = getattr(dialogue_controller, "lines", [])
@@ -948,6 +954,10 @@ def finish_dialogue_and_open_ready_puzzle():
     global last_player_space
     pending_puzzle_id = story_manager.pending_puzzle_id
     action = story_manager.finish_dialogue_action()
+    if action == "demo_end":
+        background = pygame.Surface(screen.get_size())
+        draw_dialogue_background(background, (-1, -1), draw_player=False)
+        demo_ending.start(background)  # 只擷取場景背景供結尾淡出
     if action == "chapter3_evidence":
         interaction_controller.sync_chapter3_evidence()
     if action == "open_anchor_terminal":
@@ -981,8 +991,7 @@ def finish_dialogue_and_open_ready_puzzle():
         interaction_controller.open_t7_circuit()
     if (
         game.game_state == SPACE
-        and game.current_space == "CH2_CORRIDOR"
-        and game.has_event("anchor_age_puzzle_ready")
+        and game.anchor_age_is_ready()
         and not game.is_puzzle_solved("anchor_age_verification")
         and not game.has_event("anchor_age_ui_opened")
     ):
@@ -1051,6 +1060,7 @@ def start_new_game():
     """重設UI暫存狀態並交由StoryManager開始新遊戲。"""
     global ui_screen, ui_overlay, last_player_space, last_gameplay_frame, gm_trial_mode
     gm_trial_mode = False
+    demo_ending.reset()
     reset_gameplay_ui()
     last_player_space = None
     last_gameplay_frame = None
@@ -1064,6 +1074,7 @@ def start_new_game():
 def reset_demo_ui():
     global ui_overlay, last_player_space, last_gameplay_frame, tutorial_guide_open
     reset_gameplay_ui()
+    demo_ending.reset()
     hotbar_controller.reset()
     save_controller.close()
     save_controller.active_save_slot = None
@@ -1554,7 +1565,7 @@ def draw_game_over(
 
     game_ui.draw_button(
         screen,
-        "重新開始",
+        "重新挑戰" if puzzle_manager.can_retry_demo_anchor() else "重新開始",
         buttons["restart"],
         buttons["restart"].collidepoint(
             mouse_pos
@@ -2067,7 +2078,7 @@ while running:
                 == SUCCESS
             ):
 
-                if event.key == pygame.K_ESCAPE:
+                if event.key == pygame.K_ESCAPE and (game.current_scene != "demo_end" or demo_ending.ready):
 
                     ui_overlay = "settings"
 
@@ -2121,6 +2132,9 @@ while running:
     # ========================================================
     # Update
     # ========================================================
+
+    if ui_screen == UI_GAME and game.current_scene == "demo_end" and ui_overlay is None:
+        demo_ending.update(dt)  # 逐幀更新以維持視窗回應
 
     if (
         ui_screen == UI_GAME
@@ -2516,7 +2530,7 @@ while running:
                 ending_id = ENDINGS_BY_SCENE.get(game.current_scene, "first_day" if game.current_scene == B_COMPLETE else "tomorrow")
                 ending_buttons = game_ui.draw_good_end_01(screen, mouse_pos, ending_id)
             elif game.current_scene == "demo_end":
-                ending_buttons = game_ui.draw_chapter2_end(screen, mouse_pos, allow_save=False, demo=True)
+                ending_buttons = demo_ending.draw(screen, mouse_pos, game_ui)
             elif game.current_scene == "chapter_2_end":
                 ending_buttons = game_ui.draw_chapter2_end(screen, mouse_pos, allow_save=not gm_trial_mode)
             elif game.current_scene in ("chapter_3_end", "chapter_4_a_pending", "chapter_4_b_pending", "chapter_4_c_pending"):
@@ -2956,6 +2970,8 @@ while running:
                     mouse_pos
                 ):
 
+                    if interaction_controller.retry_demo_anchor():
+                        continue  # 局部重試保留房間進度與位置
                     if game.demo_mode:
                         start_chapter2_demo()
                     else:
@@ -3001,22 +3017,14 @@ while running:
                     ui_overlay = "save"
                 elif ending_buttons.get("codex") and ending_buttons["codex"].collidepoint(mouse_pos):
                     open_codex()
-                elif ending_buttons[
-                    "settings"
-                ].collidepoint(
-                    mouse_pos
-                ):
+                elif ending_buttons.get("settings") and ending_buttons["settings"].collidepoint(mouse_pos):
 
                     ui_overlay = (
                         "settings"
                     )
 
 
-                elif ending_buttons[
-                    "menu"
-                ].collidepoint(
-                    mouse_pos
-                ):
+                elif ending_buttons.get("menu") and ending_buttons["menu"].collidepoint(mouse_pos):
 
                     if game.current_scene == B_COMPLETE or game.current_scene in ENDINGS_BY_SCENE:
                         handle_save_action(("menu", None))

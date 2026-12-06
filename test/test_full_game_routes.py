@@ -17,6 +17,7 @@ from mechanisms.chapter4.zero_investigation import PHOTO
 from test import test_chapter2_flow as flow
 from test.test_parkour import traverse
 from ui.dialogue_ui import ChoiceController
+from ui.demo_ending import DemoEnding
 from ui.story_dialogue_box import StoryDialogueBox
 
 pygame = flow.pygame
@@ -44,7 +45,8 @@ class FullGameRoutes(unittest.TestCase):
         env = dict(game=self.game, story_manager=self.story, SPACE=SPACE,
                    interaction_controller=f.interaction, ending_manager=self.archive,
                    screen=f.screen, gm_trial_mode=False, save_controller=saves, ZERO_PHOTO=PHOTO,
-                   UI_GAME="game", reset_gameplay_ui=Mock(), hotbar_controller=Mock())
+                   UI_GAME="game", reset_gameplay_ui=Mock(), hotbar_controller=Mock(),
+                   demo_ending=DemoEnding())
         env["finish_dialogue_and_open_ready_puzzle"] = flow.home_function(
             "finish_dialogue_and_open_ready_puzzle", env)
         env.update(dialogue_controller=f.dialogue, game_ui=f.game_ui,

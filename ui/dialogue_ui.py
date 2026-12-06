@@ -113,7 +113,7 @@ class DialogueController:
 
             return "finished"
 
-        if not skip_pages:
+        if not skip_pages or self.dialogue_id == "scene_09_terminal":  # 規則仍需逐句完成閱讀
             line = self.get_current_line()
             end = self.current_page_end(line)
             if self.visible_characters < end:

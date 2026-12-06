@@ -348,10 +348,7 @@ def get_door_info(game, object_id, objects):
         "required_event"
     )
 
-    anchor_incomplete = object_id == "door_d" and (
-        not game.anchor_fragments_are_placed()
-        or not game.is_puzzle_solved("anchor_age_verification")
-    )
+    anchor_incomplete = object_id == "door_d" and not game.anchor_verification_complete()
     if (
         anchor_incomplete
         or (required_event is not None and not game.has_event(required_event))

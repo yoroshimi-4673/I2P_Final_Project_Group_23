@@ -140,6 +140,21 @@ class GameManager:
             for fragment, slot in ANCHOR_FRAGMENT_TARGETS.items()
         )
 
+    def anchor_age_is_ready(self):
+        return (  # 插槽與劇情條件必須同時成立
+            self.current_space == "CH2_CORRIDOR"
+            and self.current_scene == "scene_13_anchor_terminal"
+            and self.has_event("scene_13_started")
+            and self.has_event("anchor_age_puzzle_ready")
+            and self.anchor_fragments_are_placed()
+        )
+
+    def anchor_verification_complete(self):
+        return (  # 成功展示取自既有遊戲進度
+            self.is_puzzle_solved("anchor_age_verification")
+            and self.anchor_fragments_are_placed()
+        )
+
     def solve_puzzle(self, puzzle_id):  # 將指定謎題記錄成目前已經成功完成
         if puzzle_id not in self.solved_puzzles:
             self.solved_puzzles.append(puzzle_id)

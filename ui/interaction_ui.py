@@ -1284,6 +1284,7 @@ class InteractionUI:
                     self.game_ui.scale_y(screen, 55))))
         buttons = {}
         slots = self.puzzle_controller.anchor_slots
+        completed = self.game.anchor_verification_complete()  # 完成畫面以唯讀方式展示碎片
         for slot_id, data in layout["slots"].items():
             rect = self.game_ui.scale_rect(screen, data)
             item_id = slots.get(slot_id)
@@ -1295,10 +1296,11 @@ class InteractionUI:
                     self.draw_multiline_text(screen, self.objects[item_id]["name"],
                                              icon.x, icon.centery, icon.width,
                                              font=self.game_ui.font_small)
-            buttons["slot:" + slot_id] = rect
+            if not completed:
+                buttons["slot:" + slot_id] = rect
 
         for index, item_id in enumerate(("past_fragment", "present_fragment", "future_fragment")):
-            if not self.game.has_item(item_id) or item_id in slots.values():
+            if completed or not self.game.has_item(item_id) or item_id in slots.values():
                 continue
             rect = self.game_ui.scale_rect(screen, {
                 "x": 90 + index * 220, "y": 500, "width": 180, "height": 48
@@ -1315,9 +1317,14 @@ class InteractionUI:
         close = self.game_ui.scale_rect(screen, {
             "x": 700, "y": 20, "width": 80, "height": 36
         })
-        self.game_ui.draw_button(screen, "關閉", close, close.collidepoint(mouse_pos))
+        self.game_ui.draw_button(screen, "返回" if completed else "關閉", close, close.collidepoint(mouse_pos))
         buttons["close"] = close
-        self.draw_multiline_text(screen, (self.result or {}).get("message", ""),
+        message = (self.result or {}).get("message", "")
+        if completed:
+            message = "錨點驗證通過。"
+            if self.game.has_event("space_d_unlocked"):
+                message += " D 空間已解鎖。"
+        self.draw_multiline_text(screen, message,
                                  self.game_ui.scale_x(screen, 100),
                                  self.game_ui.scale_y(screen, 565),
                                  self.game_ui.scale_x(screen, 600),

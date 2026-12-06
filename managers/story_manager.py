@@ -670,6 +670,7 @@ class StoryManager:
             not self.game.has_event("scene_13_started")
             or not self.game.anchor_fragments_are_placed()
             or self.game.has_event("anchor_age_puzzle_ready")
+            or self.game.is_puzzle_solved("anchor_age_verification")
         ):
             return False
 
@@ -820,6 +821,11 @@ class StoryManager:
         """依照Dialogue用途處理後續遊戲流程。"""
 
         action = self.dialogue_after_action
+        if (
+            action == "open_anchor_terminal"
+            or (action == "finish_chapter2" and self.game.demo_mode)
+        ) and not self.dialogue_controller.finished:
+            return None  # 最後一句完成後才推進劇情
 
         # 執行前先清除避免重複觸發
         self.dialogue_after_action = None

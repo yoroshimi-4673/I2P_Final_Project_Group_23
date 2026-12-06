@@ -115,6 +115,7 @@ class InteractionController:
             if (
                 not self.game.has_event("ch2_terminal_rules_seen")
                 and not self.game.has_event("anchor_age_puzzle_ready")
+                and not self.game.anchor_verification_complete()
             ):
                 self.interaction_ui.close()
                 self.story_manager.inspect_chapter2_terminal()
@@ -427,7 +428,7 @@ class InteractionController:
 
     def open_anchor_terminal(self):
         if (
-            self.game.has_event("anchor_age_puzzle_ready")
+            self.game.anchor_age_is_ready()
             and not self.game.is_puzzle_solved("anchor_age_verification")
         ):
             self.open_anchor_age_verification()
@@ -455,6 +456,13 @@ class InteractionController:
         )
         self.reset_interaction_focus()
         return result
+
+    def retry_demo_anchor(self):
+        if not self.puzzle_controller.puzzle_manager.retry_demo_anchor():
+            return False
+        self.puzzle_controller.reset_anchor_drag_state()
+        self.open_anchor_age_verification()  # 重建驗證介面並清除失敗輸入
+        return True
 
 
     def input_password_digit(self, digit):
@@ -1871,6 +1879,8 @@ class InteractionController:
             self.interaction_ui.close()
             return True
         pc = self.puzzle_controller
+        if self.game.anchor_verification_complete():
+            return False  # 驗證成功後僅保留返回操作
         for key, rect in buttons.items():
             if key.startswith("fragment:") and rect.collidepoint(mouse_pos):
                 item_id = key.split(":", 1)[1]

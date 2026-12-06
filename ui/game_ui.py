@@ -846,27 +846,45 @@ class GameUI:
             self.draw_button(screen, "坐回椅子，等到隔天", rect, rect.collidepoint(mouse_pos))
         return buttons
 
+    def draw_demo_end(self, screen, mouse_pos, title_alpha, buttons_alpha, ready):
+        cx, cy = screen.get_rect().center
+        title = self.font_title.render("To be continued", True, (245, 245, 245))
+        title.set_alpha(title_alpha)
+        screen.blit(title, title.get_rect(center=(cx, cy - self.scale_y(screen, 90))))
+        if not buttons_alpha:
+            return {}
+
+        layer = pygame.Surface(screen.get_size(), pygame.SRCALPHA) if not ready else screen
+        buttons = {}
+        actions = (("settings", "設定"), ("codex", "圖鑑"), ("menu", "回主選單"))
+        for index, (action, label) in enumerate(actions):
+            width = self.scale_x(screen, 200)
+            rect = pygame.Rect(cx - width // 2, cy + self.scale_y(screen, -40 + index * 50),
+                               width, self.scale_y(screen, 42))
+            self.draw_button(layer, label, rect, ready and rect.collidepoint(mouse_pos))
+            buttons[action] = rect
+        if not ready:
+            layer.set_alpha(buttons_alpha)  # 整組按鍵框與標籤一起淡入
+            screen.blit(layer, (0, 0))
+            return {}
+        return buttons
+
     def draw_chapter2_end(self, screen, mouse_pos, *, allow_save=True, chapter=2, route=None,
-                          pending=False, pending_title=None, allow_load=False, demo=False):
+                          pending=False, pending_title=None, allow_load=False):
         screen.fill((25, 25, 32))
         cx, cy = screen.get_rect().center
         label = "第二章已完成" if chapter == 2 else f"第三章已完成 · 路線 {route}"
-        if demo:
-            label = "To be continued"
-        elif pending:
+        if pending:
             label = pending_title or f"第四章 · 路線 {route} 待續"
         title = self.font_title.render(label, True, (245, 245, 245))
         screen.blit(title, title.get_rect(center=(cx, cy - 90)))
-        if demo:
-            actions = [("settings", "設定"), ("codex", "圖鑑"), ("menu", "回主選單")]
-        else:
-            actions = [("settings", "設定"), ("menu", "返回主選單")]
-            if not pending:
-                actions.insert(0, ("continue", "繼續第三章" if chapter == 2 else "繼續第四章"))
-            if allow_save:
-                actions.insert(1, ("save", "儲存進度"))
-            if allow_load:
-                actions.insert(-1, ("load", "讀取存檔"))
+        actions = [("settings", "設定"), ("menu", "返回主選單")]
+        if not pending:
+            actions.insert(0, ("continue", "繼續第三章" if chapter == 2 else "繼續第四章"))
+        if allow_save:
+            actions.insert(1, ("save", "儲存進度"))
+        if allow_load:
+            actions.insert(-1, ("load", "讀取存檔"))
         buttons = {}
         for index, (action, label) in enumerate(actions):
             rect = pygame.Rect(cx - 100, cy - 40 + index * 50, 200, 42)

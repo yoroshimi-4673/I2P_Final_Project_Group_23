@@ -592,6 +592,8 @@ class PuzzleController:
     def reset_anchor_slots(self):
         """重設Scene13三個錨點凹槽。"""
 
+        if self.puzzle_manager.game.anchor_verification_complete():
+            return  # 完成驗證後保留固定的碎片
         self.anchor_selected_fragment = None
 
         self.puzzle_manager.game.scene13_anchor_slots = {
@@ -614,6 +616,8 @@ class PuzzleController:
     ):
         """選取一枚尚未放入凹槽的錨點碎片。"""
 
+        if self.puzzle_manager.game.anchor_verification_complete():
+            return False  # 已驗證的碎片禁止再次選取
         if item_id not in ANCHOR_FRAGMENT_TARGETS:
             return False
 
@@ -639,6 +643,8 @@ class PuzzleController:
     ):
         """將目前選取碎片放入指定凹槽。"""
 
+        if self.puzzle_manager.game.anchor_verification_complete():
+            return {"status": "anchor_read_only"}  # 即使直接呼叫也禁止修改
         if item_id not in ANCHOR_FRAGMENT_TARGETS:
             return {"status": "invalid_fragment"}
         if not self.puzzle_manager.game.has_item(item_id):
