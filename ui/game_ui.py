@@ -847,21 +847,26 @@ class GameUI:
         return buttons
 
     def draw_chapter2_end(self, screen, mouse_pos, *, allow_save=True, chapter=2, route=None,
-                          pending=False, pending_title=None, allow_load=False):
+                          pending=False, pending_title=None, allow_load=False, demo=False):
         screen.fill((25, 25, 32))
         cx, cy = screen.get_rect().center
         label = "第二章已完成" if chapter == 2 else f"第三章已完成 · 路線 {route}"
-        if pending:
+        if demo:
+            label = "To be continued"
+        elif pending:
             label = pending_title or f"第四章 · 路線 {route} 待續"
         title = self.font_title.render(label, True, (245, 245, 245))
         screen.blit(title, title.get_rect(center=(cx, cy - 90)))
-        actions = [("settings", "設定"), ("menu", "返回主選單")]
-        if not pending:
-            actions.insert(0, ("continue", "繼續第三章" if chapter == 2 else "繼續第四章"))
-        if allow_save:
-            actions.insert(1, ("save", "儲存進度"))
-        if allow_load:
-            actions.insert(-1, ("load", "讀取存檔"))
+        if demo:
+            actions = [("settings", "設定"), ("codex", "圖鑑"), ("menu", "回主選單")]
+        else:
+            actions = [("settings", "設定"), ("menu", "返回主選單")]
+            if not pending:
+                actions.insert(0, ("continue", "繼續第三章" if chapter == 2 else "繼續第四章"))
+            if allow_save:
+                actions.insert(1, ("save", "儲存進度"))
+            if allow_load:
+                actions.insert(-1, ("load", "讀取存檔"))
         buttons = {}
         for index, (action, label) in enumerate(actions):
             rect = pygame.Rect(cx - 100, cy - 40 + index * 50, 200, 42)
@@ -1095,6 +1100,7 @@ class GameUI:
             "load": pygame.Rect(left_x + (btn_w + btn_gap_x), btn_y1, btn_w, btn_h),
             "gm_skip": pygame.Rect(left_x + (btn_w + btn_gap_x) * 2, btn_y1, btn_w, btn_h),
             "codex": pygame.Rect(left_x, btn_y1 + btn_h + btn_gap_y, btn_w, btn_h),
+            "demo": pygame.Rect(left_x + btn_w + btn_gap_x, btn_y1 + btn_h + btn_gap_y, btn_w, btn_h),
         }
 
         start_hovered = buttons["start"].collidepoint(mouse_pos)
@@ -1158,6 +1164,13 @@ class GameUI:
         )
 
         codex_hovered = buttons["codex"].collidepoint(mouse_pos)
+        self._draw_styled_menu_button(
+            screen, "Demo 版", buttons["demo"],
+            hovered=buttons["demo"].collidepoint(mouse_pos),
+            bg_color=(26, 40, 40),
+            border_color=(76, 106, 104),
+            icon_type="start",
+        )
         codex_img = self.load_image("assets/素材庫/UI/ending-codex_結局圖鑑.png")
         if codex_img is not None:
             # 1. 自動裁掉圖片周圍多餘的透明邊框（若有）

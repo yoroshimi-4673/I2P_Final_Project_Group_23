@@ -82,6 +82,13 @@ class StoryManager:
             "start_first_choice"
         )
 
+    def start_chapter2_demo(self):
+        self.game.reset_game()
+        self.reset_story_state()
+        self.choice_controller.start(None, {})
+        self.game.demo_mode = True
+        self.start_chapter2()
+
 
     def start_first_choice(self):
         """開始307房第一次A/B/C選擇。"""
@@ -293,13 +300,28 @@ class StoryManager:
             "scene_09_entry",
             after_action="return_to_space"
         )
+        self.game.game_state = SPACE
+
+    @property
+    def chapter2_entry_playing(self):
+        return (
+            self.game.game_state == SPACE
+            and self.game.current_space == "CH2_CORRIDOR"
+            and self.dialogue_controller.dialogue_id == "scene_09_entry"
+            and not self.dialogue_controller.finished
+        )
+
+    def dismiss_chapter2_entry(self):
+        if self.chapter2_entry_playing:
+            self.dialogue_controller.start("scene_09_entry", [])
+            self.dialogue_after_action = None
 
     def inspect_chapter2_terminal(self):
         """播放白色通道終端機規則說明。"""
 
         self.start_dialogue(
             "scene_09_terminal",
-            after_action="return_to_space"
+            after_action="open_anchor_terminal"
         )
 
     def is_time_door_unlocked(
@@ -641,10 +663,21 @@ class StoryManager:
             "anchor_fragments_placed"
         )
 
+        self.start_anchor_verification_dialogue()
+
+    def start_anchor_verification_dialogue(self):
+        if (
+            not self.game.has_event("scene_13_started")
+            or not self.game.anchor_fragments_are_placed()
+            or self.game.has_event("anchor_age_puzzle_ready")
+        ):
+            return False
+
         self.start_dialogue(
             "scene_13_terminal",
             after_action="open_anchor_age_verification"
         )
+        return True
 
     def complete_anchor_verification(
         self
@@ -674,7 +707,7 @@ class StoryManager:
     def finish_chapter2(self):
         self.game.complete_chapter(2)
         self.game.complete_event("chapter_2_completed")
-        self.game.current_scene = "chapter_2_end"
+        self.game.current_scene = "demo_end" if self.game.demo_mode else "chapter_2_end"
         self.game.current_space = None
         self.game.game_state = SUCCESS
 
@@ -825,7 +858,12 @@ class StoryManager:
 
         elif action == "finish_chapter2":
             self.finish_chapter2()
-            return "chapter_2_end"
+            return self.game.current_scene
+
+        elif action == "open_anchor_terminal":
+            self.game.complete_event("ch2_terminal_rules_seen")
+            self.game.game_state = SPACE
+            return action
 
         elif action in ("chapter3_require_photo", "chapter3_require_palm"):
             self.chapter3.set_node("scene_17_evidence_photo" if action.endswith("photo") else "scene_17_evidence_palm")

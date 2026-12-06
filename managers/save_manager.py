@@ -477,6 +477,8 @@ def save_game(
     *,
     session=None,
 ):  # 將目前所有重要遊戲狀態寫入JSON存檔
+    if getattr(game, "demo_mode", False):
+        raise ValueError("Demo sessions cannot be saved")
     path = get_save_path(slot)
     save_data = {
     "game_state": game.game_state,
@@ -567,6 +569,8 @@ def load_game(
     *,
     restored_session=None,
 ):  # 從存檔讀取資料並恢復GameManager狀態
+    if getattr(game, "demo_mode", False):
+        return False
     path = _slot_source(slot)
     try:
         save_data = migrate_legacy_puzzle_state(_read_slot(path))

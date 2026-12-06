@@ -950,7 +950,9 @@ def finish_dialogue_and_open_ready_puzzle():
     action = story_manager.finish_dialogue_action()
     if action == "chapter3_evidence":
         interaction_controller.sync_chapter3_evidence()
-    if action in ("chapter_2_end", "chapter_3_end") and not gm_trial_mode:
+    if action == "open_anchor_terminal":
+        interaction_controller.open_anchor_terminal()
+    if action in ("chapter_2_end", "chapter_3_end") and not (gm_trial_mode or game.demo_mode):
         save_controller.autosave_active_slot(screen.get_size())
     if action == "chapter4_b_respawn":
         last_player_space = None  # 下一輪醒來從病房門口開始
@@ -1009,7 +1011,7 @@ def reset_gameplay_ui():
 
 def toggle_developer_menu():
     global ui_overlay, developer_buttons, tutorial_guide_open
-    if not developer_controller.enabled:
+    if not developer_controller.enabled or game.demo_mode:
         return
     if not developer_controller.toggle():
         ui_overlay = None
@@ -1057,6 +1059,39 @@ def start_new_game():
 
     ui_screen = UI_GAME
     ui_overlay = None
+
+
+def reset_demo_ui():
+    global ui_overlay, last_player_space, last_gameplay_frame, tutorial_guide_open
+    reset_gameplay_ui()
+    hotbar_controller.reset()
+    save_controller.close()
+    save_controller.active_save_slot = None
+    settings_controller.stop_volume_drag()
+    polygon_editor_controller.close()
+    tutorial_guide_open = False
+    last_player_space = None
+    last_gameplay_frame = None
+    ui_overlay = None
+
+
+def start_chapter2_demo():
+    global ui_screen, gm_trial_mode
+    gm_trial_mode = False
+    reset_demo_ui()
+    story_manager.start_chapter2_demo()
+    ui_screen = UI_GAME
+
+
+def leave_chapter2_demo():
+    global ui_screen
+    reset_demo_ui()
+    game.reset_game()
+    story_manager.reset_story_state()
+    dialogue_controller.start(None, [])
+    choice_controller.start(None, {})
+    ui_screen = UI_MENU
+
 
 def jump_to_gm_stage(stage_id):
     """從 GM 跳關進入指定關卡（試玩模式不開放存檔）。"""
@@ -1142,6 +1177,10 @@ def jump_to_gm_stage(stage_id):
 
 def open_game_save(return_after_save=False):
     global ui_overlay
+    if game.demo_mode:
+        if return_after_save:
+            leave_chapter2_demo()
+        return
     if gm_trial_mode:
         if return_after_save:
             handle_save_action(("menu", None))  # 試玩返回主選單時略過存檔
@@ -1224,6 +1263,7 @@ def restore_loaded_session(session):
     gm_trial_mode = False  # 正式存檔讀取後結束試玩狀態
     reset_gameplay_ui()
     story_manager.reset_story_state()
+    dialogue_controller.start(None, [])
     size = session.get("screen_size")
     if size:
         corrected_size = get_4_3_window_size(*size)
@@ -1261,7 +1301,9 @@ def restore_loaded_session(session):
         story_manager.chapter3.start_counting()
     elif game.current_scene == "chapter_3_front_room_pending":
         story_manager.chapter3.start_front_room()
-    elif game.game_state == DIALOGUE:
+    elif game.game_state == DIALOGUE or (
+        game.game_state == SPACE and (session.get("dialogue") or {}).get("id") == "scene_09_entry"
+    ):
         dialogue = session.get("dialogue")
         if dialogue and dialogue["id"] == "scene_15":
             story_manager.start_scene_15()  # 讀取數字橋時由起點重新播放
@@ -1277,6 +1319,10 @@ def restore_loaded_session(session):
             dialogue_controller.page_start = dialogue.get("page_start", 0)
             story_manager.dialogue_after_action = dialogue.get("after_action")
             story_manager.pending_target_space = dialogue.get("target_space")
+            if dialogue["id"] == "scene_09_entry" and game.current_space == "CH2_CORRIDOR":
+                game.game_state = SPACE
+            elif dialogue["id"] == "scene_09_terminal" and not game.has_event("ch2_terminal_rules_seen"):
+                story_manager.dialogue_after_action = "open_anchor_terminal"
         elif game.current_space is not None:
             game.game_state = SPACE
         else:
@@ -1607,6 +1653,7 @@ while running:
     settings_button_rect = None
 
     skip_dialogue_button_rect = None
+    dialogue_buttons = {}
     chapter3_retry_rect = None
     counting_buttons = {}
     memory_buttons = {}
@@ -1964,7 +2011,10 @@ while running:
                 == SPACE
             ):
 
-                if event.key == pygame.K_ESCAPE:
+                if story_manager.chapter2_entry_playing and event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                    advance_current_dialogue()
+
+                elif event.key == pygame.K_ESCAPE:
 
                     ui_overlay = "settings"
 
@@ -2074,8 +2124,7 @@ while running:
 
     if (
         ui_screen == UI_GAME
-        and game.game_state
-        == DIALOGUE
+        and (game.game_state == DIALOGUE or story_manager.chapter2_entry_playing)
         and ui_overlay is None
         and interaction_ui.mode != "item_notification"
     ):
@@ -2113,7 +2162,7 @@ while running:
             if result:
                 parkour_keys.clear()
             if result == "complete" and story_manager.chapter4.finish_parkour_section():
-                if not gm_trial_mode and not game.chapter3_trial:
+                if not gm_trial_mode and not game.chapter3_trial and not game.demo_mode:
                     save_controller.autosave_active_slot(screen.get_size())
         elif game.game_state == COUNTING:
             story_manager.chapter3.update_counting(dt)
@@ -2466,6 +2515,8 @@ while running:
             if game.current_scene in (COMPLETE, B_COMPLETE) or game.current_scene in ENDINGS_BY_SCENE:
                 ending_id = ENDINGS_BY_SCENE.get(game.current_scene, "first_day" if game.current_scene == B_COMPLETE else "tomorrow")
                 ending_buttons = game_ui.draw_good_end_01(screen, mouse_pos, ending_id)
+            elif game.current_scene == "demo_end":
+                ending_buttons = game_ui.draw_chapter2_end(screen, mouse_pos, allow_save=False, demo=True)
             elif game.current_scene == "chapter_2_end":
                 ending_buttons = game_ui.draw_chapter2_end(screen, mouse_pos, allow_save=not gm_trial_mode)
             elif game.current_scene in ("chapter_3_end", "chapter_4_a_pending", "chapter_4_b_pending", "chapter_4_c_pending"):
@@ -2515,9 +2566,10 @@ while running:
                 )
 
 
-        if game.game_state == DIALOGUE:
+        if story_manager.chapter2_entry_playing or game.game_state == DIALOGUE:
             # 對話最後疊在左欄以保留道具欄
-            dialogue_area = game_ui.get_space_viewport_rect(screen) if dialogue_has_hud else None
+            entry_playing = story_manager.chapter2_entry_playing
+            dialogue_area = game_ui.get_space_viewport_rect(screen) if dialogue_has_hud or entry_playing else None
             if (
                 game.current_scene not in EVIDENCE and game.current_scene not in HANDOFFS
                 and interaction_ui.mode != "item_notification"
@@ -2530,7 +2582,7 @@ while running:
 
             if dialogue_has_hud:
                 settings_button_rect = space_hud_buttons["settings"]
-            elif dialogue_controller.dialogue_id != "scene_14":
+            elif not entry_playing and dialogue_controller.dialogue_id != "scene_14":
                 settings_button_rect = game_ui.draw_settings_button(screen, mouse_pos)
 
 
@@ -2596,9 +2648,9 @@ while running:
                 screen,
                 mouse_pos,
                 settings_controller.volume,
-                allow_save=(ui_screen == UI_GAME and not gm_trial_mode),
-                trial_mode=(ui_screen == UI_GAME and gm_trial_mode),
-                allow_load=(ui_screen == UI_GAME and (
+                allow_save=(ui_screen == UI_GAME and not (gm_trial_mode or game.demo_mode)),
+                trial_mode=(ui_screen == UI_GAME and (gm_trial_mode or game.demo_mode)),
+                allow_load=(ui_screen == UI_GAME and not game.demo_mode and (
                     game.game_state in (TIME_LINK, TIMING_CALIBRATION) or game.current_scene in C_DIALOGUES | ECHO_SCENES | FINAL_SCENES
                 )),
             )
@@ -2677,7 +2729,7 @@ while running:
 
                 open_game_save()
 
-            elif result == "open_load":
+            elif result == "open_load" and not game.demo_mode:
                 save_controller.open_start()
                 save_controller.open_slots("load")
                 ui_overlay = "save"
@@ -2696,6 +2748,9 @@ while running:
             if menu_buttons.get("start") and menu_buttons["start"].collidepoint(mouse_pos):
                 save_controller.active_save_slot = None  # 新遊戲不承接舊欄位的自動存檔
                 start_new_game()
+
+            elif menu_buttons.get("demo") and menu_buttons["demo"].collidepoint(mouse_pos):
+                start_chapter2_demo()
 
             elif menu_buttons.get("codex") and menu_buttons["codex"].collidepoint(mouse_pos):
                 ending_codex_selection = None
@@ -2875,10 +2930,18 @@ while running:
             # =================================================
 
             elif game.game_state == SPACE:
-                handle_exploration_click(
-                    mouse_pos, screen, obstacles, walkable_polygon, object_rects, interaction_rects,
-                    hotbar_data, hide_player_this_frame,
-                )
+                if story_manager.chapter2_entry_playing and any(
+                    rect.collidepoint(mouse_pos) for rect in dialogue_buttons.values()
+                ):
+                    if skip_dialogue_button_rect and skip_dialogue_button_rect.collidepoint(mouse_pos):
+                        skip_current_dialogue()
+                    else:
+                        advance_current_dialogue()
+                else:
+                    handle_exploration_click(
+                        mouse_pos, screen, obstacles, walkable_polygon, object_rects, interaction_rects,
+                        hotbar_data, hide_player_this_frame,
+                    )
 
 
             # =================================================
@@ -2893,7 +2956,10 @@ while running:
                     mouse_pos
                 ):
 
-                    start_new_game()
+                    if game.demo_mode:
+                        start_chapter2_demo()
+                    else:
+                        start_new_game()
 
 
                 elif game_over_buttons[
@@ -2929,10 +2995,12 @@ while running:
                         story_manager.start_chapter3()
                 elif ending_buttons.get("save") and ending_buttons["save"].collidepoint(mouse_pos):
                     open_game_save()
-                elif ending_buttons.get("load") and ending_buttons["load"].collidepoint(mouse_pos):
+                elif not game.demo_mode and ending_buttons.get("load") and ending_buttons["load"].collidepoint(mouse_pos):
                     save_controller.open_start()
                     save_controller.open_slots("load")
                     ui_overlay = "save"
+                elif ending_buttons.get("codex") and ending_buttons["codex"].collidepoint(mouse_pos):
+                    open_codex()
                 elif ending_buttons[
                     "settings"
                 ].collidepoint(

@@ -6,6 +6,13 @@ from mechanisms.chapter4.memory_doors import MemoryDoors
 from mechanisms.chapter3.chapter3_mechanisms import Chapter3Mechanisms
 
 
+ANCHOR_FRAGMENT_TARGETS = {
+    "past_fragment": "past",
+    "present_fragment": "present",
+    "future_fragment": "future",
+}
+
+
 class GameManager:
     def __init__(self):
         self.parkour = None
@@ -21,6 +28,7 @@ class GameManager:
         self.chapter4_route = None
         self.chapter3_retry = None
         self.chapter3_trial = False
+        self.demo_mode = False
         self.chapter3_mechanisms = Chapter3Mechanisms()
         self.collapse = CollapseCountdown()  # 重開遊戲時重建倒數狀態
         self.game_state = DIALOGUE  # 記錄目前所處的主要遊戲狀態
@@ -126,6 +134,12 @@ class GameManager:
 
     # ======== Puzzle ======== #
 
+    def anchor_fragments_are_placed(self):
+        return all(
+            self.scene13_anchor_slots.get(slot) == fragment
+            for fragment, slot in ANCHOR_FRAGMENT_TARGETS.items()
+        )
+
     def solve_puzzle(self, puzzle_id):  # 將指定謎題記錄成目前已經成功完成
         if puzzle_id not in self.solved_puzzles:
             self.solved_puzzles.append(puzzle_id)
@@ -170,6 +184,7 @@ class GameManager:
     # ======== New Game ======== #
 
     def reset_game(self):  # 將所有遊戲狀態重新恢復成全新遊戲
+        self.demo_mode = False
         self.parkour = None
         self.day_cycle = None
         self.lab_investigation = None

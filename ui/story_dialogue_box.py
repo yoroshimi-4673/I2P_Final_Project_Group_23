@@ -165,6 +165,8 @@ class StoryDialogueBox:
         actions = [("continue", "繼續", ready)]
         if dialogue.dialogue_id == "intro":
             actions.append(("skip", "略過序章", True))
+        elif dialogue.dialogue_id in ("scene_09_entry", "scene_09_terminal"):
+            actions.append(("skip", "略過", True))
         for action, label, enabled in actions:
             rect.width = round((65 if action == "continue" else 84) * scale)
             frame_rect = rect.copy()

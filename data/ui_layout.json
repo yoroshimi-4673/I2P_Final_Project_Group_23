@@ -3512,7 +3512,6 @@
                     "asset": "assets/素材庫/第二章/白色通道/controler.png",
                     "label": "時間終端機",
                     "interaction_padding": 50,
-                    "visible_after_event": "scene_13_started",
                     "remove_white_background": true,
                     "white_background_threshold": 235
                 },
@@ -3553,8 +3552,7 @@
                     "y": 236,
                     "width": 160,
                     "height": 128,
-                    "kind": "furniture",
-                    "visible_after_event": "scene_13_started"
+                    "kind": "furniture"
                 }
             }
         },

@@ -23,7 +23,7 @@ class SaveController:
     def execute_action(self, action, *, screen_size=None, player_viewport_size=None,
                        restore_loaded_session=None, start_new_game=None):
         """執行已確認的存讀檔操作，並回傳主畫面切換指令。"""
-        if action is None:
+        if action is None or getattr(self.game, "demo_mode", False):
             return None
 
         operation, slot = action
@@ -60,7 +60,7 @@ class SaveController:
 
     def autosave_active_slot(self, screen_size):
         # 章末自動存檔只使用目前綁定的欄位
-        if self.active_save_slot is None:
+        if self.active_save_slot is None or getattr(self.game, "demo_mode", False):
             return False
         try:
             self._save(self.active_save_slot, screen_size, None, screenshot=None)
@@ -74,7 +74,9 @@ class SaveController:
         if player_viewport_size is not None:
             session["player_viewport_size"] = list(player_viewport_size)  # 區分新版與舊版角色座標基準
         dialogue = self.dialogue_controller
-        if self.game.game_state == DIALOGUE and not dialogue.finished:
+        if not dialogue.finished and (
+            self.game.game_state == DIALOGUE or self.story_manager.chapter2_entry_playing
+        ):
             session["dialogue"] = {  # 保留原有對話存檔的欄位與結構
                 "id": dialogue.dialogue_id,
                 "lines": dialogue.lines,

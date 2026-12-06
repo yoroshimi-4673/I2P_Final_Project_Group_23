@@ -49,6 +49,7 @@ class InteractionController:
         self,
         object_id
     ):
+        self.story_manager.dismiss_chapter2_entry()
         if self.game.current_space == WARD and object_id.startswith("b_"):
             return self.story_manager.chapter4.open_ward_object(object_id)
         if self.game.current_space in ECHO_ROOMS or self.game.current_scene == CROSSROADS:
@@ -110,26 +111,16 @@ class InteractionController:
 
 
         # 特殊互動交由劇情或既有介面處理
-        if object_id == "ch2_terminal":
-
-            if self.game.current_scene == "scene_09_corridor":
+        if object_id == "ch2_terminal" and self.game.current_space == "CH2_CORRIDOR":
+            if (
+                not self.game.has_event("ch2_terminal_rules_seen")
+                and not self.game.has_event("anchor_age_puzzle_ready")
+            ):
                 self.interaction_ui.close()
                 self.story_manager.inspect_chapter2_terminal()
-                return
-
-            if self.game.current_scene == "scene_13_anchor_terminal":
-                if self.game.is_puzzle_solved("anchor_age_verification"):
-                    self.interaction_ui.open_message("錨點驗證已經完成。", object_id)
-                elif self.game.has_event("anchor_age_puzzle_ready"):
-                    self.open_anchor_age_verification()
-                elif not self.game.has_event("anchor_fragments_placed"):
-                    self.interaction_ui.close()
-                    self.interaction_ui.current_object_id = object_id
-                    self.interaction_ui.mode = "anchor_fragments"
-                    self.puzzle_controller.reset_anchor_drag_state()
-                else:
-                    self.interaction_ui.open_message("請等待終端機完成驗證準備。", object_id)
-                return
+            else:
+                self.open_anchor_terminal()
+            return
 
         if object_type == "time_door":
 
@@ -432,6 +423,22 @@ class InteractionController:
     def leave_t7_circuit(self):
         self.interaction_ui.close()
         self.pending_entry_object = self.story_manager.return_to_chapter2_corridor()
+        self.reset_interaction_focus()
+
+    def open_anchor_terminal(self):
+        if (
+            self.game.has_event("anchor_age_puzzle_ready")
+            and not self.game.is_puzzle_solved("anchor_age_verification")
+        ):
+            self.open_anchor_age_verification()
+            return
+
+        self.interaction_ui.close()
+        if self.story_manager.start_anchor_verification_dialogue():
+            return
+        self.interaction_ui.current_object_id = "ch2_terminal"
+        self.interaction_ui.mode = "anchor_fragments"
+        self.puzzle_controller.reset_anchor_drag_state()
         self.reset_interaction_focus()
 
     def open_anchor_age_verification(self):

@@ -1,6 +1,7 @@
 from collections import deque
 
 from game_states import PASSWORD, SPACE
+from managers.game_manager import ANCHOR_FRAGMENT_TARGETS
 
 
 CIRCUIT_DIRECTION_OFFSETS = {
@@ -23,13 +24,6 @@ CIRCUIT_BASE_CONNECTIONS = {
     "cross": (0, 1, 2, 3),
     "start": (0,),
     "end": (0,),
-}
-
-
-ANCHOR_FRAGMENT_TARGETS = {
-    "past_fragment": "past",
-    "present_fragment": "present",
-    "future_fragment": "future"
 }
 
 
@@ -672,10 +666,7 @@ class PuzzleController:
 
         self.anchor_selected_fragment = None
 
-        complete = all(
-            value is not None
-            for value in self.anchor_slots.values()
-        )
+        complete = self.puzzle_manager.game.anchor_fragments_are_placed()
 
         return {
             "status": (
