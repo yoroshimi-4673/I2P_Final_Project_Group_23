@@ -1490,6 +1490,9 @@ class GameUI:
         objective = self._get_space_hud_metadata(room).get("objective")
         if objective:
             return objective
+        if room == "T7" and game.has_event("t7_circuit_completed"):
+            return ("返回白色走廊。" if game.is_time_door_unlocked("T3")
+                    else "調查病房裡留下的線索。")  # 提示進度但不揭露解謎答案
         default_objectives = {
             "A": "調查病床周圍，尋找空間異變的線索。",
             "B": "搜索工作檯與周邊環境，收集殘留線索。",
@@ -1583,8 +1586,9 @@ class GameUI:
         if object_id in OBJECT_ROOMS:
             return "markers.mechanism"
         required_event = obj.get("required_event")
-        # 門鎖圖示沿用原本的解鎖事件
-        if object_type in ("door", "time_door") and required_event and not game.has_event(required_event):
+        if object_type == "time_door" and not game.is_time_door_unlocked(obj["target_space"]):
+            return "markers.locked_door"
+        if object_type == "door" and required_event and not game.has_event(required_event):
             return "markers.locked_door"
         if object_type in ("rift", "time_door", "time_exit", "door"):
             return "markers.passage"
@@ -1850,12 +1854,16 @@ class GameUI:
             return
 
         corridor = self.ui_layout["spaces"]["CH2_CORRIDOR"]
-        for arrow in corridor.get("guide_arrows", {}).values():
+        for object_id, arrow in corridor.get("guide_arrows", {}).items():
             hidden_event = arrow.get("hidden_after_event")
             if hidden_event and game.has_event(hidden_event):  # 依各房門設定檢查隱藏事件
                 continue
-            # 依存檔既有的解鎖事件決定顯示
-            if game.has_event(arrow["required_event"]):
+            door = self.objects[object_id]
+            if door.get("type") == "time_door":
+                unlocked = game.is_time_door_unlocked(door["target_space"])
+            else:
+                unlocked = game.has_event(arrow["required_event"])
+            if unlocked:  # 箭頭與門鎖共用實際通行判定
                 self.draw_asset(screen, arrow["asset"], self.scale_rect(screen, arrow))
 
     def get_space_background_asset(self, game, background):

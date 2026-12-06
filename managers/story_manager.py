@@ -10,6 +10,7 @@ from game_states import (
 from managers.interaction_manager import (
     finish_photo_story_dialogue
 )
+from managers.game_manager import T3_ASH_ITEMS
 
 
 class StoryManager:
@@ -330,22 +331,7 @@ class StoryManager:
     ):
         """確認指定時間門目前是否已經解鎖。"""
 
-        required_events = {
-            "T0": "t0_unlocked",
-            "T7": "t7_unlocked",
-            "T3": "t3_unlocked"
-        }
-
-        event_id = required_events.get(
-            target_space
-        )
-
-        if event_id is None:
-            return False
-
-        return self.game.has_event(
-            event_id
-        )
+        return self.game.is_time_door_unlocked(target_space)
 
     def enter_t0(self):
         """進入Scene 10目前時間病房。"""
@@ -381,7 +367,7 @@ class StoryManager:
 
             self.complete_t0()
 
-        elif event_id == "t7_completed":
+        elif event_id == "t7_fragment_confirmed":
 
             self.complete_t7()
 
@@ -482,20 +468,20 @@ class StoryManager:
         )
 
     def complete_t7(self):
-        """完成T+7並解鎖過去時間。"""
+        self.game.complete_event("t7_fragment_confirmed")  # 獎勵確認只記錄未來碎片取得
 
-        self.game.complete_event(
-            "t7_completed"
-        )
-
-        self.game.complete_event(
-            "t3_unlocked"
-        )
-
+    def check_t7_completion(self):
+        if (
+            self.game.game_state != SPACE
+            or self.game.current_space not in ("T7", "T0", "T3", "CH2_CORRIDOR")
+            or self.game.is_time_door_unlocked("T3")
+            or not self.game.t7_requirements_met()
+        ):
+            return
         self.start_dialogue(
             "scene_11_fragment",
-            after_action="return_to_space"
-        )
+            after_action="unlock_t3"
+        )  # 等原本劇情與介面結束再銜接
 
     def request_enter_t3(self):
         """進入T-3前先播放終端警告。"""
@@ -515,6 +501,9 @@ class StoryManager:
     def enter_t3(self):
         """正式進入過去並移除不可帶回的未來物品。"""
 
+        if not self.is_time_door_unlocked("T3"):
+            return False  # 切換房間及化灰前再次驗證
+
         self.game.current_scene = (
             "scene_12_t3"
         )
@@ -523,32 +512,20 @@ class StoryManager:
             "T3"
         )
 
-        if self.game.has_event("scene_12_entered_once"):
-            return
-        self.game.complete_event("scene_12_entered_once")  # 記錄首次進房以避免再次化灰
-        if self.game.has_event("t3_items_turned_to_ash"):
-            return  # 舊存檔已化灰時直接恢復探索
+        repaired = self.game.has_event("t3_ash_repair_pending")
+        first_entry = not self.game.has_event("scene_12_entered_once")
+        already_burned = self.game.has_event("t3_items_turned_to_ash")
+        if repaired or (first_entry and not already_burned):
+            for item_id in T3_ASH_ITEMS:
+                self.game.remove_item(item_id)
+            self.game.complete_event("t3_items_turned_to_ash")
+        if repaired:
+            self.game.story_events.remove("t3_ash_repair_pending")  # 補做化灰後結束修復狀態
 
-        items_to_remove = [
-            "rubbing_paper",
-            "pencil",
-            "t7_letter"
-        ]
-
-        for item_id in items_to_remove:
-
-            self.game.remove_item(
-                item_id
-            )
-
-        self.game.complete_event(
-            "t3_items_turned_to_ash"
-        )
-
-        self.start_dialogue(
-            "scene_12_entry",
-            after_action="return_to_space"
-        )
+        self.game.complete_event("scene_12_entered_once")
+        if first_entry and not already_burned:
+            self.start_dialogue("scene_12_entry", after_action="return_to_space")
+        return True
 
     def start_t3_search(self, object_id):
         """記錄已完成的搜尋並播放事後反應。"""
@@ -822,7 +799,7 @@ class StoryManager:
 
         action = self.dialogue_after_action
         if (
-            action == "open_anchor_terminal"
+            action in ("open_anchor_terminal", "unlock_t3")
             or (action == "finish_chapter2" and self.game.demo_mode)
         ) and not self.dialogue_controller.finished:
             return None  # 最後一句完成後才推進劇情
@@ -914,7 +891,8 @@ class StoryManager:
 
         elif action == "enter_t3":
 
-            self.enter_t3()
+            if not self.enter_t3():
+                self.game.game_state = SPACE
 
         elif action == "enter_t0_from_door":
 
@@ -931,7 +909,14 @@ class StoryManager:
 
         elif action == "request_t3_from_door":
 
-            self.request_enter_t3()
+            if not self.request_enter_t3():
+                self.game.game_state = SPACE
+
+        elif action == "unlock_t3":
+            self.game.game_state = SPACE
+            if self.game.t7_requirements_met():  # 完成解鎖對話才開放過去房門
+                self.game.complete_event("t7_completed")
+                self.game.complete_event("t3_unlocked")
 
         elif action == "open_anchor_age_verification":
 

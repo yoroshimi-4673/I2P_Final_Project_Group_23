@@ -318,7 +318,7 @@ class DeveloperController:
         self._t0_complete()
         self._power_on()
         self._progress(
-            events=("t7_rubbing_completed", "t7_letter_read", "t7_completed", "t3_unlocked"),
+            events=("t7_rubbing_completed", "t7_letter_read", "t7_fragment_confirmed", "t7_completed", "t3_unlocked"),
             items=("t7_letter", "future_fragment"),
             knowledge=("number_0347", "future_age_14"),
             puzzles=("t7_desk_drawer",),

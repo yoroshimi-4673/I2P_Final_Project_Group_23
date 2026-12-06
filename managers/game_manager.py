@@ -11,6 +11,8 @@ ANCHOR_FRAGMENT_TARGETS = {
     "present_fragment": "present",
     "future_fragment": "future",
 }
+T3_ASH_ITEMS = ("rubbing_paper", "pencil", "t7_letter")
+T7_UNLOCK_MESSAGE = "T+7 已確認。T-3 解鎖。"
 
 
 class GameManager:
@@ -171,6 +173,38 @@ class GameManager:
 
     def has_event(self, event_id):  # 檢查指定重要劇情事件是否已經發生
         return event_id in self.story_events
+
+    def t7_rubbing_is_complete(self):
+        return self.has_event("t7_rubbing_completed") and self.has_knowledge("number_0347")
+
+    def t7_letter_is_read(self):
+        return self.has_event("t7_letter_read") and self.has_knowledge("future_age_14")
+
+    def t7_requirements_met(self):
+        return (  # 已放入凹槽也保留碎片取得資格
+            self.t7_fragment_was_acquired()
+            and self.has_event("t7_fragment_confirmed")
+            and self.t7_rubbing_is_complete()
+            and self.t7_letter_is_read()
+        )
+
+    def t7_fragment_was_acquired(self):
+        return self.is_puzzle_solved("t7_desk_drawer") and (
+            self.has_discovered_item("future_fragment")
+            or self.has_item("future_fragment")
+            or self.scene13_anchor_slots.get("future") == "future_fragment"
+        )
+
+    def chapter2_is_complete(self):
+        return self.chapter >= 3 or self.has_event("chapter_2_completed") or self.current_scene == "chapter_2_end"
+
+    def is_time_door_unlocked(self, target_space):
+        if target_space == "T3":
+            return self.chapter2_is_complete() or (  # 舊解鎖事件仍須通過事實驗證
+                self.has_event("t3_unlocked") and self.t7_requirements_met()
+            )
+        event = {"T0": "t0_unlocked", "T7": "t7_unlocked"}.get(target_space)
+        return event is not None and self.has_event(event)
 
 
     # ======== Chapter ======== #

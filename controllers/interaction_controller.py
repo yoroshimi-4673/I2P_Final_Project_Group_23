@@ -168,9 +168,7 @@ class InteractionController:
 
                 return
 
-            if self.game.has_event(
-                "t7_rubbing_completed"
-            ):
+            if self.game.t7_rubbing_is_complete():
 
                 self.interaction_ui.open_message(
                     "床板上的刻痕已經完成拓印。",
@@ -596,6 +594,8 @@ class InteractionController:
     def finish_interaction_sequence(self):
         """先完成待顯示的獎勵，再處理互動的事後反應。"""
         self.resume_pending_item_notifications()
+        if not self.interaction_ui.is_open() and self.puzzle_completion_stage is None:
+            self.story_manager.check_t7_completion()  # 讀信與獎勵視窗關閉後再銜接
         if (
             self.pending_post_interaction_dialogue is None
             or self.puzzle_completion_stage is not None
@@ -1075,6 +1075,7 @@ class InteractionController:
 
             if self.interaction_ui.mode == "readable":
                 self.interaction_ui.close()
+                self.finish_interaction_sequence()
 
             elif self.interaction_ui.mode == "password":
                 self.interaction_ui.close()
@@ -1091,7 +1092,7 @@ class InteractionController:
         self.interaction_ui.open_readable(item_id)
         if (
             item_data.get("knowledge_reward") == "future_age_14"
-            and not self.game.has_event("t7_letter_read")
+            and not self.game.t7_letter_is_read()
         ):
             self.story_manager.complete_t7_letter()
 
@@ -1682,6 +1683,7 @@ class InteractionController:
 
             if buttons["close"].collidepoint(mouse_pos):
                 self.interaction_ui.close()
+                self.finish_interaction_sequence()
 
         elif mode == "item":
 

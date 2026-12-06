@@ -132,7 +132,7 @@
         ],
         "on_complete": {
             "type": "story_event",
-            "event": "t7_completed"
+            "event": "t7_fragment_confirmed"
         }
     },
     "t7_circuit": {

@@ -4,6 +4,7 @@ from contextlib import redirect_stdout
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from managers.game_manager import GameManager
 from test.test_chapter2_flow import home_function, load_data, pygame
 from ui.game_ui import GameUI
 
@@ -113,26 +114,27 @@ class GameUIAssetTests(unittest.TestCase):
                 self.assertIn("_sidebar_hotbar_top", self.ui.draw_space_hud(self.screen, self.game))
 
     def test_markers_use_type_and_event_without_changing_visibility(self):
-        self.game.current_space = "CH2_CORRIDOR"
+        game = GameManager()
+        game.enter_space("CH2_CORRIDOR")
         markers = self.ui._get_interaction_marker_asset
-        self.assertEqual(markers(self.game, "door_t0"), "markers.locked_door")
-        self.events.add("t0_unlocked")
-        self.assertEqual(markers(self.game, "door_t0"), "markers.passage")
+        self.assertEqual(markers(game, "door_t0"), "markers.locked_door")
+        game.complete_event("t0_unlocked")
+        self.assertEqual(markers(game, "door_t0"), "markers.passage")
         puzzle = next(key for key, obj in self.ui.objects.items() if obj["type"] == "puzzle")
-        self.assertEqual(markers(self.game, puzzle), "markers.mechanism")
-        self.assertEqual(markers(self.game, "ch2_terminal"), "icons.investigate")
+        self.assertEqual(markers(game, puzzle), "markers.mechanism")
+        self.assertEqual(markers(game, "ch2_terminal"), "icons.investigate")
 
         self.layout["spaces"]["CH2_CORRIDOR"]["objects"]["door_t0"]["visible_after_event"] = "visible"
         rect = pygame.Rect(40, 60, 80, 40)
         rects = {"door_t0": rect}
         player = SimpleNamespace(rect=pygame.Rect(300, 300, 10, 10))
         with patch.object(self.ui, "draw_shared_ui_asset", return_value=True) as draw:
-            self.ui.draw_interaction_markers(self.screen, self.game, rects)
-            self.events.add("visible")
-            self.ui.draw_interaction_markers(self.screen, self.game, rects, player, show_all=False)
+            self.ui.draw_interaction_markers(self.screen, game, rects)
+            game.complete_event("visible")
+            self.ui.draw_interaction_markers(self.screen, game, rects, player, show_all=False)
             draw.assert_not_called()
             player.rect.center = rect.center
-            self.ui.draw_interaction_markers(self.screen, self.game, rects, player, show_all=False)
+            self.ui.draw_interaction_markers(self.screen, game, rects, player, show_all=False)
             draw.assert_called_once_with(self.screen, "markers.passage", pygame.Rect(68, 68, 24, 24))
 
     def test_missing_or_corrupt_art_uses_programmatic_button(self):

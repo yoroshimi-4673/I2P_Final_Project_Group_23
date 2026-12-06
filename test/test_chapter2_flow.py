@@ -70,6 +70,15 @@ def prepare_developer_fixture(controller, preset_id):
     getattr(controller, "_" + preset_id)()
 
 
+def record_t7_prerequisites(game):
+    game.solve_puzzle("t7_desk_drawer")
+    game.discover_item("future_fragment")
+    for event in ("t7_fragment_confirmed", "t7_rubbing_completed", "t7_letter_read"):
+        game.complete_event(event)
+    for knowledge in ("number_0347", "future_age_14"):
+        game.learn_knowledge(knowledge)
+
+
 class Chapter2FlowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -126,6 +135,8 @@ class Chapter2FlowTests(unittest.TestCase):
         screen.blit.assert_not_called()
         for count, (event, _) in enumerate(doors, start=1):
             with self.subTest(event=event):
+                if event == "t3_unlocked":
+                    record_t7_prerequisites(self.game)
                 self.game.complete_event(event)
                 screen.blit.reset_mock()
                 self.game_ui.draw_chapter2_guide_arrows(screen, self.game)
@@ -596,7 +607,7 @@ class Chapter2FlowTests(unittest.TestCase):
         self.enter_chapter2_from_chapter1_exit()
         self.play_chapter2_to_anchor()
 
-    def play_chapter2_to_anchor(self):
+    def play_chapter2_to_t7(self):
         g = self.game
         self.expect_dialogue("scene_09_entry")
         self.assertTrue(g.has_event("t0_unlocked"))
@@ -679,6 +690,10 @@ class Chapter2FlowTests(unittest.TestCase):
         self.advance_puzzle_success("t7_circuit")
         self.expect_dialogue("scene_11_entry")
         self.finish()
+
+    def play_chapter2_to_anchor(self):
+        self.play_chapter2_to_t7()
+        g = self.game
         for missing in ("pencil", "rubbing_paper"):
             g.remove_item(missing)
             self.open("t7_broken_bed")
@@ -729,7 +744,7 @@ class Chapter2FlowTests(unittest.TestCase):
         self.assertFalse(g.has_event("t7_completed"))
         self.acknowledge_rewards("future_fragment")
         self.expect_dialogue("scene_11_fragment")
-        self.finish()
+        self.read_current_dialogue()
         self.assertEqual(g.current_space, "T7")
         self.open("t7_exit_door")
         self.click("leave")
@@ -747,6 +762,11 @@ class Chapter2FlowTests(unittest.TestCase):
         for item in ("present_fragment", "future_fragment"):
             self.assertTrue(g.has_item(item))
         self.finish()
+
+        self.play_t3_to_anchor()
+
+    def play_t3_to_anchor(self):
+        g = self.game
         for object_id in ("t3_bed", "t3_wardrobe"):
             self.open(object_id)
             self.assertEqual(self.ui.mode, "container" if object_id == "t3_bed" else "inspectable")
@@ -1193,6 +1213,8 @@ class Chapter2FlowTests(unittest.TestCase):
         self.assertTrue(self.game.has_event("scene_11_entered_once"))
 
         items = ("rubbing_paper", "pencil", "t7_letter")
+        record_t7_prerequisites(self.game)
+        self.game.complete_event("t3_unlocked")
         for item in items:
             self.game.add_item(item)
         self.story.enter_t3()

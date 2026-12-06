@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from managers.game_manager import T3_ASH_ITEMS
 from mechanisms.chapter3.chapter3_mechanisms import Chapter3Mechanisms, ROOMS
 from story.chapter3_story import SNAPSHOT_DICTS, SNAPSHOT_LISTS
 from mechanisms.chapter3.counting_game import CountingGame
@@ -561,6 +562,46 @@ def save_game(
     _write_slot(path, save_data, screenshot_surface)
 
 
+def repair_chapter2_progress(game, session):
+    """修復舊版提前開啟過去房門造成的道具損失。"""
+    if game.chapter2_is_complete():
+        return session
+
+    unlock_events = ("t7_completed", "t3_unlocked")
+    legacy_unlock = any(game.has_event(event) for event in unlock_events)
+    if legacy_unlock and game.t7_fragment_was_acquired():
+        game.complete_event("t7_fragment_confirmed")  # 舊解鎖事件可證明已確認獎勵
+
+    if game.t7_requirements_met():
+        if legacy_unlock:
+            for event in unlock_events:
+                game.complete_event(event)
+        return session
+
+    game.story_events[:] = [event for event in game.story_events if event not in unlock_events]
+    if game.has_event("t3_items_turned_to_ash") and not game.has_event("t3_ash_repair_pending"):
+        recovery_evidence = {
+            "rubbing_paper": not game.t7_rubbing_is_complete() and (
+                game.has_discovered_item("rubbing_paper") or game.is_puzzle_solved("t0_child_safe")),
+            "pencil": not game.t7_rubbing_is_complete() and (
+                game.has_discovered_item("pencil") or game.is_puzzle_solved("t0_bedside_drawer")),
+            "t7_letter": not game.t7_letter_is_read() and game.has_discovered_item("t7_letter"),
+        }
+        for item in T3_ASH_ITEMS:
+            if recovery_evidence[item] and not game.has_item(item):
+                game.add_item(item)  # 僅補回曾合法取得的必要物品
+        game.complete_event("t3_ash_repair_pending")  # 下次合法進房補做化灰流程
+
+    dialogue = session.get("dialogue") or {}
+    if dialogue.get("id") in ("scene_11_fragment", "time_door_T3", "scene_12_warning"):
+        if dialogue.get("id") != "time_door_T3" or dialogue.get("after_action") == "request_t3_from_door":
+            session = dict(session)
+            session.pop("dialogue")  # 移除舊檔排定的過早解鎖對話
+            if game.game_state == DIALOGUE and game.current_space is not None:
+                game.game_state = SPACE
+    return session
+
+
 def load_game(
     game,
     slot,
@@ -650,6 +691,7 @@ def load_game(
         "chapter",
         0
     )
+    session = repair_chapter2_progress(game, save_data.get("session", {}))
 
     game.game_over_reason = save_data.get(
         "game_over_reason",
@@ -772,7 +814,7 @@ def load_game(
     game.session_start = time.time()  # 重新開始計算本次啟動後新增的遊玩時間
 
     if restored_session is not None:
-        restored_session.update(save_data.get("session", {}))
+        restored_session.update(session)
         restored_session["has_player_position"] = all(
             player_data.get(key) is not None for key in ("x", "y")
         )

@@ -1,5 +1,6 @@
 ﻿from math import ceil
 
+from managers.game_manager import T7_UNLOCK_MESSAGE
 from mechanisms.chapter3.chapter3_mechanisms import ROOMS
 from mechanisms.chapter4.echo_branch import ROOMS as ECHO_ROOMS
 
@@ -127,6 +128,8 @@ def terminal_readings(game):
     message = next((item[len(prefix):] for item in knowledge if item.startswith(prefix)), "")
     if not message and scope == "echo" and "T04" in rows:
         message = "錨點重播。時間標記 03:46。"
+    if scope == "two" and message == T7_UNLOCK_MESSAGE and not game.is_time_door_unlocked("T3"):
+        message = ""  # 隱藏舊檔過早解鎖的終端機訊息
     if message:
         rows["S09"] = message
     return rows
