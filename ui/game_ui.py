@@ -10,6 +10,7 @@ from mechanisms.chapter4.day_cycle import ACTIVITIES, WARD, ward_target_availabl
 from mechanisms.chapter4.lab_investigation import CROSSROADS, LAB_SPACE, PALM, lab_target_available
 from ui.time_link_ui import TimeLinkUI
 from ui.choice_renderer import draw_story_choices
+from ui.frame_renderer import FrameRenderer
 from ui.story_dialogue_box import StoryDialogueBox
 from ui.terminal_panel import TerminalPanel
 from managers.ending_manager import ENDINGS
@@ -49,6 +50,7 @@ class GameUI:
 
         self._missing_shared_assets = set()
         self.image_cache = {}  # 快取已載入圖片避免每幀重讀
+        self.space_hud_frames = FrameRenderer()  # 快取探索介面外框的縮放結果
 
         self.base_width = ui_layout["base_resolution"]["width"]
         self.base_height = ui_layout["base_resolution"]["height"]
@@ -1644,6 +1646,22 @@ class GameUI:
             pygame.draw.line(viewport_surface, (155, 240, 200), (cx - 8, cy), (cx + 8, cy), 1)
             pygame.draw.line(viewport_surface, (155, 240, 200), (cx, cy - 8), (cx, cy + 8), 1)
 
+    def _draw_space_hud_frame(self, screen, name, rect):
+        config = self.ui_layout.get("space_hud_frames", {}).get(name)
+        if config is None:
+            return False
+
+        path, _ = self._get_shared_ui_asset(f"frames.{name}", "normal", "normal", 255)
+        display = config["display"]
+        if name == "game_viewport":
+            # 將透明開口對準原有探索畫布
+            left, top, right, bottom = display
+            rect = pygame.Rect(rect.x - left, rect.y - top,
+                               rect.width + left + right, rect.height + top + bottom)
+        return self.space_hud_frames.draw_nine_slice(
+            screen, self.load_image(path), rect, config["source"], display
+        )
+
     def draw_space_hud(
         self,
         screen,
@@ -1715,7 +1733,10 @@ class GameUI:
         # 2. 第二層場景標題列
         sub_rect = pygame.Rect(margin, topbar_h + 6, sw - margin * 2, subbar_h - 6)
         pygame.draw.rect(screen, (18, 28, 30), sub_rect, border_radius=3)
-        pygame.draw.rect(screen, (62, 88, 86), sub_rect, width=1, border_radius=3)
+        # 透明長框先於場景文字與按鈕合成
+        framed_header = self._draw_space_hud_frame(screen, "chapter_header", sub_rect)
+        if not framed_header:
+            pygame.draw.rect(screen, (62, 88, 86), sub_rect, width=1, border_radius=3)
 
         current_level = self.levels.get(game.current_space, {})
         space_hud = self._get_space_hud_metadata(game.current_space)
@@ -1735,8 +1756,9 @@ class GameUI:
         room_surf = pygame.font.SysFont("microsoftjhenghei", 20, bold=True).render(
             room_title, True, (240, 246, 244)
         )
-        screen.blit(chap_surf, (badge.right + 10, sub_rect.y + 5))
-        screen.blit(room_surf, (badge.right + 10, sub_rect.y + 20))
+        title_y = sub_rect.y + (2 if framed_header else 5)  # 上移標題避免碰到長框下緣
+        screen.blit(chap_surf, (badge.right + 10, title_y))
+        screen.blit(room_surf, (badge.right + 10, title_y + 15))
 
         sub_btn_h = 30
         sub_btn_y = sub_rect.centery - sub_btn_h // 2
@@ -1775,12 +1797,16 @@ class GameUI:
 
         # 3. 左側遊戲視窗邊框
         vp_rect = self.get_space_viewport_rect(screen)
-        pygame.draw.rect(screen, (68, 96, 94), vp_rect.inflate(4, 4), width=2, border_radius=3)
+        # 地圖完成後只在畫布外側繪框
+        if not self._draw_space_hud_frame(screen, "game_viewport", vp_rect):
+            pygame.draw.rect(screen, (68, 96, 94), vp_rect.inflate(4, 4), width=2, border_radius=3)
 
         # 4. 右側資訊面板
         sb_rect = self.get_sidebar_rect(screen)
         pygame.draw.rect(screen, (18, 27, 29), sb_rect, border_radius=4)
-        pygame.draw.rect(screen, (64, 92, 90), sb_rect, width=1, border_radius=4)
+        # 側欄底色透過新框保留文字對比
+        if not self._draw_space_hud_frame(screen, "right_sidebar", sb_rect):
+            pygame.draw.rect(screen, (64, 92, 90), sb_rect, width=1, border_radius=4)
 
         compact = show_terminal and sh <= 600
         pad = 12 if compact else 14

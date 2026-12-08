@@ -400,7 +400,7 @@ class InteractionController:
             return
 
     def show_dialogue_item_notification(self, display_id):
-        """沿用道具通知顯示劇情中的物品變化。"""
+        """用現有道具資料顯示通知。"""
         item = self.interaction_ui.objects[display_id]
         self.interaction_ui.notification = {
             "item_id": display_id,
@@ -1134,7 +1134,9 @@ class InteractionController:
                 action = self.interaction_ui.result["action"]
                 if self.game.chapter3_mechanisms.operate(self.game, obj, action):
                     if obj == "d_tank":
-                        self.interaction_ui.open_object("d_handle")
+                        # 沿用取得通知顯示已入袋的把手
+                        self.interaction_ui.current_object_id = "d_handle"
+                        return self.show_dialogue_item_notification("d_handle")
                     elif obj == "d_white_door":
                         self.interaction_ui.close()
                         self.story_manager.chapter3.start_front_room()

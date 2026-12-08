@@ -128,7 +128,10 @@
             "button": "assets/素材庫/UI/UI框/按鍵框.png",
             "console": "assets/素材庫/UI/UI框/控制台框.png",
             "warning": "assets/素材庫/UI/UI框/警告框.png",
-            "data_card": "assets/素材庫/UI/UI框/讀取資料卡.png"
+            "data_card": "assets/素材庫/UI/UI框/讀取資料卡.png",
+            "chapter_header": "assets/素材庫/UI/UI框/01_章節標題長框.png",
+            "game_viewport": "assets/素材庫/UI/UI框/02_遊戲畫面框.png",
+            "right_sidebar": "assets/素材庫/UI/UI框/03_右側資訊欄框.png"
         },
         "icons": {
             "gm": "assets/素材庫/UI/UI圖示/GM跳關_準星.png",
@@ -180,6 +183,11 @@
             "passage": "assets/素材庫/UI/互動標記_裂隙.png",
             "locked_door": "assets/素材庫/UI/互動標記_鎖住的門.png"
         }
+    },
+    "space_hud_frames": {
+        "chapter_header": {"source": [20, 20, 20, 20], "display": [10, 10, 10, 10]},
+        "game_viewport": {"source": [28, 28, 28, 28], "display": [8, 8, 8, 8]},
+        "right_sidebar": {"source": [20, 20, 20, 20], "display": [10, 10, 10, 10]}
     },
     "chapter2_password_digit_sprites": {
         "reference_size": [

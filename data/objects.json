@@ -864,7 +864,8 @@
     "d_handle": {
         "name": "金屬把手",
         "type": "item",
-        "description": "從 D2 的水槽底找到的把手。尺寸正好合乎 D1 的水龍頭。"
+        "description": "從 D2 的水槽底找到的把手。尺寸正好合乎 D1 的水龍頭。",
+        "ui_asset": "assets/素材庫/第三章/金屬把手.png"
     },
     "d2_cabinet": {
         "name": "配電櫃裂隙",
