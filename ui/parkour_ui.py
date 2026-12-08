@@ -1,6 +1,7 @@
+from pathlib import Path
 import pygame
 
-from mechanisms.chapter4.parkour_manager import PHYSICS
+from mechanisms.chapter4.parkour_manager import PHYSICS, SECTIONS
 
 
 PAPER_LABELS = {"closed": "紙頁收起", "moving": "紙頁開合中", "flat": "紙頁完全平放"}
@@ -10,44 +11,238 @@ class ParkourUI:
     def __init__(self, game_ui):
         self.game_ui = game_ui
         self.surface = pygame.Surface((PHYSICS["width"], PHYSICS["height"]))
+        self.project_root = Path(__file__).resolve().parent.parent
+
+        # 載入三段關卡的動畫影格，並自動修補底圖中預繪的靜止主角
+        self._section_frames = {
+            0: self._load_sequence(
+                "assets/素材庫/第四章/追上回音/動畫影格/平台逐次亮起",
+                target_width=SECTIONS[0]["length"],
+                target_height=PHYSICS["height"],
+                patch_src_ratio=(0.145, 0.56, 0.055, 0.195),
+                patch_dst_ratio=(0.092, 0.56),
+            ),
+            1: self._load_sequence(
+                "assets/素材庫/第四章/追上回音/動畫影格/警告燈與推車",
+                target_width=SECTIONS[1]["length"],
+                target_height=PHYSICS["height"],
+                patch_src_ratio=(0.405, 0.58, 0.042, 0.175),
+                patch_dst_ratio=(0.295, 0.58),
+            ),
+            2: self._load_sequence(
+                "assets/素材庫/第四章/追上回音/動畫影格/第六頁攤開與收合",
+                target_width=SECTIONS[2]["length"],
+                target_height=PHYSICS["height"],
+                patch_src_ratio=(0.165, 0.57, 0.052, 0.19),
+                patch_dst_ratio=(0.218, 0.57),
+            ),
+        }
+        self._char_animations = self._load_character_animations()
+
+    def _load_sequence(
+        self,
+        rel_dir,
+        target_width,
+        target_height,
+        patch_src_ratio=None,
+        patch_dst_ratio=None,
+    ):
+        folder = self.project_root / rel_dir
+        if not folder.exists():
+            return []
+        frames = []
+        for path in sorted(folder.glob("影格_*.png")):
+            rel_path = str(path.relative_to(self.project_root)).replace("\\", "/")
+            img = self.game_ui.load_image(rel_path)
+            if img is not None:
+                scaled = pygame.transform.smoothscale(img, (target_width, target_height))
+                if patch_src_ratio and patch_dst_ratio:
+                    w, h = scaled.get_size()
+                    sx, sy, sw, sh = patch_src_ratio
+                    dx, dy = patch_dst_ratio
+                    src_rect = pygame.Rect(int(w * sx), int(h * sy), int(w * sw), int(h * sh))
+                    dst_pos = (int(w * dx), int(h * dy))
+                    scaled.blit(scaled.subsurface(src_rect).copy(), dst_pos)
+                frames.append(scaled)
+        return frames
+
+    def _load_character_animations(self):
+        """與 player.py 完全一致的 4x4 精靈圖切割（col 1 向右、col 3 向左）。"""
+        sheet = self.game_ui.load_image("assets/素材庫/角色/main_character.png")
+        if sheet is None:
+            return {}
+        cols, rows = 4, 4
+        w, h = sheet.get_size()
+        if w < cols or h < rows or w % cols or h % rows:
+            return {}
+        fw, fh = w // cols, h // rows
+        animations = {col: [] for col in range(cols)}
+        for col in range(cols):
+            for row in range(rows):
+                rect = pygame.Rect(col * fw, row * fh, fw, fh)
+                animations[col].append(sheet.subsurface(rect).copy())
+        return animations
+
+    def _get_section_background(self, run):
+        frames = self._section_frames.get(run.section, [])
+        if not frames:
+            return None
+        total = len(frames)
+
+        # 第 1 關：依平台逐次亮起進度切換影格（000~003 亮1段、004~006 亮2段、007 全亮）
+        if run.section == 0:
+            solid_count = sum(1 for _, state in run.platforms() if state == "solid")
+            tick = int(run.time * 6)
+            if solid_count <= 1:
+                idx = tick % min(4, total)
+            elif solid_count == 2 and total >= 7:
+                idx = 4 + (tick % 3)
+            else:
+                idx = total - 1
+            return frames[min(idx, total - 1)]
+
+        # 第 2 關：依護理推車週期切換警告燈（000~002）、輪影（003~006）、推車滑行（007~016）
+        if run.section == 1:
+            cart = run.level.get("cart")
+            if not cart:
+                return frames[0]
+            cycle = run.time % cart["period"]
+            if cycle < 1.1:
+                idx = int((cycle / 1.1) * 3)
+            elif cycle < cart["start"]:
+                idx = 3 + int(((cycle - 1.1) / max(0.01, cart["start"] - 1.1)) * 4)
+            elif cycle <= cart["end"]:
+                idx = 7 + int(((cycle - cart["start"]) / max(0.01, cart["end"] - cart["start"])) * 9)
+            else:
+                idx = total - 1
+            return frames[min(max(0, idx), total - 1)]
+
+        # 第 3 關：依第六頁開合週期切換 000~018 影格（006~014 為完全平放可通行）
+        if run.section == 2:
+            paper = run.level.get("paper")
+            if not paper:
+                return frames[0]
+            cycle = run.time % paper["period"]
+            idx = int((cycle / paper["period"]) * total)
+            return frames[min(max(0, idx), total - 1)]
+
+        return None
+
+    def _draw_player(self, canvas, run, body_rect):
+        if not self._char_animations:
+            pygame.draw.rect(canvas, (223, 239, 249), body_rect, border_radius=4)
+            return
+
+        col = 3 if run.vx < -5 else 1
+        frames = self._char_animations[col]
+
+        if not run.grounded:
+            frame_idx = 1
+        elif abs(run.vx) > 5:
+            frame_idx = 1 if int(run.time * 8) % 2 == 0 else 3
+        else:
+            frame_idx = 0
+        frame = frames[frame_idx % len(frames)]
+
+        # 滑行時壓低高度以通過鐵捲簾，不旋轉角色
+        draw_h = max(
+            body_rect.height + (2 if run.sliding else 14),
+            int(body_rect.height * (1.05 if run.sliding else 1.38)),
+        )
+        ratio = draw_h / max(1, frame.get_height())
+        draw_w = max(1, int(frame.get_width() * ratio))
+        sprite = pygame.transform.scale(frame, (draw_w, draw_h))
+        sprite_rect = sprite.get_rect(midbottom=(body_rect.centerx, body_rect.bottom + 2))
+        canvas.blit(sprite, sprite_rect)
+
+    def _write_shadow(self, text, at, *, large=False, color=(240, 246, 244)):
+        font = self.game_ui.font_large if large else self.game_ui.font_small
+        shadow = font.render(text, True, (10, 16, 22))
+        fg = font.render(text, True, color)
+        self.surface.blit(shadow, (at[0] + 1, at[1] + 1))
+        self.surface.blit(fg, at)
 
     def draw(self, screen, run):
         canvas = self.surface
-        canvas.fill((16, 27, 44))
         camera = run.camera
+        bg_frame = self._get_section_background(run)
+        if bg_frame is not None:
+            canvas.blit(bg_frame, (-round(camera), 0))
+        else:
+            canvas.fill((16, 27, 44))
 
         def display_rect(rect):
             return pygame.Rect(round(rect.x - camera), round(rect.y), round(rect.w), round(rect.h))
 
+        # 1. 平台與第六頁狀態微光導引（不遮蓋背景美術）
         for rect, state in run.platforms():
-            if state in ("solid", "flat"):
-                pygame.draw.rect(canvas, (159, 212, 198) if state == "flat" else (79, 130, 142),
-                                 display_rect(rect))
-            elif state in ("warning", "moving"):
-                pygame.draw.rect(canvas, (245, 213, 156), display_rect(rect), 2)
-        for label, rect in run.hazards().items():
-            area = display_rect(rect)
-            pygame.draw.rect(canvas, (162, 93, 91), area)
-            self._write(label, (area.x + 4, area.y + 3))
-        goal = run.level["goal"] - camera
-        pygame.draw.line(canvas, (180, 236, 176), (goal, 218), (goal, PHYSICS["ground"]), 2)
-        self._write("錨點", (goal + 4, 224))
-        pygame.draw.rect(canvas, (223, 239, 249), display_rect(run.body()))
+            d_rect = display_rect(rect)
+            if bg_frame is not None:
+                if run.section == 0:
+                    if state == "solid":
+                        pygame.draw.line(canvas, (175, 240, 210), (d_rect.left, d_rect.top), (d_rect.left, d_rect.top + 8), 2)
+                        pygame.draw.line(canvas, (175, 240, 210), (d_rect.right - 1, d_rect.top), (d_rect.right - 1, d_rect.top + 8), 2)
+                    elif state == "warning":
+                        pygame.draw.rect(canvas, (245, 220, 160), d_rect, 1)
+                elif run.section == 2 and state in ("flat", "moving"):
+                    color = (155, 240, 195) if state == "flat" else (245, 210, 145)
+                    pygame.draw.line(canvas, color, d_rect.topleft, d_rect.topright, 2)
+                continue
 
-        self._write(f"追上回音 · {run.section + 1}/3 · {run.level['name']}", (20, 12), large=True)
-        self._write("A/D 或 ←/→ 移動   Space 跳躍   S/↓ 滑行   Esc 設定", (20, 48))
-        self._write(run.message or run.level["hint"], (20, 352))
-        self._write(f"本段失敗 {run.failures[run.section]} 次", (20, 375))
+            if state in ("solid", "flat"):
+                pygame.draw.rect(
+                    canvas,
+                    (159, 212, 198) if state == "flat" else (79, 130, 142),
+                    d_rect,
+                    border_radius=3,
+                )
+            elif state in ("warning", "moving"):
+                pygame.draw.rect(canvas, (245, 213, 156), d_rect, 2, border_radius=3)
+
+        # 2. 有影格底圖時不畫實心紅塊，僅在無底圖時顯示備援方塊
+        if bg_frame is None:
+            for label, rect in run.hazards().items():
+                area = display_rect(rect)
+                pygame.draw.rect(canvas, (162, 93, 91), area, border_radius=3)
+                self._write_shadow(label, (area.x + 4, area.y + 3))
+
+        # 3. 終點位置金色光柱提示
+        goal = round(run.level["goal"] - camera)
+        beam = pygame.Surface((6, PHYSICS["ground"] - 210), pygame.SRCALPHA)
+        beam.fill((255, 225, 145, 105))
+        canvas.blit(beam, (goal - 3, 210))
+
+        # 4. 繪製主角
+        self._draw_player(canvas, run, display_rect(run.body()))
+
+        # 5. 頂部與底部 HUD 提示
+        top_bar = pygame.Surface((PHYSICS["width"], 72), pygame.SRCALPHA)
+        top_bar.fill((10, 18, 26, 155))
+        canvas.blit(top_bar, (0, 0))
+
+        self._write_shadow(f"追上回音 · {run.section + 1}/3 · {run.level['name']}", (20, 10), large=True)
+        self._write_shadow("A/D 或 ←/→ 移動   Space 跳躍   S/↓ 滑行   Esc 設定", (20, 46))
+
         status = PAPER_LABELS.get(run.paper_state()) or run.cart_warning()
         if run.preview_remaining > 0:
             status = "觀察一次紙頁開合 · " + status
         if status:
-            self._write(status, (20, 74))
+            self._write_shadow(status, (20, 76), color=(255, 225, 145))
+
+        bottom_bar = pygame.Surface((PHYSICS["width"], 56), pygame.SRCALPHA)
+        bottom_bar.fill((10, 18, 26, 165))
+        canvas.blit(bottom_bar, (0, PHYSICS["height"] - 56))
+        self._write_shadow(run.message or run.level["hint"], (20, PHYSICS["height"] - 48))
+        self._write_shadow(
+            f"本段失敗 {run.failures[run.section]} 次",
+            (20, PHYSICS["height"] - 25),
+            color=(255, 175, 175) if run.failures[run.section] > 0 else (200, 220, 215),
+        )
+
         # 畫布縮放不回寫任何世界座標
         screen.fill((10, 15, 24))
         target = self.game_ui.get_fitted_image_rect(canvas, screen.get_rect())
         screen.blit(pygame.transform.smoothscale(canvas, target.size), target)
 
     def _write(self, text, at, *, large=False):
-        font = self.game_ui.font_large if large else self.game_ui.font_small
-        self.surface.blit(font.render(text, True, (235, 242, 239)), at)
+        self._write_shadow(text, at, large=large)

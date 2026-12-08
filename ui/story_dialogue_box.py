@@ -159,8 +159,7 @@ class StoryDialogueBox:
         progress = f"{dialogue.current_index + 1} / {len(dialogue.lines)}"
         if start or end < len(text):
             progress += "  ·  分頁"
-        rect = pygame.Rect(0, footer.top, round(58 * scale), footer.height)
-        rect.right = footer.right
+        right_edge = footer.right
         buttons = {}
         actions = [("continue", "繼續", ready)]
         if dialogue.dialogue_id == "intro":
@@ -168,8 +167,9 @@ class StoryDialogueBox:
         elif dialogue.dialogue_id == "scene_09_entry":  # 僅走廊開場字幕可整段略過
             actions.append(("skip", "略過", True))
         for action, label, enabled in actions:
-            rect.width = round((65 if action == "continue" else 84) * scale)
-            frame_rect = rect.copy()
+            btn_w = round((72 if action == "continue" else 92) * scale)
+            frame_rect = pygame.Rect(0, footer.top, btn_w, footer.height)
+            frame_rect.right = right_edge
             if not self.draw_frame(screen, "button", frame_rect, scale):
                 pygame.draw.rect(screen, (40, 63, 67), frame_rect, border_radius=4)
             color = (246, 250, 248) if enabled else (141, 160, 161)
@@ -179,7 +179,7 @@ class StoryDialogueBox:
                 buttons[action] = frame_rect
                 if frame_rect.collidepoint(mouse_pos):
                     pygame.draw.rect(screen, (162, 235, 215), frame_rect, 1, border_radius=4)
-            rect.right = frame_rect.left - round(5 * scale)
+            right_edge = frame_rect.left - round(10 * scale)
         count = small.render(progress, True, (205, 224, 226))
-        screen.blit(count, count.get_rect(midright=(rect.right - round(5 * scale), footer.centery)))
+        screen.blit(count, count.get_rect(midright=(right_edge - round(4 * scale), footer.centery)))
         return buttons

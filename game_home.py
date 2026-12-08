@@ -874,6 +874,8 @@ flicker_elapsed = None
 gm_skip_buttons = {}
 ending_codex_buttons = {}
 ending_codex_selection = None
+ending_codex_return_screen = None
+ending_codex_from_settings = False
 observation_menu_elapsed = 0.0
 OBSERVATION_MENU_CUE = pygame.event.custom_type()
 
@@ -1921,6 +1923,10 @@ while running:
                 if event.key == pygame.K_ESCAPE:
                     if ui_screen == UI_ENDING_CODEX and ending_codex_selection:
                         ending_codex_selection = None
+                    elif ui_screen == UI_ENDING_CODEX and ending_codex_from_settings:
+                        ui_screen = ending_codex_return_screen or UI_MENU
+                        ui_overlay = "settings"
+                        ending_codex_from_settings = False
                     else:
                         ui_screen = UI_MENU
                 continue
@@ -2557,7 +2563,7 @@ while running:
                 mouse_pos=mouse_pos,
                 sound_enabled=(settings_controller.volume > 0),
                 show_markers=show_interaction_markers,
-                show_terminal=game.game_state == SPACE or dialogue_has_hud,
+                show_terminal=False,
                 terminal_dt=dt,
             )
 
@@ -2728,9 +2734,11 @@ while running:
 
             elif result == "open_codex":
 
-                open_codex(
-                    from_settings=True
-                )
+                ending_codex_selection = None
+                ending_codex_return_screen = ui_screen
+                ending_codex_from_settings = True
+                ui_screen = UI_ENDING_CODEX
+                ui_overlay = None
 
             elif result == "go_menu":
 
@@ -2821,6 +2829,10 @@ while running:
             if ending_codex_buttons.get("back") and ending_codex_buttons["back"].collidepoint(mouse_pos):
                 if ending_codex_selection:
                     ending_codex_selection = None
+                elif ending_codex_from_settings:
+                    ui_screen = ending_codex_return_screen or UI_MENU
+                    ui_overlay = "settings"
+                    ending_codex_from_settings = False
                 else:
                     ui_screen = UI_MENU
             else:
