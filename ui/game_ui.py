@@ -1403,7 +1403,7 @@ class GameUI:
     def get_space_viewport_rect_for_size(self, window_size):
         available = self.get_space_available_rect(window_size).clip(pygame.Rect((0, 0), window_size))
         units = min(available.width // 4, available.height // 3)
-        # 整數單位保持畫布精確四比三，周圍留出 14px 給外框不遮擋畫面
+        # 以整數比例維持原有四比三畫布尺寸
         viewport = pygame.Rect(0, 0, units * 4, units * 3)
         viewport.center = available.center
         return viewport

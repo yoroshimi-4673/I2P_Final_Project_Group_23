@@ -112,10 +112,11 @@ class HudFrameIntegrationTests(unittest.TestCase):
                 console = self.fixture.layout["shared_ui_assets"]["frames"]["console"]
                 self.assertIn(self.ui.load_image(console), [key[0] for key in self.ui.terminal_panel.frames.cache])
                 if size == (800, 600):
+                    # 固定人工驗收後的按鈕命中範圍
                     self.assertEqual(
                         {key: tuple(buttons[key]) for key in ("sound", "settings", "toggle_markers", "codex")},
-                        {"sound": (596, 10, 100, 28), "settings": (704, 10, 80, 28),
-                         "toggle_markers": (538, 61, 124, 30), "codex": (672, 61, 104, 30)},
+                        {"sound": (536, 7, 134, 38), "settings": (678, 7, 106, 38),
+                         "toggle_markers": (516, 59, 134, 34), "codex": (660, 59, 116, 34)},
                     )
 
     def test_existing_render_gate_controls_all_three_frames(self):

@@ -488,12 +488,29 @@ class SaveSlotTests(unittest.TestCase):
         for size in ((640, 480), (800, 600), (1024, 768)):
             with self.subTest(size=size):
                 screen = pygame.display.set_mode(size)
+                self.assertEqual(controller.focused_slot, 2)
                 buttons = view.draw(screen, (0, 0), controller)
-                buttons = view.draw(screen, buttons[3].center, controller)
+                mouse = buttons[3].center
+                self.assertEqual(view.draw(screen, mouse, controller), buttons)
                 self.assertEqual(controller.focused_slot, 2)
                 self.assertTrue(all(screen.get_rect().contains(rect) for rect in buttons.values()))
                 self.assertLess(buttons[3].bottom, gui.scale_y(screen, 544))
-                self.assertEqual(screen.get_at((buttons[2].x + 5, buttons[2].centery))[:3], view.FOCUS)
-                self.assertNotEqual(screen.get_at((buttons[3].x + 5, buttons[3].centery))[:3], view.FOCUS)
-        controller.activate(3)
+                # 固定滑鼠位置比較同一列焦點外觀
+                row = buttons[2]
+                focused = pygame.image.tobytes(screen.subsurface(row), "RGB")
+                controller.handle_navigation("down")
+                self.assertEqual(controller.focused_slot, 3)
+                self.assertEqual(view.draw(screen, mouse, controller), buttons)
+                self.assertNotEqual(pygame.image.tobytes(screen.subsurface(row), "RGB"), focused)
+                controller.handle_navigation("up")
+                self.assertEqual(view.draw(screen, mouse, controller), buttons)
+                self.assertEqual(pygame.image.tobytes(screen.subsurface(row), "RGB"), focused)
+
+        # 分別驗證鍵盤確認與滑鼠確認
+        controller.handle_navigation("enter")
+        self.assertEqual((controller.mode, controller.selected_slot), ("confirm", 2))
+        self.assertEqual(controller.handle_navigation("enter"), ("load", 2))
+        controller.open_slots("load")
+        controller.handle_click(3)
         self.assertEqual((controller.focused_slot, controller.selected_slot), (3, 3))
+        self.assertEqual(controller.handle_click("yes"), ("new", 3))

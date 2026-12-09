@@ -70,17 +70,30 @@ class GameUIAssetTests(unittest.TestCase):
         self.assertEqual(canvas.get_at(hitbox.center), selected)
 
     def test_hud_states_and_clicks_use_existing_rectangles(self):
-        with patch.object(self.ui, "draw_shared_ui_asset", wraps=self.ui.draw_shared_ui_asset) as art:
+        # 核對分層按鈕的文字顏色與命中範圍
+        with patch.object(self.ui, "_draw_layered_button", wraps=self.ui._draw_layered_button) as draw:
             buttons = self.ui.draw_space_hud(self.screen, self.game, sound_enabled=False, show_markers=False)
-            art.assert_any_call(self.screen, "buttons.sound", buttons["sound"], state="muted")
-            art.assert_any_call(self.screen, "buttons.settings", buttons["settings"])
-            art.assert_any_call(self.screen, "buttons.codex", buttons["codex"])
-            art.assert_any_call(self.screen, "buttons.toggle_markers", buttons["toggle_markers"],
-                                state="normal", fallback_state="selected", opacity=145)
+            self.assertEqual(
+                [(call.args, call.kwargs.get("text_color")) for call in draw.call_args_list],
+                [
+                    ((self.screen, "音效關閉", buttons["sound"]), (175, 185, 185)),
+                    ((self.screen, "設定", buttons["settings"]), None),
+                    ((self.screen, "互動標記", buttons["toggle_markers"]), (135, 150, 150)),
+                    ((self.screen, "道具圖鑑", buttons["codex"]), None),
+                ],
+            )
             self.assertEqual(buttons["settings"], self.ui.get_settings_button_rect(self.screen))
-        with patch.object(self.ui, "_draw_framed_hud_button", wraps=self.ui._draw_framed_hud_button) as frame:
+            draw.reset_mock()
             self.assertEqual(buttons, self.ui.draw_space_hud(self.screen, self.game))
-            frame.assert_called_once_with(self.screen, "音效開啟", buttons["sound"], icon="icons.sound", hovered=False)
+            self.assertEqual(
+                [(call.args, call.kwargs.get("text_color")) for call in draw.call_args_list],
+                [
+                    ((self.screen, "音效開啟", buttons["sound"]), (175, 238, 205)),
+                    ((self.screen, "設定", buttons["settings"]), None),
+                    ((self.screen, "互動標記", buttons["toggle_markers"]), (185, 250, 218)),
+                    ((self.screen, "道具圖鑑", buttons["codex"]), None),
+                ],
+            )
 
         hotbar = self.ui.draw_hotbar(self.screen, self.game, 0, 0, (0, 0))
         self.assertEqual(len(hotbar["slots"]), 5)
@@ -95,7 +108,9 @@ class GameUIAssetTests(unittest.TestCase):
         }
         click = home_function("handle_exploration_click", namespace)
         for rect in (buttons["sound"], buttons["toggle_markers"], buttons["codex"], hotbar["inspect"]):
-            click(rect.center, self.screen, [], [], {}, {}, hotbar, False)
+            # 以滑鼠事件座標呼叫探索點擊處理
+            event = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=rect.center)
+            click(event.pos, self.screen, [], [], {}, {}, hotbar, False)
         self.assertEqual(settings.volume, 0)
         self.assertFalse(namespace["show_interaction_markers"])
         open_codex.assert_called_once_with(from_settings=False)
@@ -138,23 +153,55 @@ class GameUIAssetTests(unittest.TestCase):
             draw.assert_called_once_with(self.screen, "markers.passage", pygame.Rect(68, 68, 24, 24))
 
     def test_missing_or_corrupt_art_uses_programmatic_button(self):
-        assets = self.layout["shared_ui_assets"]
-        settings_path = assets["buttons"]["settings"]
-        assets["buttons"]["codex"] = "missing_hud_asset.png"
+        frame_path = self.ui.project_root / "assets/素材庫/UI/UI框/按鍵框.png"
+        icon_path = self.ui.project_root / "assets/素材庫/UI/UI圖示/設定.png"
+        baseline = self.ui.draw_space_hud(self.screen, self.game)
+        frame_type = type(frame_path)
+        exists = frame_type.exists
         load = pygame.image.load
+        font = self.ui.font_small
 
-        def mock_load(path):
-            if path == str(self.ui.project_root / settings_path):
-                raise pygame.error("invalid PNG")
-            return load(path)
+        for frame_state in ("missing", "corrupt", "intact"):
+            with self.subTest(frame=frame_state):
+                # 隔離原圖及裁切圖的載入快取
+                def asset_exists(path):
+                    return path != icon_path and not (frame_state == "missing" and path == frame_path) and exists(path)
 
-        with redirect_stdout(io.StringIO()) as diagnostics:
-            with patch.object(pygame.image, "load", side_effect=mock_load):
-                with patch.object(self.ui, "_draw_styled_menu_button") as fallback:
+                def load_asset(path):
+                    if frame_state == "corrupt" and path == str(frame_path):
+                        raise pygame.error("invalid PNG")
+                    return load(path)
+
+                # 保持文字尺寸並以透明版本比對
+                def render(label, antialias, color):
+                    image = font.render(label, antialias, color)
+                    if label == "設定":
+                        return pygame.Surface(image.get_size(), pygame.SRCALPHA)
+                    return image
+
+                with (
+                    patch.object(self.ui, "image_cache", {}),
+                    patch.object(frame_type, "exists", asset_exists),
+                    patch.object(pygame.image, "load", side_effect=load_asset),
+                    redirect_stdout(io.StringIO()) as diagnostics,
+                ):
                     buttons = self.ui.draw_space_hud(self.screen, self.game)
-                    self.assertEqual(
-                        [call.args[1:3] for call in fallback.call_args_list],
-                        [("設定", buttons["settings"]), ("道具圖鑑", buttons["codex"])],
-                    )
-        self.assertIn("圖片載入失敗", diagnostics.getvalue())
-        self.assertIn("找不到圖片", diagnostics.getvalue())
+                    blank = pygame.Surface(self.screen.get_size())
+                    with patch.object(self.ui, "font_small", Mock(wraps=font, render=render)):
+                        self.ui.draw_space_hud(blank, self.game)
+
+                self.assertEqual(buttons, baseline)
+                self.assertTrue(any("找不到圖片" in line and str(icon_path) in line
+                                    for line in diagnostics.getvalue().splitlines()))
+                rect = buttons["settings"]
+                self.assertNotEqual(
+                    pygame.image.tobytes(self.screen.subsurface(rect), "RGB"),
+                    pygame.image.tobytes(blank.subsurface(rect), "RGB"),
+                )
+                if frame_state != "intact":
+                    # 取樣遠離文字和圓角的底色邊框
+                    self.assertEqual(self.screen.get_at((rect.x + 5, rect.centery))[:3], (24, 38, 38))
+                    self.assertEqual(self.screen.get_at((rect.x, rect.centery))[:3], (75, 105, 102))
+                    message = "找不到圖片" if frame_state == "missing" else "圖片載入失敗"
+                    self.assertTrue(any(message in line and str(frame_path) in line
+                                        for line in diagnostics.getvalue().splitlines()))

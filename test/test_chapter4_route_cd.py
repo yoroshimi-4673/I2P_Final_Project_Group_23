@@ -246,9 +246,14 @@ class Chapter4RouteCDTests(unittest.TestCase):
             self.game.unlocked_endings = {"tomorrow", "first_day", "one_hundred_one", "world_zero"}
             self.assertEqual(set(ui.draw_ending_codex_screen(screen, self.game, (-1, -1))),
                              {"back", *self.game.unlocked_endings})
-            with patch.object(ui, "_draw_styled_menu_button", wraps=ui._draw_styled_menu_button) as draw:
-                ui.draw_main_menu(screen, (-1, -1), observation=True)
-                self.assertIn("開始觀測", [call.args[1] for call in draw.call_args_list])
+            # 核對觀測按鈕的繪製與點擊範圍
+            with patch.object(ui, "_draw_layered_button", wraps=ui._draw_layered_button) as draw:
+                menu = ui.draw_main_menu(screen, (-1, -1), observation=True)
+                self.assertEqual(
+                    [call.args for call in draw.call_args_list if call.args[1] == "開始觀測"],
+                    [(screen, "開始觀測", menu["start"])],
+                )
+                self.assertTrue(screen.get_rect().contains(menu["start"]))
             self.dev.select_category("Chapter 4 Final")
             gm = ui.draw_gm_skip_screen(screen, (-1, -1), 8)
             f8 = DeveloperUI(ui).draw(screen, (-1, -1), self.dev, self.game, False)
