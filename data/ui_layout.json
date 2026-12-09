@@ -934,6 +934,14 @@
                     "y": 176,
                     "width": 28,
                     "height": 75
+                },
+                "e2_exit_past_interaction": {
+                    "interaction_object": "e2_exit_past",
+                    "x": 400,
+                    "y": 490,
+                    "width": 0,
+                    "height": 0,
+                    "interaction_bounds": {"x": 385, "y": 430, "width": 70, "height": 90}
                 }
             },
             "objects": {
@@ -1037,7 +1045,8 @@
                     "width": 40,
                     "height": 30,
                     "render_mode": "background",
-                    "label": "回白色通道"
+                    "label": "回白色通道",
+                    "interaction_polygon": [[385, 430], [455, 430], [445, 520], [395, 520]]
                 }
             },
             "entry_spawns": {}

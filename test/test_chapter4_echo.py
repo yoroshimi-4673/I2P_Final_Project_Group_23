@@ -1,9 +1,10 @@
+import ast
 import json
 import unittest
 from copy import deepcopy
 from pathlib import Path
 from tempfile import gettempdir
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from controllers.developer_controller import DEV_PRESETS, DeveloperController
@@ -166,6 +167,120 @@ class Chapter4EchoTests(unittest.TestCase):
                         nav.update_player(1 / 60, set(), walls, poly, vp, objects, regions)
                     self.assertEqual(self.f.ui.current_object_id, obj)
                     self.f.ui.close()
+
+    def test_past_exit_round_trip_with_mouse_and_keyboard_at_four_sizes(self):
+        # 取用主迴圈既有的按鍵判定與派發
+        tree = ast.parse((flow.ROOT / "game_home.py").read_text(encoding="utf-8"))
+        key_branch, dispatch_branch = (
+            next(node for node in ast.walk(tree)
+                 if isinstance(node, ast.If) and ast.unparse(node.test) == condition)
+            for condition in ("event.key == pygame.K_e", "interact_pressed")
+        )
+        key_branch.orelse = []
+        dispatch = compile(ast.Module(body=[key_branch, dispatch_branch], type_ignores=[]), "<game_home>", "exec")
+        ui = self.f.game_ui
+        maps = MapManager(self.f.layout, ui, self.game)
+        targets = InteractionTargetManager(self.f.layout, ui, self.game)
+        place = flow.home_function("place_player_on_space_change", {})
+        room, hall, exit_id = "E2_PAST", "E2_HALL", "e2_exit_past"
+
+        for size in ((640, 480), (800, 600), (1024, 768), (1200, 900)):
+            with self.subTest(size=size):
+                self.preset("anchor")
+                self.assertEqual(self.game.current_space, hall)
+                screen = pygame.Surface(size)
+                viewport = ui.get_space_viewport_surface(screen)
+                player = Player(0, 0)
+                nav = NavigationController(PathfindingManager(ui), player, self.game, targets, self.f.interaction)
+                progress = self.game.echo_branch.to_dict()
+                self.assertEqual(progress["progress"], Progress.READING)
+                namespace = dict(
+                    pygame=pygame, game=self.game, game_ui=ui, player=player,
+                    ui_layout=self.f.layout, objects=self.f.objects, space_hud_buttons={},
+                    navigation_controller=nav, interaction_target_manager=targets,
+                    interaction_controller=self.f.interaction, vp_surface=viewport,
+                    can_navigate_scene=lambda: not self.f.ui.is_open(),
+                )
+                flow.home_function("handle_hotbar_click", namespace)
+                click = flow.home_function("handle_exploration_click", namespace)
+                press_e = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e)
+
+                for method in ("mouse", "keyboard"):
+                    with self.subTest(method=method):
+                        # 走正式門口面板與跨房出生流程
+                        self.assertTrue(self.f.interaction.open_object("e2_past"))
+                        controls = self.f.ui.draw(screen, (-1, -1))
+                        self.f.interaction.handle_click(controls, controls["travel"].center)
+                        self.assertEqual(self.game.current_space, room)
+                        self.assertTrue(place(room, hall, maps, player, viewport, self.f.interaction, set()))
+                        spawn = player.rect.center
+                        self.assertEqual(spawn, ui.base_to_viewport((321, 410), viewport))
+                        data = maps.build_space_runtime_data(room, viewport)
+                        objects, regions = data["object_rects"], data["interaction_rects"]
+                        walls = [*data["collision_rects"].values(), *data["collision_polygons"].values()]
+                        polygon = data["walkable_polygon"]
+                        self.assertTrue(player.is_footprint_walkable(spawn, walls, polygon))
+                        namespace.update(object_rects=objects, interaction_rects=regions,
+                                         event=press_e, interact_pressed=False)
+                        exec(dispatch, namespace)
+                        self.assertIsNone(self.f.ui.current_object_id)
+
+                        hitbox = ui.scale_rect(viewport, dict(x=400, y=490, width=40, height=30))
+                        self.assertEqual(objects[exit_id], hitbox)
+                        with patch.object(self.f.interaction, "open_object",
+                                          wraps=self.f.interaction.open_object) as opened:
+                            if method == "mouse":
+                                # 以原熱區點擊並逐幀檢查腳底
+                                offset = pygame.Vector2(ui.get_space_viewport_rect(screen).topleft)
+                                event = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1,
+                                                           pos=tuple(offset + hitbox.center))
+                                click(event.pos, screen, walls, polygon, objects, regions, None, False)
+                                self.assertEqual(nav.pending_interaction, (room, exit_id))
+                                self.assertTrue(player.path_points)
+                                for _ in range(600):
+                                    nav.update_player(1 / 60, set(), walls, polygon, viewport, objects, regions)
+                                    self.assertTrue(player.is_footprint_walkable(player.rect.center, walls, polygon))
+                                self.assertIsNone(nav.pending_interaction)
+                            else:
+                                # 先往上繞開凹口再朝南接近
+                                for key, axis, coordinate, sign in (
+                                    (pygame.K_w, 1, 380, -1), (pygame.K_d, 0, 417, 1), (pygame.K_s, 1, 397, 1),
+                                ):
+                                    goal = ui.base_to_viewport((coordinate, coordinate), viewport)[axis]
+                                    for _ in range(120):
+                                        if sign * (player.rect.center[axis] - goal) >= 0:
+                                            break
+                                        nav.update_player(1 / 120, {key}, walls, polygon, viewport, objects, regions)
+                                        self.assertTrue(player.is_footprint_walkable(player.rect.center, walls, polygon))
+                                    self.assertGreaterEqual(sign * (player.rect.center[axis] - goal), 0)
+                                self.assertEqual(player.direction, 0)
+                                target = targets.get_interaction_target(player, room, objects, regions, viewport)
+                                self.assertIsNotNone(target)
+                                self.assertEqual(target["id"], exit_id)
+                                prompt = flow.home_function("draw_interaction_prompt", namespace)
+                                with patch.object(ui, "font_small", Mock(wraps=ui.font_small)) as font:
+                                    prompt(viewport, target)
+                                    self.assertEqual(font.render.call_args.args[0], "[E] 互動：回白色通道")
+                                namespace["interact_pressed"] = False
+                                exec(dispatch, namespace)
+                            opened.assert_called_once_with(exit_id)
+                        self.assertNotEqual(player.rect.center, spawn)
+                        self.assertEqual(self.f.ui.current_object_id, exit_id)
+                        self.assertEqual(self.f.ui.mode, "echo_station")
+                        controls = self.f.ui.draw(screen, (-1, -1))
+                        self.f.interaction.handle_click(controls, controls["travel"].center)
+                        self.assertEqual(self.game.current_space, hall)
+                        self.assertEqual(self.f.interaction.pending_entry_object, exit_id)
+                        self.assertTrue(place(hall, room, maps, player, viewport, self.f.interaction, set()))
+                        self.assertIsNone(self.f.interaction.pending_entry_object)
+                        self.assertEqual(player.rect.center, ui.base_to_viewport((170, 285), viewport))
+                        self.assertEqual(player.direction, 0)
+                        hall_data = maps.build_space_runtime_data(hall, viewport)
+                        hall_walls = [*hall_data["collision_rects"].values(), *hall_data["collision_polygons"].values()]
+                        self.assertTrue(player.is_footprint_walkable(
+                            player.rect.center, hall_walls, hall_data["walkable_polygon"],
+                        ))
+                        self.assertEqual(self.game.echo_branch.to_dict(), progress)
 
     def test_saved_presets_dialogues_drafts_and_old_crossroads(self):
         temp = Path(gettempdir()) / f"i2p-echo-{uuid4().hex}"
