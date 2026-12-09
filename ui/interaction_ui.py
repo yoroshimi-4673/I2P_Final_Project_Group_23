@@ -626,8 +626,17 @@ class InteractionUI:
         )
 
         if show_panel:
-            pygame.draw.rect(screen, (42, 44, 56), rect, border_radius=12)
-            pygame.draw.rect(screen, (220, 220, 230), rect, width=2, border_radius=12)
+            pygame.draw.rect(screen, (16, 24, 28), rect.inflate(-16, -16), border_radius=8)
+            if not self.game_ui.draw_console_frame(
+                screen,
+                rect,
+                asset_path="assets/素材庫/UI/UI框/控制台框.png",
+                corner_ratio=0.22,
+                draw_center=False,
+                max_border=22,
+            ):
+                pygame.draw.rect(screen, (42, 44, 56), rect, border_radius=12)
+                pygame.draw.rect(screen, (220, 220, 230), rect, width=2, border_radius=12)
 
         return rect
 
@@ -989,7 +998,9 @@ class InteractionUI:
         panel = self.game_ui.load_image(obj.get("panel_asset"))
         if panel is not None:
             # 動態版本取用正式面板內的物件圖示
-            icon = panel.subsurface((130, 193, 158, 156))
+            src_rect = pygame.Rect(130, 193, 158, 156).clip(panel.get_rect())
+            if src_rect.width > 0 and src_rect.height > 0:
+                icon = panel.subsurface(src_rect)
             box = pygame.Rect(text_left, modal.y + 79, 98, 98)
             fitted = self.game_ui.scale_image_to_fit(icon, box)
             screen.blit(fitted, fitted.get_rect(center=box.center))
@@ -1022,6 +1033,25 @@ class InteractionUI:
             return pygame.Rect(fitted.x + round(x * sx), fitted.y + round(y * sy),
                                round(width * sx), round(height * sy))
 
+        # 若為回聲門支線整張面板 PNG（右下角為「返回」與右側主操作鍵），優先以面板座標框出控制區
+        panel_path = obj.get("panel_asset") or ""
+        if "回聲門支線" in panel_path and "panel_back" not in obj:
+            ref_w, ref_h = panel.get_width(), panel.get_height()
+            # 依面板參考尺寸換算右上關閉鍵、右下「返回」鍵與右側主操作鍵
+            close = control_rect((round(ref_w * 0.78), round(ref_h * 0.22), round(ref_w * 0.045), round(ref_h * 0.055)))
+            back = control_rect((round(ref_w * 0.555), round(ref_h * 0.735), round(ref_w * 0.11), round(ref_h * 0.075)))
+            action_rect = control_rect((round(ref_w * 0.675), round(ref_h * 0.735), round(ref_w * 0.175), round(ref_h * 0.075)))
+            if self.mode == "rift":
+                if self.result.get("status") != "rift_available":
+                    self.game_ui.draw_button(screen, "尚未開放", action_rect, False, enabled=False)
+                return {"cancel": back, "enter": action_rect, "panel_close": close}
+            buttons = {"back": back, "panel_close": close}
+            if self.mode == "chapter_mechanism" and self.result.get("action"):
+                buttons["operate"] = action_rect
+            return buttons
+
+        if "panel_back" not in obj:
+            return None
         close = control_rect((598, 119, 41, 40))
         back = control_rect(obj["panel_back"])
         if self.mode != "rift":
@@ -1029,6 +1059,8 @@ class InteractionUI:
             if self.mode == "chapter_mechanism" and self.result["action"] and "panel_operate" in obj:
                 buttons["operate"] = control_rect(obj["panel_operate"])
             return buttons
+        if "panel_enter" not in obj:
+            return None
         enter = control_rect(obj["panel_enter"])
         if self.result["status"] != "rift_available":
             self.game_ui.draw_button(screen, "尚未開放", enter, False, enabled=False)

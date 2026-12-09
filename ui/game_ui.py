@@ -2618,17 +2618,31 @@ class GameUI:
 
         pygame.draw.rect(
             screen,
-            (38, 42, 56),
-            modal_rect,
-            border_radius=12
+            (16, 24, 28),
+            modal_rect.inflate(-16, -16),
+            border_radius=8
         )
-        pygame.draw.rect(
+        if not self.draw_console_frame(
             screen,
-            (225, 225, 235),
             modal_rect,
-            width=2,
-            border_radius=12
-        )
+            asset_path="assets/素材庫/UI/UI框/控制台框.png",
+            corner_ratio=0.22,
+            draw_center=False,
+            max_border=22,
+        ):
+            pygame.draw.rect(
+                screen,
+                (38, 42, 56),
+                modal_rect,
+                border_radius=12
+            )
+            pygame.draw.rect(
+                screen,
+                (225, 225, 235),
+                modal_rect,
+                width=2,
+                border_radius=12
+            )
 
         title_surface = self.font_large.render(
             "新手教學・操作說明",
