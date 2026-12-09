@@ -1,4 +1,7 @@
 import unittest
+from math import ceil
+
+from pygame import FRect
 
 from mechanisms.chapter4.parkour_manager import PHYSICS, ParkourManager
 
@@ -22,24 +25,29 @@ def walk_to(run, target, *, slide=False):
 def traverse(run):
     """以一般移動、跳躍、等待與滑行跨過當前區段。"""
     if run.section == 0:
-        assert walk_to(run, 339) is None
-        assert step(run, direction=1, jump=True) is None
-        assert walk_to(run, 704) is None
-        assert step(run, direction=1, jump=True) is None
+        # 在兩個缺口前保留起跳安全距離
+        for _, right in run.level["platforms"][:-1]:
+            assert walk_to(run, right - 32) is None
+            assert run.grounded, "Expected to reach the next takeoff on solid ground"
+            assert step(run, direction=1, jump=True) is None
     elif run.section == 1:
-        assert walk_to(run, 382) is None
-        assert step(run, 385) is None
-        assert step(run, direction=1, jump=True) is None
-        assert walk_to(run, 598) is None
+        # 趁推車未出場先走到捲門之前
+        shutter_left, _, shutter_width, _ = run.level["shutter"]
+        cart = run.level["cart"]
+        assert walk_to(run, shutter_left - 45) is None
+        assert run.time < cart["start"] and run.body().left > cart["x"] + cart["width"] / 2
         assert run.grounded
-        assert step(run, direction=1, jump=True) is None
-        assert walk_to(run, 810) is None
-        assert walk_to(run, 1005, slide=True) is None
+        assert walk_to(run, shutter_left + shutter_width + 40, slide=True) is None
+        assert run.sliding and run.body().left > shutter_left + shutter_width
     else:
-        assert walk_to(run, 350) is None
-        assert step(run, 180) is None
+        # 等紙橋完全攤平再走到橋尾起跳
+        paper = run.level["paper"]
+        assert walk_to(run, paper["start"] - 15) is None
+        frames = ceil((paper["opened"] + .15 - run.time) / PHYSICS["step"])
+        assert step(run, frames) is None
         assert run.paper_state() == "flat"
-        assert walk_to(run, 613) is None
+        assert walk_to(run, paper["end"] - 28) is None
+        assert run.grounded and run.paper_state() == "flat"
         assert step(run, direction=1, jump=True) is None
     return walk_to(run, run.level["goal"] + 1)
 
@@ -49,8 +57,13 @@ class ParkourTests(unittest.TestCase):
         run = ParkourManager()
         for section in range(3):
             self.assertEqual(run.section, section)
+            # 每段都從正式檢查點出生位置開始
+            self.assertEqual((run.x, run.y), (PHYSICS["spawn_x"], PHYSICS["ground"]))
+            self.assertTrue(run.grounded)
             self.assertEqual(traverse(run), "complete")
             self.assertEqual(run.completed, list(range(section + 1)))
+            self.assertTrue(run.grounded)
+            self.assertGreaterEqual(run.x, run.level["goal"])
             self.assertIsNone(step(run, 150, direction=1))
             self.assertEqual(run.failures, [0, 0, 0])
             self.assertEqual(run.next_section(), section < 2)
@@ -89,95 +102,166 @@ class ParkourTests(unittest.TestCase):
     def test_lift_warning_has_no_collision_then_becomes_solid(self):
         run = ParkourManager()
         self.assertEqual([state for _, state in run.platforms()], ["solid", "hidden", "hidden"])
-        run.time = .4
+        # 在第二平台實際範圍內測試落地
+        left, right = run.level["platforms"][1]
+        lift = run.level["lift"]
+        run.time = lift["interval"] - lift["warning"] / 2
         rect, state = list(run.platforms())[1]
         self.assertEqual(state, "warning")
         self.assertGreater(rect.top, PHYSICS["ground"])
-        run.x, run.y, run.vy = 500, 305, 200
-        step(run)
+        run.x, run.y, run.vy = (left + right) / 2, rect.top - 2, 300
+        self.assertIsNone(step(run))
         self.assertFalse(run.grounded)
-        run.time = .7
-        run.y, run.vy = 305, 200
-        step(run)
+        self.assertGreater(run.body().bottom, rect.top)
+
+        run.time = lift["interval"] + .05
+        rect, state = list(run.platforms())[1]
+        self.assertEqual(state, "solid")
+        self.assertEqual((rect.left, rect.right, rect.top), (left, right, PHYSICS["ground"]))
+        run.y, run.vy = PHYSICS["ground"] - 1, 200
+        self.assertIsNone(step(run, 4))
         self.assertTrue(run.grounded)
+        self.assertEqual((run.body().bottom, run.vy), (PHYSICS["ground"], 0))
 
     def test_fall_and_hazard_retry_keep_prior_checkpoint(self):
         run = ParkourManager.from_dict({
             "section": 1, "completed": [0], "failures": [0, 0, 0], "preview_seen": False,
         })
-        run.time = .24
+        # 分別觀察推車預警與實體碰撞
+        cart = run.level["cart"]
+        run.time = sum(cart["warnings"][0]) / 2
         self.assertEqual(run.cart_warning(), "門燈預警")
         self.assertIsNone(run.cart_rect())
-        run.time = 1.8
-        first = run.cart_rect().x
+        shadow_start, shadow_end = cart["shadow"]
+        run.time = (max(shadow_start, cart["warnings"][-1][1]) + shadow_end) / 2
+        self.assertEqual(run.cart_warning(), "輪影出現")
+        self.assertIsNone(run.cart_rect())
+        run.time = cart["start"] + .25
+        first = run.cart_rect()
+        self.assertIsNotNone(first)
+        self.assertEqual((first.width, first.top, first.bottom), (cart["width"], cart["top"], cart["bottom"]))
         run.time += .12
-        self.assertLess(run.cart_rect().x, first)
-        run.x = run.cart_rect().centerx
+        moving = run.cart_rect()
+        self.assertIsNotNone(moving)
+        self.assertLess(moving.x, first.x)
+        run.x = moving.centerx
+        self.assertTrue(run.body().colliderect(moving))
         self.assertEqual(step(run), "retry")
+        self.assertIn("護理推車", run.message)
         self.assertEqual(run.completed, [0])
         self.assertEqual(run.failures, [0, 1, 0])
-        self.assertEqual((run.x, run.vx, run.vy, run.time), (108, 0, 0, 0))
-        run.x, run.y = 450, PHYSICS["height"] + PHYSICS["fall_margin"] - 1
+        self.assertEqual((run.x, run.y, run.vx, run.vy, run.time),
+                         (PHYSICS["spawn_x"], PHYSICS["ground"], 0, 0, 0))
+        self.assertTrue(run.grounded)
+        self.assertIsNone(run.cart_rect())
+        # 獨立模擬跌出關卡下方的重試
+        run.y = PHYSICS["height"] + PHYSICS["fall_margin"] - 1
+        run.grounded = False
         run.vy = 250
         self.assertEqual(step(run), "retry")
+        self.assertIn("安全平台", run.message)
+        self.assertEqual(run.completed, [0])
         self.assertEqual(run.failures[1], 2)
+        self.assertEqual((run.x, run.y, run.time), (PHYSICS["spawn_x"], PHYSICS["ground"], 0))
 
     def test_shutter_collision_and_head_clearance(self):
         values = {"section": 1, "completed": [0], "failures": [0, 0, 0], "preview_seen": False}
         run = ParkourManager.from_dict(values)
-        run.x = 820
-        self.assertEqual(walk_to(run, 900), "retry")
+        # 由同一側分別站立與滑行通過
+        shutter = FRect(run.level["shutter"])
+        approach = shutter.left - 2 * PHYSICS["body_width"]
+        run.x = approach
+        self.assertFalse(run.body().colliderect(shutter))
+        self.assertEqual(walk_to(run, shutter.centerx), "retry")
+        self.assertIn("滑行", run.message)
         run = ParkourManager.from_dict(values)
-        run.x = 820
+        run.x = approach
         ground = run.body().bottom
-        self.assertIsNone(walk_to(run, 900, slide=True))
+        self.assertIsNone(walk_to(run, shutter.centerx, slide=True))
         self.assertEqual(run.body().bottom, ground)
         self.assertEqual(run.body().height, PHYSICS["slide_height"])
-        step(run, 6)
+        self.assertTrue(run.body(sliding=False).colliderect(shutter))
+        self.assertFalse(run.body().colliderect(shutter))
+        self.assertIsNone(step(run, 6))
         self.assertTrue(run.sliding)
-        self.assertIsNone(walk_to(run, 1005, slide=True))
-        step(run)
+        self.assertFalse(run.body().colliderect(shutter))
+        self.assertIsNone(walk_to(run, shutter.right + PHYSICS["body_width"], slide=True))
+        self.assertIsNone(step(run))
         self.assertFalse(run.sliding)
         self.assertEqual(run.body().height, PHYSICS["body_height"])
+        self.assertFalse(run.body().colliderect(shutter))
+        self.assertEqual(run.body().bottom, ground)
+        self.assertEqual(run.failures, [0, 0, 0])
 
     def test_paper_collisions_and_third_failure_preview_only_once(self):
         run = ParkourManager.from_dict({
             "section": 2, "completed": [0, 1], "failures": [0, 0, 0], "preview_seen": False,
         })
+        # 以同一落點比較動態與平放支撐
+        paper = run.level["paper"]
+        ground = PHYSICS["ground"]
+        center = (paper["start"] + paper["end"]) / 2
         self.assertEqual(run.paper_state(), "closed")
-        run.time = 1
+        run.time = (paper["opening"] + paper["opened"]) / 2
         self.assertEqual(run.paper_state(), "moving")
-        run.time = 3
+        run.x, run.y, run.vy = center, ground - 1, 200
+        self.assertIsNone(step(run))
+        self.assertFalse(run.grounded)
+        self.assertGreater(run.body().bottom, ground)
+
+        run.time = (paper["opened"] + paper["closing"]) / 2
         self.assertEqual(run.paper_state(), "flat")
-        run.x, run.y, run.vy = 510, 305, 200
-        step(run)
+        run.y, run.vy = ground - 1, 200
+        self.assertIsNone(step(run))
         self.assertTrue(run.grounded)
-        run.time = 6.1
+        self.assertEqual((run.body().bottom, run.vy), (ground, 0))
+        run.time = (paper["closing"] + paper["period"]) / 2
+        self.assertEqual(run.paper_state(), "moving")
         self.assertEqual(step(run), "retry")
-        for _ in range(2):
-            run.x = 364
+        self.assertEqual(run.failures, [0, 0, 1])
+        self.assertEqual(run.preview_remaining, 0)
+
+        # 從岸邊踏入尚未攤平的紙橋
+        bank_edge = paper["start"] - PHYSICS["speed"] * PHYSICS["step"] / 2
+        for failure in (2, 3):
+            run.x = bank_edge
             self.assertEqual(step(run, direction=1), "retry")
-        self.assertGreater(run.preview_remaining, 0)
+            self.assertEqual(run.failures, [0, 0, failure])
+            self.assertEqual(run.preview_remaining, paper["preview_duration"] if failure == 3 else 0)
         states = {run.paper_state()}
-        while run.preview_remaining:
-            step(run, direction=1)
+        frames = ceil(paper["preview_duration"] / PHYSICS["step"]) + 1
+        for _ in range(frames):
+            if not run.preview_remaining:
+                break
+            self.assertIsNone(step(run, direction=1))
             states.add(run.paper_state())
         self.assertEqual(states, {"closed", "moving", "flat"})
-        self.assertEqual(run.x, 108)
+        self.assertEqual((run.x, run.time, run.preview_remaining), (PHYSICS["spawn_x"], 0, 0))
         self.assertTrue(run.preview_seen)
-        run.x = 364
+        run.x = bank_edge
         self.assertEqual(step(run, direction=1), "retry")
         self.assertEqual(run.preview_remaining, 0)
         self.assertEqual(run.completed, [0, 1])
+        self.assertEqual(run.failures, [0, 0, 4])
+        restored = ParkourManager.from_dict(run.to_dict())
+        self.assertEqual((restored.completed, restored.failures), ([0, 1], [0, 0, 4]))
+        self.assertTrue(restored.preview_seen)
+        self.assertEqual(restored.preview_remaining, 0)
 
     def test_platform_side_and_underside_collision(self):
         run = ParkourManager()
-        run.time = 1
-        run.x, run.y = 438.5, 318
-        step(run, direction=1)
-        self.assertEqual(run.body().right, 450)
+        # 按正式邊界建立側撞與底撞場景
+        left, right = run.level["platforms"][1]
+        platform_bottom = PHYSICS["ground"] + PHYSICS["floor_depth"]
+        run.time = run.level["lift"]["interval"] + .1
+        half_step = PHYSICS["speed"] * PHYSICS["step"] / 2
+        run.x, run.y = left - PHYSICS["body_width"] / 2 - half_step, platform_bottom - 4
+        self.assertLess(run.body().right, left)
+        self.assertIsNone(step(run, direction=1))
+        self.assertEqual(run.body().right, left)
         self.assertEqual(run.vx, 0)
-        run.x, run.y, run.vy = 500, 370, -210
-        step(run)
-        self.assertAlmostEqual(run.body().top, PHYSICS["ground"] + PHYSICS["floor_depth"])
+        run.x, run.y, run.vy = (left + right) / 2, platform_bottom + PHYSICS["body_height"] + 1, -210
+        self.assertGreater(run.body().top, platform_bottom)
+        self.assertIsNone(step(run))
+        self.assertEqual(run.body().top, platform_bottom)
         self.assertEqual(run.vy, 0)
