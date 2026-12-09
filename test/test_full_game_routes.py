@@ -181,12 +181,20 @@ class FullGameRoutes(unittest.TestCase):
             ("e3_gate", "97"), ("e4_clock", "operate"), ("e4_chute", "operate"), ("e4_home", "operate"),
         ):
             self.assertTrue(self.f.interaction.open_object(target), target)
-            if action.isdigit():
+            # 錨點以正式鍵盤事件輸入四位讀數
+            if target == "e2_anchor":
+                self.f.click("anchor_input_box")
+                for digit in action:
+                    event = pygame.event.Event(pygame.KEYDOWN, key=pygame.key.key_code(digit), unicode=digit)
+                    self.f.interaction.handle_key(event)
+                self.f.interaction.handle_key(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+            elif target == "e3_gate":
                 for index, digit in enumerate(action):
                     for _ in range(int(digit)):
                         self.f.click((index, 1))
-                action = "submit"
-            self.f.click(action)
+                self.f.click("submit")
+            else:
+                self.f.click(action)
             self.drain_dialogues()
             if self.f.ui.mode == "item_notification":
                 self.f.click("ok")

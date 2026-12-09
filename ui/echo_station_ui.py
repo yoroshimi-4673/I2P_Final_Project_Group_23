@@ -1,11 +1,9 @@
 import pygame
 
+from mechanisms.chapter4.echo_branch import ANCHOR_DIGITS
 from story.echo_story import ROOT
 from ui.coordinate_ui import draw_dials, draw_photo_back
 from ui.dialogue_ui import wrap_text
-
-DEBUG_ANCHOR_BOXES = True  # 對齊底圖後可改為 False
-
 
 PANELS = {
     "c4_echo_door": "回聲門", "c_terminal": "主控制台",
@@ -20,111 +18,6 @@ COMPONENTS = {
     "走進門": "rift_走進門", "穿過裂隙": "rift_穿過裂隙", "確認讀數": "確認讀數",
     "確認 03:46": "echo-use_確認_03_46",
 }
-
-
-def get_anchor_code(interaction_ui):
-    if interaction_ui is None:
-        return ""
-    result = getattr(interaction_ui, "result", None)
-    if not isinstance(result, dict):
-        return ""
-    anchor_code = result.get("anchor_code")
-    if isinstance(anchor_code, str):
-        return "".join(ch for ch in anchor_code if ch.isdigit())[:4]
-    digits = result.get("digits")
-    if isinstance(digits, (list, tuple)) and len(digits) > 0:
-        return "".join(str(d) for d in digits[:4] if str(d).isdigit())
-    return ""
-
-
-def set_anchor_code(interaction_ui, code_str):
-    if interaction_ui is None:
-        return ""
-    cleaned = "".join(ch for ch in str(code_str or "") if ch.isdigit())[:4]
-    result = getattr(interaction_ui, "result", None)
-    if not isinstance(result, dict):
-        result = {}
-        try:
-            interaction_ui.result = result
-        except Exception:
-            return cleaned
-    result["anchor_code"] = cleaned
-    if isinstance(result.get("digits"), list):
-        padded = (cleaned + "0000")[:4]
-        result["digits"] = [int(ch) for ch in padded]
-    return cleaned
-
-
-def handle_anchor_key(interaction_ui, event):
-    try:
-        if interaction_ui is None or event is None:
-            return None
-        if getattr(event, "type", None) != pygame.KEYDOWN:
-            return None
-        if getattr(interaction_ui, "mode", None) != "echo_station":
-            return None
-        if getattr(interaction_ui, "current_object_id", None) != "e2_anchor":
-            return None
-        if not isinstance(getattr(interaction_ui, "result", None), dict):
-            interaction_ui.result = {}
-
-        code = get_anchor_code(interaction_ui)
-        key = getattr(event, "key", None)
-
-        if key == pygame.K_ESCAPE:
-            return "back"
-        if key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-            return "confirm"
-        if key == pygame.K_BACKSPACE:
-            set_anchor_code(interaction_ui, code[:-1])
-            interaction_ui.result["error"] = ""
-            return "typing"
-
-        digit_keys = {
-            pygame.K_0: "0", pygame.K_1: "1", pygame.K_2: "2", pygame.K_3: "3", pygame.K_4: "4",
-            pygame.K_5: "5", pygame.K_6: "6", pygame.K_7: "7", pygame.K_8: "8", pygame.K_9: "9",
-            pygame.K_KP0: "0", pygame.K_KP1: "1", pygame.K_KP2: "2", pygame.K_KP3: "3", pygame.K_KP4: "4",
-            pygame.K_KP5: "5", pygame.K_KP6: "6", pygame.K_KP7: "7", pygame.K_KP8: "8", pygame.K_KP9: "9",
-        }
-        ch = digit_keys.get(key)
-        if ch is not None:
-            set_anchor_code(interaction_ui, (code + ch) if len(code) < 4 else (code[:3] + ch))
-            interaction_ui.result["error"] = ""
-            return "typing"
-        return None
-    except Exception as exc:
-        print(f"[handle_anchor_key] {exc}")
-        return None
-
-
-def handle_anchor_click(interaction_ui, buttons, pos):
-    try:
-        if interaction_ui is None or not isinstance(buttons, dict):
-            return None
-        if getattr(interaction_ui, "mode", None) != "echo_station":
-            return None
-        if getattr(interaction_ui, "current_object_id", None) != "e2_anchor":
-            return None
-
-        back_rect = buttons.get("back")
-        if isinstance(back_rect, pygame.Rect) and back_rect.collidepoint(pos):
-            return "back"
-
-        confirm_rect = buttons.get("confirm")
-        if isinstance(confirm_rect, pygame.Rect) and confirm_rect.collidepoint(pos):
-            return "confirm"
-
-        # 純鍵盤輸入模式下不透過上下格調整數字，僅保留輸入框聚焦與確認/返回按鈕
-
-        box_rect = buttons.get("anchor_input_box")
-        if isinstance(box_rect, pygame.Rect) and box_rect.collidepoint(pos):
-            if isinstance(interaction_ui.result, dict):
-                interaction_ui.result["anchor_focused"] = True
-            return "handled"
-        return None
-    except Exception as exc:
-        print(f"[handle_anchor_click] {exc}")
-        return None
 
 
 def draw_station(interaction_ui, screen, mouse_pos):
@@ -145,13 +38,16 @@ def draw_station(interaction_ui, screen, mouse_pos):
     is_paper_panel = target == "e2_paper"
     is_page_panel = target == "e2_page"
     is_monitor_panel = (target == "e3_monitor") or (panel == "倒數呼吸器")
-    is_rift_panel = (panel == "裂隙通往機房") or (isinstance(target, str) and target.startswith("e3_"))
+    is_gate_panel = target == "e3_gate"
+    is_rift_panel = (panel == "裂隙通往機房") or (
+        isinstance(target, str) and target.startswith("e3_") and not is_gate_panel
+    )
     is_return_corridor = (panel == "回白色通道") or (isinstance(target, str) and target.startswith("e2_exit_"))
     is_anchor_panel = target == "e2_anchor"
     panel_asset = (ROOT + "UI/" + panel + ".png") if panel else None
     full_panel_img = ui.load_image(panel_asset) if panel_asset else None
 
-    if full_panel_img is not None and (
+    if is_anchor_panel or (full_panel_img is not None and (
         target == "c_terminal"
         or is_echo_door
         or is_time_door
@@ -161,11 +57,17 @@ def draw_station(interaction_ui, screen, mouse_pos):
         or is_monitor_panel
         or is_rift_panel
         or is_return_corridor
-        or is_anchor_panel
-    ):
+        or is_gate_panel
+    )):
         bounds = pygame.Rect(16, 16, screen.get_width() - 32, screen.get_height() - 32)
-        modal = ui.get_fitted_image_rect(full_panel_img, bounds)
-        ui.draw_asset(screen, panel_asset, modal)
+        if full_panel_img is not None:
+            modal = ui.get_fitted_image_rect(full_panel_img, bounds)
+            ui.draw_asset(screen, panel_asset, modal)
+        else:
+            # 缺少面板素材時仍可輸入與提交
+            modal = interaction_ui.draw_modal_base(screen)
+            caption = ui.font_ui.render(result["caption"], True, (239, 241, 245))
+            screen.blit(caption, caption.get_rect(center=(modal.centerx, modal.y + modal.height // 3)))
 
         if is_frame_panel:
             btn_y = modal.y + round(modal.height * 0.652)
@@ -216,32 +118,31 @@ def draw_station(interaction_ui, screen, mouse_pos):
             return buttons
 
         if is_anchor_panel:
-            # 往左對齊底圖「四位數字」下方輸入框（若仍差幾像素可微調 0.215 與 0.225）
+            # 輸入熱區對齊整個底圖文字框
             input_box = pygame.Rect(
-                modal.x + round(modal.width * 0.215),
-                modal.y + round(modal.height * 0.542),
-                round(modal.width * 0.225),
-                round(modal.height * 0.055),
+                modal.x + round(modal.width * 129 / 768),
+                modal.y + round(modal.height * 390 / 708),
+                round(modal.width * 220 / 768),
+                round(modal.height * 36 / 708),
             )
-            buttons["anchor_input_box"] = input_box
-
-            code = get_anchor_code(interaction_ui)
-            slot_w = max(1, input_box.width // 4)
-            for idx in range(4):
+            # 只有解鎖的面板提供輸入熱區
+            editable = "anchor_draft" in result
+            if editable:
+                buttons["anchor_input_box"] = input_box
+            if full_panel_img is None:
+                pygame.draw.rect(screen, (18, 29, 39), input_box, border_radius=3)
+            code = result.get("anchor_draft", "")
+            slot_w = max(1, input_box.width // ANCHOR_DIGITS)
+            for idx in range(ANCHOR_DIGITS if editable else 0):
                 cell = pygame.Rect(input_box.x + idx * slot_w, input_box.y, slot_w, input_box.height)
                 ch = code[idx] if idx < len(code) else "_"
                 color = (225, 255, 245) if idx < len(code) else (120, 150, 148)
                 glyph = ui.font_ui.render(ch, True, color)
                 screen.blit(glyph, glyph.get_rect(center=cell.center))
 
-            if DEBUG_ANCHOR_BOXES:
-                pygame.draw.rect(screen, (90, 220, 255), input_box, width=1, border_radius=3)
-            if input_box.collidepoint(mouse_pos):
+            if editable and (result.get("anchor_focused") or input_box.collidepoint(mouse_pos)):
                 pygame.draw.rect(screen, (240, 210, 120), input_box, width=2, border_radius=4)
 
-            result_dict = result if isinstance(result, dict) else {}
-            option_keys = list((result_dict.get("options") or {}).keys())
-            confirm_key = option_keys[0] if option_keys else "confirm"
             confirm_rect = pygame.Rect(
                 modal.x + round(modal.width * 0.655),
                 modal.y + round(modal.height * 0.625),
@@ -255,23 +156,52 @@ def draw_station(interaction_ui, screen, mouse_pos):
                 round(modal.height * 0.075),
             )
 
-            buttons["confirm"] = confirm_rect
-            buttons[confirm_key] = confirm_rect
-            if DEBUG_ANCHOR_BOXES:
-                pygame.draw.rect(screen, (255, 200, 90), confirm_rect, width=1, border_radius=3)
-                pygame.draw.rect(screen, (120, 255, 160), back_rect, width=1, border_radius=3)
-            if confirm_rect.collidepoint(mouse_pos):
+            if editable:
+                buttons["confirm"] = buttons["submit"] = confirm_rect
+            if full_panel_img is None or not editable:
+                ui.draw_button(screen, "確認讀數", confirm_rect, enabled=editable)
+            elif confirm_rect.collidepoint(mouse_pos):
                 pygame.draw.rect(screen, (240, 210, 120), confirm_rect, width=2, border_radius=4)
 
             buttons["back"] = back_rect
-            if back_rect.collidepoint(mouse_pos):
+            if full_panel_img is None:
+                ui.draw_button(screen, "返回", back_rect, back_rect.collidepoint(mouse_pos))
+            elif back_rect.collidepoint(mouse_pos):
                 pygame.draw.rect(screen, (240, 210, 120), back_rect, width=2, border_radius=4)
 
-            status_msg = result_dict.get("error") or result_dict.get("message") or ""
+            status_msg = result.get("error") if editable else result["caption"]
             if status_msg:
                 msg_surf = ui.font_small.render(status_msg, True, (255, 195, 139))
                 screen.blit(msg_surf, msg_surf.get_rect(midbottom=(modal.centerx, input_box.top - 6)))
 
+            return buttons
+
+        if is_gate_panel:
+            # 沿用底圖按鈕並局部覆蓋舊輸入框
+            scale_x = modal.width / full_panel_img.get_width()
+            scale_y = modal.height / full_panel_img.get_height()
+
+            def panel_rect(x, y, width, height):
+                return pygame.Rect(modal.x + round(x * scale_x), modal.y + round(y * scale_y),
+                                   round(width * scale_x), round(height * scale_y))
+
+            area = panel_rect(128, 389, 222, 39)
+            pygame.draw.rect(screen, (17, 28, 39), area, border_radius=3)
+            buttons["back"] = panel_rect(548, 511, 90, 45)
+            buttons["panel_close"] = panel_rect(598, 119, 40, 39)
+            submit = panel_rect(516, 448, 122, 46)
+            if result["digits"] is None:
+                ui.draw_button(screen, "確認讀數", submit, enabled=False)
+            else:
+                buttons.update(draw_dials(screen, ui, result["digits"], center_x=area.centerx, top=area.top))
+                buttons["submit"] = submit
+            for key in ("back", "panel_close", "submit"):
+                if key in buttons and buttons[key].collidepoint(mouse_pos):
+                    pygame.draw.rect(screen, (240, 210, 120), buttons[key], 2, border_radius=4)
+            status = result["error"] or (result["caption"] if result["digits"] is None else "")
+            if status:
+                message = ui.font_small.render(status, True, (255, 195, 139))
+                screen.blit(message, message.get_rect(midleft=panel_rect(298, 360, 0, 40).midleft))
             return buttons
 
         is_adjusted_two_btn = is_time_door or is_paper_panel or is_page_panel or is_monitor_panel or is_rift_panel

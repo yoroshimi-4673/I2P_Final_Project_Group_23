@@ -35,6 +35,8 @@ DESTINATIONS = {
     "e3_hall_ward": "E3_WARD", "e3_hall_machine": "E3_MACHINE",
 }
 DIALS = {"e2_anchor": ("anchor_code", "0346"), "e3_gate": ("gate_code", "97")}
+ANCHOR_DIGITS = len(DIALS["e2_anchor"][1])
+ASCII_DIGITS = "0123456789"
 ITEMS = {Progress.MARK: "echo_mark", Progress.TRACE: "echo_trace",
          Progress.READING: "echo_reading", Progress.PAGE: "echo_last_page"}
 EVENTS = {Progress.START: "echo_started", Progress.ANCHOR: "echo_anchor_unlocked",
@@ -54,6 +56,7 @@ class EchoBranch:
     progress: int = 0
     anchor_code: str = "0000"
     gate_code: str = "00"
+    anchor_draft: str = ""
 
     @property
     def stage(self):
@@ -74,6 +77,14 @@ class EchoBranch:
 
     def can_operate(self, room, target):
         return self.contains(room, target) and self.progress == REQUIRED.get(target)
+
+    def set_anchor_draft(self, room, draft):
+        # 草稿獨立保存並沿用機關解鎖條件
+        if (not self.can_operate(room, "e2_anchor") or not isinstance(draft, str) or len(draft) > ANCHOR_DIGITS
+                or any(digit not in ASCII_DIGITS for digit in draft)):
+            return False
+        self.anchor_draft = draft
+        return True
 
     def turn_dial(self, room, target, index, direction):
         if (target not in DIALS or not self.can_operate(room, target)
@@ -110,14 +121,21 @@ class EchoBranch:
 
     @classmethod
     def from_dict(cls, data):
-        if (not isinstance(data, dict) or set(data) != {"progress", "anchor_code", "gate_code"}
+        required = {"progress", "anchor_code", "gate_code"}
+        if (not isinstance(data, dict) or set(data) - {"anchor_draft"} != required
                 or type(data["progress"]) is not int or not 0 <= data["progress"] <= Progress.COMPLETE
                 or any(not isinstance(data[key], str) or len(data[key]) != len(code)
-                       or any(digit not in "0123456789" for digit in data[key])
+                       or any(digit not in ASCII_DIGITS for digit in data[key])
                        for key, code in DIALS.values())
                 or (data["progress"] >= Progress.ANCHOR and data["anchor_code"] != "0346")
                 or (data["progress"] >= Progress.GATE and data["gate_code"] != "97")
                 or (data["progress"] < Progress.READING and data["anchor_code"] != "0000")
                 or (data["progress"] < Progress.COUNT and data["gate_code"] != "00")):
             raise ValueError("Invalid echo branch progress")
-        return cls(**data)
+        # 舊存檔沿用原撥輪讀數作為草稿
+        draft = data.get("anchor_draft", data["anchor_code"] if data["progress"] >= Progress.READING else "")
+        if (not isinstance(draft, str) or len(draft) > ANCHOR_DIGITS
+                or any(digit not in ASCII_DIGITS for digit in draft)
+                or (draft and data["progress"] < Progress.READING)):
+            raise ValueError("Invalid echo anchor draft")
+        return cls(**(data | {"anchor_draft": draft}))

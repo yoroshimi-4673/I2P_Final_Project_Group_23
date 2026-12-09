@@ -1,5 +1,7 @@
 from game_states import SPACE
-from mechanisms.chapter4.echo_branch import DIALS, DESTINATIONS, EVENTS, ITEMS, REQUIRED, ROOMS, EchoBranch, Progress
+from mechanisms.chapter4.echo_branch import (
+    ANCHOR_DIGITS, DIALS, DESTINATIONS, EVENTS, ITEMS, REQUIRED, ROOMS, EchoBranch, Progress,
+)
 from mechanisms.chapter4.lab_investigation import CROSSROADS, LAB_SPACE, lab_target_available
 
 
@@ -95,6 +97,12 @@ class EchoStory:
             return None
         game = self.game
         state = game.echo_branch
+        if target == "e2_anchor" and action == "submit_anchor" and "submit" in view[1]:
+            # 完整草稿才交給既有讀數驗證
+            if len(state.anchor_draft) != ANCHOR_DIGITS:
+                return "incomplete_code"
+            state.anchor_code = state.anchor_draft
+            action = "submit"
         if isinstance(action, tuple) and len(action) == 2 and view[2] is not None:
             return "refresh" if state.turn_dial(game.current_space, target, *action) else None
         if action not in view[1]:

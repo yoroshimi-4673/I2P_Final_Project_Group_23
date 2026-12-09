@@ -1628,46 +1628,6 @@ dialogue_controller.page_limit = story_dialogue_page_end
 terminal_rect = None
 running = True
 
-from ui.echo_station_ui import get_anchor_code, handle_anchor_click, handle_anchor_key
-
-
-def _is_white_door_reader_active():
-    # 依你的實際 mode / current_object_id 名稱調整（例如 "white_door_reader" 或對應的物件 id）
-    return getattr(interaction_ui, "mode", None) == "white_door_reader"
-
-
-def _is_anchor_terminal_active():
-    return (
-        (
-            getattr(interaction_ui, "mode", None) == "echo_station"
-            and getattr(interaction_ui, "current_object_id", None) == "e2_anchor"
-        )
-        or _is_white_door_reader_active()
-    )
-
-
-def _submit_anchor_code():
-    entered = (get_anchor_code(interaction_ui) or "").strip()
-    if not isinstance(interaction_ui.result, dict):
-        interaction_ui.result = {}
-
-    if _is_white_door_reader_active():
-        if len(entered) < 2:
-            interaction_ui.result["message"] = ""
-            interaction_ui.result["error"] = "請輸入兩位數字。"
-            return
-        # 這裡接上白門讀數器的倒數數字比對邏輯
-        interaction_ui.result["error"] = ""
-        interaction_ui.result["message"] = f"已送出讀數 {entered}。"
-        return
-
-    if entered == "0346":
-        interaction_ui.result["error"] = ""
-        interaction_ui.result["message"] = "校準讀數 0346 已確認。"
-    else:
-        interaction_ui.result["message"] = ""
-        interaction_ui.result["error"] = f"目前讀數「{entered or '----'}」不符，請再確認校準紀錄。"
-
 while running:
 
     dt = (
@@ -1731,23 +1691,6 @@ while running:
     # ========================================================
 
     for event in pygame.event.get():
-        if (
-            event.type == pygame.KEYDOWN
-            and ui_screen == UI_GAME
-            and ui_overlay is None
-            and _is_anchor_terminal_active()
-        ):
-            max_digits = 2 if _is_white_door_reader_active() else 4
-            anchor_key_action = handle_anchor_key(interaction_ui, event, max_digits=max_digits)
-            if anchor_key_action == "typing":
-                continue
-            if anchor_key_action == "back":
-                interaction_ui.go_back()
-                continue
-            if anchor_key_action == "confirm":
-                _submit_anchor_code()
-                continue
-
         if event.type == pygame.KEYDOWN and event.key == pygame.K_F8:
             if DEVELOPER_MODE_ENABLED:
                 toggle_developer_menu()
@@ -2911,21 +2854,8 @@ while running:
                     and settings_button_rect.collidepoint(mouse_pos)):
                 ui_overlay = "settings"  # 可讀取其他進度但不略過證據
             elif interaction_ui.is_open():
-                if _is_anchor_terminal_active():
-                    anchor_click_action = handle_anchor_click(interaction_ui, interaction_buttons, mouse_pos)
-                    if anchor_click_action == "back":
-                        interaction_ui.go_back()
-                    elif anchor_click_action == "confirm":
-                        _submit_anchor_code()
-                    elif anchor_click_action == "handled":
-                        pass
-                    else:
-                        interaction_controller.handle_click(interaction_buttons, mouse_pos)
-                else:
-                    interaction_controller.handle_click(
-                        interaction_buttons,
-                        mouse_pos
-                    )
+                # 回音面板沿用共用滑鼠事件派發
+                interaction_controller.handle_click(interaction_buttons, mouse_pos)
                 if game.current_scene == "scene_17":
                     pressed_keys.clear()
                     navigation_controller.cancel()

@@ -3,7 +3,7 @@ from mechanisms.chapter3.chapter3_mechanisms import OBJECT_ROOMS
 from story.chapter3_story import EVIDENCE
 from mechanisms.chapter4.day_cycle import WARD
 from mechanisms.chapter4.lab_investigation import CROSSROADS, CROSSROADS_TARGETS, LAB_SPACE, PALM
-from mechanisms.chapter4.echo_branch import ITEMS as ECHO_ITEMS, ROOMS as ECHO_ROOMS
+from mechanisms.chapter4.echo_branch import ASCII_DIGITS, ITEMS as ECHO_ITEMS, ROOMS as ECHO_ROOMS
 from mechanisms.chapter4.zero_investigation import PHOTO, ZERO_SPACE
 
 import pygame
@@ -339,6 +339,9 @@ class InteractionController:
         self.interaction_ui.current_object_id = object_id
         self.interaction_ui.mode = "echo_station"
         self.interaction_ui.result = dict(caption=caption, options=options, digits=digits, error=error)
+        # 每次開啟皆從支線還原文字草稿
+        if object_id == "e2_anchor" and "submit" in options:
+            self.interaction_ui.result["anchor_draft"] = self.game.echo_branch.anchor_draft
         return True
 
     def open_zero_station(self, object_id):
@@ -368,36 +371,69 @@ class InteractionController:
 
     def _echo_click(self, buttons, position):
         for action, rect in buttons.items():
-            if not rect.collidepoint(position):
-                continue
-            obj = self.interaction_ui.current_object_id
-            if action == "back":
-                if self.game.current_space == ZERO_SPACE:
-                    self.game.zero_investigation.station = None
-                self.return_from_interaction()
-                return
+            if rect.collidepoint(position):
+                return self._dispatch_echo_action(action)
+
+    def _dispatch_echo_action(self, action):
+        # 鍵盤與滑鼠共用機關動作派發
+        ui = self.interaction_ui
+        obj = ui.current_object_id
+        if action == "back" or (obj == "e3_gate" and action == "panel_close"):
             if self.game.current_space == ZERO_SPACE:
-                result = self.story_manager.chapter4.final.zero_action(obj, action)
-                if result == "close":
-                    self.return_from_interaction()
-                elif result == "refresh":
-                    self.open_zero_station(obj)
-                return
-            result = self.story_manager.chapter4.echo.action(obj, action)
-            if result == "placeholder":
-                self.interaction_ui.open_message(CROSSROADS_TARGETS[obj], obj)
-            elif result in ("close", "travel"):
-                if result == "travel":
-                    self.pending_entry_object = obj  # 使用來源物件選擇對應出生點
-                self.return_from_interaction()
-            elif result in ECHO_ITEMS.values():
-                self.show_dialogue_item_notification(result)
-                self.interaction_ui.notification["echo_station"] = obj
-            elif result:
-                errors = {"bad_code": "讀數不吻合。可以重新輸入。",
-                          "bad_shape": "彩帶留下的是三條邊。再仔細看它的折角。"}
-                self.open_echo_station(obj, errors.get(result))
+                self.game.zero_investigation.station = None
+            self.return_from_interaction()
             return
+        if self.game.current_space == ZERO_SPACE:
+            result = self.story_manager.chapter4.final.zero_action(obj, action)
+            if result == "close":
+                self.return_from_interaction()
+            elif result == "refresh":
+                self.open_zero_station(obj)
+            return
+        if obj == "e2_anchor":
+            if action == "anchor_input_box" and "anchor_draft" in ui.result:
+                ui.result["anchor_focused"] = True
+                return
+            if action in ("confirm", "submit"):
+                action = "submit_anchor"
+        result = self.story_manager.chapter4.echo.action(obj, action)
+        if result == "placeholder":
+            ui.open_message(CROSSROADS_TARGETS[obj], obj)
+        elif result in ("close", "travel"):
+            if result == "travel":
+                self.pending_entry_object = obj  # 使用來源物件選擇對應出生點
+            self.return_from_interaction()
+        elif result in ECHO_ITEMS.values():
+            self.show_dialogue_item_notification(result)
+            ui.notification["echo_station"] = obj
+        elif result:
+            errors = {"bad_code": "讀數不吻合。可以重新輸入。",
+                      "incomplete_code": "請輸入完整的四位讀數。",
+                      "bad_shape": "彩帶留下的是三條邊。再仔細看它的折角。"}
+            focused = ui.result.get("anchor_focused", False)
+            self.open_echo_station(obj, errors.get(result))
+            if focused and "anchor_draft" in ui.result:
+                ui.result["anchor_focused"] = True
+
+    def _handle_anchor_key(self, event):
+        # 僅在文字框聚焦後接收數字
+        result = self.interaction_ui.result
+        if "anchor_draft" not in result:
+            return
+        if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            return self._dispatch_echo_action("submit")
+        if not result.get("anchor_focused"):
+            return
+        draft = result["anchor_draft"]
+        digit = getattr(event, "unicode", "")
+        if event.key == pygame.K_BACKSPACE:
+            draft = draft[:-1]
+        elif len(digit) == 1 and digit in ASCII_DIGITS:
+            draft += digit
+        else:
+            return
+        if self.game.echo_branch.set_anchor_draft(self.game.current_space, draft):
+            result.update(anchor_draft=draft, error=None)
 
     def show_dialogue_item_notification(self, display_id):
         """用現有道具資料顯示通知。"""
@@ -950,9 +986,9 @@ class InteractionController:
             return
         if self.interaction_ui.mode == "echo_station":
             if event.key == pygame.K_ESCAPE:
-                if self.game.current_space == ZERO_SPACE:
-                    self.game.zero_investigation.station = None
-                self.return_from_interaction()
+                self._dispatch_echo_action("back")
+            elif self.interaction_ui.current_object_id == "e2_anchor":
+                self._handle_anchor_key(event)
             return
         if self.interaction_ui.mode == "item_notification" and event.key in (pygame.K_ESCAPE, pygame.K_RETURN):
             notification = self.interaction_ui.notification or {}

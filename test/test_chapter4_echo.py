@@ -12,7 +12,7 @@ from controllers.navigation_controller import NavigationController
 from controllers.save_controller import SaveController
 from managers import save_manager
 from mechanisms.chapter4.echo_branch import DESTINATIONS, ITEMS, ROOMS, Progress
-from story.echo_story import ECHO_EXPLORE
+from story.echo_story import ECHO_EXPLORE, ROOT as ECHO_ART
 from managers.game_manager import GameManager
 from managers.interaction_target_manager import InteractionTargetManager
 from mechanisms.chapter4.lab_investigation import CROSSROADS
@@ -21,6 +21,7 @@ from managers.pathfinding_manager import PathfindingManager
 from player import Player
 from test import test_chapter2_flow as flow
 from ui.developer_ui import DeveloperUI
+from ui.echo_station_ui import PANELS
 
 
 pygame = flow.pygame
@@ -57,6 +58,16 @@ class Chapter4EchoTests(unittest.TestCase):
         for index, digit in enumerate(digits):
             for _ in range(int(digit)):
                 self.echo.action(target, (index, 1))
+
+    def press_key(self, key, text=""):
+        # 透過正式鍵盤事件處理輸入
+        event = pygame.event.Event(pygame.KEYDOWN, key=key, unicode=text)
+        self.f.interaction.handle_key(event)
+
+    def type_digits(self, digits):
+        # 逐鍵輸入以保留讀數前導零
+        for digit in digits:
+            self.press_key(pygame.key.key_code(digit), digit)
 
     def test_play_through_and_keep_mainline_state(self):
         self.preset("entry")
@@ -341,11 +352,178 @@ class Chapter4EchoTests(unittest.TestCase):
             self.assertEqual([key for _, key in gm["stages"]], entries)
             f8 = DeveloperUI(ui).draw(screen, (-1, -1), self.dev, self.game, False)
             self.assertEqual([key for key in f8 if key.startswith("chapter4_echo_")], entries)
-            for preset, target, expected in (("anchor", "e2_anchor", 4), ("gate", "e3_gate", 2),
-                                              ("past", "e2_frame", 0), ("entry", "c4_echo_door", 0)):
-                self.preset(preset)
+            for preset, target in (("anchor", "e2_anchor"), ("gate", "e3_gate"),
+                                   ("past", "e2_frame"), ("entry", "c4_echo_door")):
+                with self.subTest(size=size, target=target):
+                    self.preset(preset)
+                    self.assertTrue(self.f.interaction.open_object(target))
+                    controls = self.f.ui.draw(screen, (-1, -1))
+                    dials = {key for key in controls if isinstance(key, tuple)}
+                    self.assertEqual(dials, {(0, 1), (0, -1), (1, 1), (1, -1)} if preset == "gate" else set())
+                    self.assertTrue(all(screen.get_rect().contains(rect) for rect in controls.values()))
+                    if preset in ("anchor", "gate"):
+                        # 按照正式底圖範圍檢查操作熱區
+                        art = ui.load_image(f"{ECHO_ART}UI/{PANELS[target]}.png")
+                        panel = ui.get_fitted_image_rect(art, screen.get_rect().inflate(-32, -32))
+                        self.assertTrue(all(panel.contains(rect) for rect in controls.values()))
+
+                    if preset == "anchor":
+                        self.assertIn("anchor_input_box", controls)
+                        self.assertIn("confirm", controls)
+                        self.assertFalse(controls["anchor_input_box"].colliderect(controls["confirm"]))
+                        # 每個尺寸皆驗證滑鼠與鍵盤確認
+                        for method in ("confirm", "enter"):
+                            self.preset("anchor")
+                            self.assertTrue(self.f.interaction.open_object(target))
+                            self.click_at_size(screen, "anchor_input_box")
+                            self.type_digits("0346")
+                            self.assertEqual(self.game.echo_branch.anchor_draft, "0346")
+                            if method == "confirm":
+                                self.click_at_size(screen, method)
+                            else:
+                                self.press_key(pygame.K_RETURN)
+                            self.assertEqual(self.game.echo_branch.progress, Progress.ANCHOR)
+                            self.assertEqual(self.game.current_scene, "echo_third")
+                    elif preset == "gate":
+                        self.assertNotIn("anchor_input_box", controls)
+                        rects = list(controls.values())
+                        self.assertFalse(any(a.colliderect(b) for i, a in enumerate(rects) for b in rects[i + 1:]))
+                        for control in ((0, 1), (0, -1), (0, -1), (1, 1), (1, -1), (1, -1), (1, -1), (1, -1)):
+                            self.click_at_size(screen, control)
+                        self.assertEqual(self.game.echo_branch.gate_code, "97")
+                        self.click_at_size(screen, "submit")
+                        self.assertEqual(self.game.echo_branch.progress, Progress.GATE)
+                        self.assertEqual(self.game.current_scene, "echo_fourth")
+                    self.f.ui.close()
+
+    def click_at_size(self, screen, action):
+        # 以畫面命中座標送入滑鼠事件
+        controls = self.f.ui.draw(screen, (-1, -1))
+        event = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=controls[action].center)
+        self.f.interaction.handle_click(controls, event.pos)
+
+    def test_anchor_input_validation_and_locked_station_controls(self):
+        # 鎖定機關不接受鍵盤或偽造確認
+        for preset, target, progress in (("hall2", "e2_anchor", Progress.START),
+                                         ("hall3", "e3_gate", Progress.ANCHOR)):
+            self.preset(preset)
+            self.assertTrue(self.f.interaction.open_object(target))
+            controls = self.f.ui.draw(self.screen, (-1, -1))
+            self.assertTrue({"anchor_input_box", "confirm", "submit", (0, 1)}.isdisjoint(controls))
+            self.type_digits("0346")
+            self.press_key(pygame.K_RETURN)
+            self.f.interaction.handle_click({"submit": pygame.Rect(0, 0, 10, 10)}, (5, 5))
+            self.assertEqual(self.game.echo_branch.progress, progress)
+            self.assertEqual((self.game.echo_branch.anchor_draft, self.game.echo_branch.gate_code), ("", "00"))
+            self.press_key(pygame.K_ESCAPE)
+            self.assertFalse(self.f.ui.is_open())
+
+        self.preset("anchor")
+        self.assertTrue(self.f.interaction.open_object("e2_anchor"))
+        branch = self.game.echo_branch
+        self.type_digits("0")
+        self.assertEqual(branch.anchor_draft, "")
+        self.click_at_size(self.screen, "anchor_input_box")
+        self.type_digits("03")
+        self.press_key(pygame.K_a, "a")
+        self.press_key(pygame.K_1, "１")
+        self.press_key(pygame.K_1, "!")
+        self.assertEqual(branch.anchor_draft, "03")
+        self.press_key(pygame.K_RETURN)
+        self.assertEqual(branch.progress, Progress.READING)
+        self.assertEqual(branch.anchor_code, "0000")
+        self.assertIn("四位", self.f.ui.result["error"])
+        self.type_digits("499")
+        self.assertEqual(branch.anchor_draft, "0349")
+        self.click_at_size(self.screen, "confirm")
+        self.assertEqual((branch.progress, branch.anchor_code, branch.anchor_draft), (Progress.READING, "0349", "0349"))
+        self.assertIn("不吻合", self.f.ui.result["error"])
+        self.press_key(pygame.K_BACKSPACE)
+        self.assertEqual(branch.anchor_draft, "034")
+        self.type_digits("6")
+        controls = self.f.ui.draw(self.screen, (-1, -1))
+        # 同一組舊按鈕不可重複觸發劇情
+        with (patch.object(self.echo, "play", wraps=self.echo.play) as play,
+              patch.object(self.game, "complete_event", wraps=self.game.complete_event) as complete):
+            self.press_key(pygame.K_KP_ENTER)
+            self.f.interaction.handle_click(controls, controls["confirm"].center)
+            self.press_key(pygame.K_RETURN)
+            play.assert_called_once_with("echo_third")
+            self.assertEqual(sum(call.args == ("echo_anchor_unlocked",) for call in complete.call_args_list), 1)
+        self.assertEqual((branch.progress, branch.anchor_code), (Progress.ANCHOR, "0346"))
+        self.assertFalse(self.f.interaction.open_object("e2_anchor"))
+
+    def test_echo_drafts_survive_travel_reopening_and_save(self):
+        self.preset("anchor")
+        self.assertTrue(self.f.interaction.open_object("e2_anchor"))
+        self.click_at_size(self.screen, "anchor_input_box")
+        self.type_digits("03")
+        self.click_at_size(self.screen, "back")
+        for door in ("e2_past", "e2_exit_past"):
+            self.assertTrue(self.f.interaction.open_object(door))
+            self.click_at_size(self.screen, "travel")
+        self.assertTrue(self.f.interaction.open_object("e2_anchor"))
+        self.assertEqual(self.f.ui.result["anchor_draft"], "03")
+        self.assertFalse(self.f.ui.result.get("anchor_focused"))
+        self.press_key(pygame.K_ESCAPE)
+        self.assertFalse(self.f.ui.is_open())
+
+        temp = Path(gettempdir()) / f"i2p-echo-draft-{uuid4().hex}"
+        temp.mkdir()
+        self.addCleanup(temp.rmdir)
+        path = temp / "slot_1.json"
+        self.addCleanup(path.unlink, missing_ok=True)
+
+        def reload_slot():
+            # 使用正式存檔還原支線與場景
+            data = {}
+            self.assertTrue(save_manager.load_game(self.game, 1, restored_session=data))
+            self.assertTrue(self.story.chapter4.restore(data.get("dialogue")))
+
+        with patch.object(save_manager, "SAVE_DIR", temp):
+            save_manager.save_game(self.game, 1)
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["echo_branch"]["anchor_draft"], "03")
+            reload_slot()
+            self.assertTrue(self.f.interaction.open_object("e2_anchor"))
+            self.assertEqual(self.f.ui.result["anchor_draft"], "03")
+            self.click_at_size(self.screen, "anchor_input_box")
+            self.type_digits("46")
+            self.press_key(pygame.K_RETURN)
+            self.story.finish_dialogue_action()
+            for room, target in (("E3_MACHINE", "e3_valve"), ("E3_WARD", "e3_monitor")):
+                self.assertTrue(self.echo.show_room(room))
                 self.assertTrue(self.f.interaction.open_object(target))
-                controls = self.f.ui.draw(screen, (-1, -1))
-                self.assertEqual(sum(isinstance(key, tuple) for key in controls), expected * 2)
-                self.assertTrue(all(screen.get_rect().contains(rect) for rect in controls.values()))
-                self.f.ui.close()
+                self.click_at_size(self.screen, "operate")
+                if self.f.ui.is_open():
+                    self.click_at_size(self.screen, "back")
+            self.story.finish_dialogue_action()
+            self.assertTrue(self.echo.show_room("E3_HALL"))
+            self.assertTrue(self.f.interaction.open_object("e3_gate"))
+            self.click_at_size(self.screen, (0, -1))
+            self.click_at_size(self.screen, (1, -1))
+            self.click_at_size(self.screen, "submit")
+            self.assertIn("不吻合", self.f.ui.result["error"])
+            self.assertEqual(self.game.echo_branch.progress, Progress.COUNT)
+            self.click_at_size(self.screen, "panel_close")
+            self.assertFalse(self.f.ui.is_open())
+            self.assertTrue(self.f.interaction.open_object("e3_gate"))
+            self.assertEqual(self.f.ui.result["digits"], "99")
+            self.press_key(pygame.K_ESCAPE)
+            save_manager.save_game(self.game, 1)
+            reload_slot()
+            self.assertEqual((self.game.echo_branch.anchor_draft, self.game.echo_branch.gate_code), ("0346", "99"))
+            self.assertTrue(self.f.interaction.open_object("e3_gate"))
+            self.assertEqual(self.f.ui.result["digits"], "99")
+            self.press_key(pygame.K_ESCAPE)
+
+            # 模擬舊存檔缺欄位並保留進度
+            legacy = json.loads(path.read_text(encoding="utf-8"))
+            del legacy["echo_branch"]["anchor_draft"]
+            path.write_text(json.dumps(legacy), encoding="utf-8")
+            reload_slot()
+            self.assertEqual(self.game.echo_branch.progress, Progress.COUNT)
+            self.assertEqual((self.game.echo_branch.anchor_draft, self.game.echo_branch.gate_code), ("0346", "99"))
+            self.game.reset_game()
+            self.assertIsNone(self.game.echo_branch)
+            self.preset("hall2")
+            self.assertEqual((self.game.echo_branch.anchor_draft, self.game.echo_branch.gate_code), ("", "00"))
