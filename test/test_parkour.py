@@ -1,9 +1,14 @@
+import os
 import unittest
+from copy import deepcopy
 from math import ceil
+from unittest.mock import patch
 
-from pygame import FRect
+import pygame
 
 from mechanisms.chapter4.parkour_manager import PHYSICS, ParkourManager
+from ui.game_ui import GameUI
+from ui.parkour_ui import ParkourUI
 
 
 def step(run, frames=1, **inputs):
@@ -168,7 +173,7 @@ class ParkourTests(unittest.TestCase):
         values = {"section": 1, "completed": [0], "failures": [0, 0, 0], "preview_seen": False}
         run = ParkourManager.from_dict(values)
         # 由同一側分別站立與滑行通過
-        shutter = FRect(run.level["shutter"])
+        shutter = pygame.FRect(run.level["shutter"])
         approach = shutter.left - 2 * PHYSICS["body_width"]
         run.x = approach
         self.assertFalse(run.body().colliderect(shutter))
@@ -265,3 +270,79 @@ class ParkourTests(unittest.TestCase):
         self.assertIsNone(step(run))
         self.assertEqual(run.body().top, platform_bottom)
         self.assertEqual(run.vy, 0)
+
+
+class ParkourPaperRenderTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # 使用正式素材與離屏畫面驗證
+        os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+        pygame.display.init()
+        pygame.font.init()
+        cls.addClassCleanup(pygame.quit)
+        pygame.display.set_mode((640, 480))
+        cls.game_ui = GameUI({"base_resolution": {"width": 800, "height": 600}}, {}, {})
+        cls.ui = ParkourUI(cls.game_ui)
+
+    def setUp(self):
+        self.run = ParkourManager.from_dict({
+            "section": 2, "completed": [0, 1], "failures": [0, 0, 0], "preview_seen": False,
+        })
+
+    def test_paper_frame_selection_matches_physical_boundaries(self):
+        frames = self.ui._section_frames[2]
+        self.assertEqual(len(frames), 19)
+        # 以目視確認的影格驗證時序邊界
+        for time, state, index in (
+            (0, "closed", 0), (1.49, "closed", 2),
+            (1.50, "moving", 3), (1.90, "moving", 4), (2.249, "moving", 5),
+            (2.25, "flat", 6), (3, "flat", 8), (5.299, "flat", 14),
+            (5.30, "moving", 15), (5.35, "moving", 15), (5.41, "moving", 16),
+            (6.25, "moving", 17), (7.199, "moving", 18), (7.20, "closed", 0),
+        ):
+            with self.subTest(time=time):
+                self.run.time = time
+                self.assertEqual(self.run.paper_state(), state)
+                self.assertIs(self.ui._get_section_background(self.run), frames[index])
+
+    def test_paper_draw_preserves_state_and_retry_resets_animation(self):
+        self.run.x = 510
+        # 四種解析度皆保持完整物理狀態
+        for size in ((640, 480), (800, 600), (1024, 768), (1200, 900)):
+            screen = pygame.Surface(size)
+            for time in (0, 1.75, 3, 5.41):
+                with self.subTest(size=size, time=time):
+                    self.run.time = time
+                    before = deepcopy(vars(self.run))
+                    self.ui.draw(screen, self.run)
+                    self.assertEqual(vars(self.run), before)
+                    self.assertNotEqual(screen.get_at(screen.get_rect().center)[:3], (10, 15, 24))
+
+        # 以正式重試與檢查點重置動畫
+        self.assertEqual(step(self.run), "retry")
+        self.assertEqual((self.run.time, self.run.completed, self.run.failures), (0, [0, 1], [0, 0, 1]))
+        restored = ParkourManager.from_dict(self.run.to_dict())
+        first = self.ui._section_frames[2][0]
+        self.assertIs(self.ui._get_section_background(self.run), first)
+        self.assertIs(self.ui._get_section_background(restored), first)
+
+    def test_missing_paper_frame_preserves_programmatic_fallback(self):
+        load = self.game_ui.load_image
+
+        # 模擬一張影格無法載入的情況
+        def missing_frame(asset):
+            if asset.endswith("第六頁攤開與收合/影格_015.png"):
+                return None
+            return load(asset)
+
+        with patch.object(self.game_ui, "load_image", side_effect=missing_frame):
+            ui = ParkourUI(self.game_ui)
+        self.assertIsNone(ui._get_section_background(self.run))
+        self.assertTrue(ui._section_frames[0])
+        self.assertTrue(ui._section_frames[1])
+        screen = pygame.Surface((960, 400))
+        ui.draw(screen, self.run)
+        self.assertEqual(screen.get_at((550, 313))[:3], (16, 27, 44))
+        self.run.time = 3
+        ui.draw(screen, self.run)
+        self.assertEqual(screen.get_at((550, 313))[:3], (159, 212, 198))

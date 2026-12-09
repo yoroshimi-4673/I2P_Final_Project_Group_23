@@ -35,6 +35,7 @@ class ParkourUI:
                 target_height=PHYSICS["height"],
                 patch_src_ratio=(0.165, 0.57, 0.052, 0.19),
                 patch_dst_ratio=(0.218, 0.57),
+                expected_count=19,
             ),
         }
         self._char_animations = self._load_character_animations()
@@ -46,12 +47,20 @@ class ParkourUI:
         target_height,
         patch_src_ratio=None,
         patch_dst_ratio=None,
+        *,
+        expected_count=None,
     ):
         folder = self.project_root / rel_dir
         if not folder.exists():
             return []
+        paths = sorted(folder.glob("影格_*.png"))
+        # 紙橋影格缺漏時避免階段索引位移
+        if expected_count is not None and [path.stem for path in paths] != [
+            f"影格_{index:03d}" for index in range(expected_count)
+        ]:
+            return []
         frames = []
-        for path in sorted(folder.glob("影格_*.png")):
+        for path in paths:
             rel_path = str(path.relative_to(self.project_root)).replace("\\", "/")
             img = self.game_ui.load_image(rel_path)
             if img is not None:
@@ -64,6 +73,8 @@ class ParkourUI:
                     dst_pos = (int(w * dx), int(h * dy))
                     scaled.blit(scaled.subsurface(src_rect).copy(), dst_pos)
                 frames.append(scaled)
+            elif expected_count is not None:
+                return []
         return frames
 
     def _load_character_animations(self):
@@ -117,14 +128,26 @@ class ParkourUI:
                 idx = total - 1
             return frames[min(max(0, idx), total - 1)]
 
-        # 第 3 關：依第六頁開合週期切換 000~018 影格（006~014 為完全平放可通行）
         if run.section == 2:
             paper = run.level.get("paper")
             if not paper:
                 return frames[0]
             cycle = run.time % paper["period"]
-            idx = int((cycle / paper["period"]) * total)
-            return frames[min(max(0, idx), total - 1)]
+            # 採用物理階段時間分配原始影格
+            closing = paper["closing"]
+            transition = min(.10, (paper["period"] - closing) / 4)
+            start = 0
+            for end, first, last in (
+                (paper["opening"], 0, 2),
+                (paper["opened"], 3, 5),
+                (closing, 6, 14),
+                (closing + transition, 15, 15),
+                (paper["period"], 16, 18),
+            ):
+                if cycle < end:
+                    index = first + int((cycle - start) / (end - start) * (last - first + 1))
+                    return frames[min(index, last)]
+                start = end
 
         return None
 
