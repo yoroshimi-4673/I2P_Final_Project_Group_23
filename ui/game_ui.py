@@ -10,6 +10,7 @@ from mechanisms.chapter4.day_cycle import ACTIVITIES, WARD, ward_target_availabl
 from mechanisms.chapter4.lab_investigation import CROSSROADS, LAB_SPACE, PALM, lab_target_available
 from ui.time_link_ui import TimeLinkUI
 from ui.choice_renderer import draw_story_choices
+from ui.frame_renderer import FrameRenderer
 from ui.story_dialogue_box import StoryDialogueBox
 from ui.terminal_panel import TerminalPanel
 from managers.ending_manager import ENDINGS
@@ -49,6 +50,7 @@ class GameUI:
 
         self._missing_shared_assets = set()
         self.image_cache = {}  # 快取已載入圖片避免每幀重讀
+        self.space_hud_frames = FrameRenderer()  # 快取探索介面外框的縮放結果
 
         self.base_width = ui_layout["base_resolution"]["width"]
         self.base_height = ui_layout["base_resolution"]["height"]
@@ -1400,8 +1402,7 @@ class GameUI:
 
     def get_space_viewport_rect_for_size(self, window_size):
         available = self.get_space_available_rect(window_size).clip(pygame.Rect((0, 0), window_size))
-        inner = available.inflate(-28, -28)
-        units = max(80, min(inner.width // 4, inner.height // 3))
+        units = min(available.width // 4, available.height // 3)
         # 整數單位保持畫布精確四比三，周圍留出 14px 給外框不遮擋畫面
         viewport = pygame.Rect(0, 0, units * 4, units * 3)
         viewport.center = available.center
@@ -1713,6 +1714,22 @@ class GameUI:
             pygame.draw.line(viewport_surface, (155, 240, 200), (cx - 8, cy), (cx + 8, cy), 1)
             pygame.draw.line(viewport_surface, (155, 240, 200), (cx, cy - 8), (cx, cy + 8), 1)
 
+    def _draw_space_hud_frame(self, screen, name, rect):
+        config = self.ui_layout.get("space_hud_frames", {}).get(name)
+        if config is None:
+            return False
+
+        path, _ = self._get_shared_ui_asset(f"frames.{name}", "normal", "normal", 255)
+        display = config["display"]
+        if name == "game_viewport":
+            # 將透明開口對準原有探索畫布
+            left, top, right, bottom = display
+            rect = pygame.Rect(rect.x - left, rect.y - top,
+                               rect.width + left + right, rect.height + top + bottom)
+        return self.space_hud_frames.draw_nine_slice(
+            screen, self.load_image(path), rect, config["source"], display
+        )
+
     def draw_space_hud(
         self,
         screen,
@@ -1771,14 +1788,10 @@ class GameUI:
 
         # 2. 第二層場景標題列
         sub_rect = pygame.Rect(margin, topbar_h + 6, sw - margin * 2, subbar_h - 6)
-        if not self.draw_console_frame(
-            screen,
-            sub_rect,
-            asset_path="assets/素材庫/UI/UI框/01_章節標題長框.png",
-            draw_center=True,
-            max_border=10,
-        ):
-            pygame.draw.rect(screen, (18, 28, 30), sub_rect, border_radius=3)
+        pygame.draw.rect(screen, (18, 28, 30), sub_rect, border_radius=3)
+        # 透明長框先於場景文字與按鈕合成
+        framed_header = self._draw_space_hud_frame(screen, "chapter_header", sub_rect)
+        if not framed_header:
             pygame.draw.rect(screen, (62, 88, 86), sub_rect, width=1, border_radius=3)
 
         current_level = self.levels.get(game.current_space, {})
@@ -1799,8 +1812,9 @@ class GameUI:
         room_surf = pygame.font.SysFont("microsoftjhenghei", 20, bold=True).render(
             room_title, True, (240, 246, 244)
         )
-        screen.blit(chap_surf, (badge.right + 10, sub_rect.y + 5))
-        screen.blit(room_surf, (badge.right + 10, sub_rect.y + 20))
+        title_y = sub_rect.y + (2 if framed_header else 5)  # 上移標題避免碰到長框下緣
+        screen.blit(chap_surf, (badge.right + 10, title_y))
+        screen.blit(room_surf, (badge.right + 10, title_y + 15))
 
         sub_btn_h = 34
         sub_btn_y = sub_rect.centery - sub_btn_h // 2
@@ -1829,46 +1843,37 @@ class GameUI:
 
         # 3. 左側遊戲視窗邊框
         vp_rect = self.get_space_viewport_rect(screen)
-        if not self.draw_console_frame(
-            screen,
-            vp_rect.inflate(28, 28),
-            asset_path="assets/素材庫/UI/UI框/02_遊戲畫面框.png",
-            draw_center=False,
-            max_border=16,
-        ):
+        # 地圖完成後只在畫布外側繪框
+        if not self._draw_space_hud_frame(screen, "game_viewport", vp_rect):
             pygame.draw.rect(screen, (68, 96, 94), vp_rect.inflate(4, 4), width=2, border_radius=3)
 
         # 4. 右側資訊面板
         sb_rect = self.get_sidebar_rect(screen)
-        if not self.draw_console_frame(
-            screen,
-            sb_rect,
-            asset_path="assets/素材庫/UI/UI框/03_右側資訊欄框.png",
-            draw_center=True,
-            max_border=14,
-        ):
-            pygame.draw.rect(screen, (18, 27, 29), sb_rect, border_radius=4)
+        pygame.draw.rect(screen, (18, 27, 29), sb_rect, border_radius=4)
+        # 側欄底色透過新框保留文字對比
+        if not self._draw_space_hud_frame(screen, "right_sidebar", sb_rect):
             pygame.draw.rect(screen, (64, 92, 90), sb_rect, width=1, border_radius=4)
 
-        pad = 18
+        compact = show_terminal and sh <= 600
+        pad = 12 if compact else 14
         cur_y = sb_rect.y + pad
 
         goal_icon = pygame.Rect(sb_rect.x + pad, cur_y, 17, 17)
         has_goal_icon = self.draw_shared_ui_asset(screen, "icons.clue", goal_icon)
         obj_header = self.font_small.render("目前目標" if has_goal_icon else "● 目前目標", True, (155, 225, 190))
         screen.blit(obj_header, (goal_icon.right + 5 if has_goal_icon else goal_icon.x, cur_y))
-        cur_y += 24
+        cur_y += 20 if compact else 24
 
         from ui.dialogue_ui import wrap_text
         goal_text = self.get_space_objective_text(game)
         for line in wrap_text(goal_text, self.font_small, sb_rect.width - pad * 2):
             line_surf = self.font_small.render(line, True, (225, 235, 232))
             screen.blit(line_surf, (sb_rect.x + pad, cur_y))
-            cur_y += 21
+            cur_y += 17 if compact else 21
 
-        cur_y += 8
+        cur_y += 5 if compact else 8
 
-        loc_box = pygame.Rect(sb_rect.x + pad, cur_y, sb_rect.width - pad * 2, 42)
+        loc_box = pygame.Rect(sb_rect.x + pad, cur_y, sb_rect.width - pad * 2, 30 if compact else 42)
         pygame.draw.rect(screen, (24, 36, 38), loc_box, border_radius=3)
         pygame.draw.rect(screen, (58, 84, 82), loc_box, width=1, border_radius=3)
 
@@ -1892,18 +1897,31 @@ class GameUI:
         )
         screen.blit(loc_val, (loc_box.right - loc_val.get_width() - 10, loc_box.centery - loc_val.get_height() // 2))
 
-        cur_y = loc_box.bottom + 14
+        cur_y = loc_box.bottom + (7 if compact else 14)
         pygame.draw.line(screen, (48, 68, 68), (sb_rect.x + pad, cur_y), (sb_rect.right - pad, cur_y), 1)
-        cur_y += 12
+        cur_y += 6 if compact else 12
 
         inv_title = self.font_small.render("道具欄", True, (185, 215, 210))
         inv_count = self.font_small.render(f"{len(game.inventory)} 件", True, (145, 175, 170))
         screen.blit(inv_title, (sb_rect.x + pad, cur_y))
         screen.blit(inv_count, (sb_rect.right - pad - inv_count.get_width(), cur_y))
 
-        hotbar_top = cur_y + 26
+        # 依視窗大小調整道具欄起始位置
+        hotbar_top = cur_y + (18 if compact else 26)
         hud_buttons["_sidebar_hotbar_top"] = hotbar_top
-        self.draw_tutorial_hint(screen, game, hotbar_top=hotbar_top)
+
+        if show_terminal and "terminal_panel" in self.ui_layout:
+            # 繪製第二章終端機側欄面板
+            terminal_rect = self.terminal_panel.target_rect(screen, sb_rect)
+            self.terminal_panel.draw(screen, terminal_rect, game, terminal_dt)
+            hud_buttons["_terminal_top"] = terminal_rect.top
+
+            if getattr(game, "game_state", SPACE) == SPACE:
+                self.draw_tutorial_hint(screen, game, area=vp_rect)
+        else:
+            # 保留新版提示框的動態定位
+            self.draw_tutorial_hint(screen, game, hotbar_top=hotbar_top)
+
         return hud_buttons    
 
     # ========================================================
