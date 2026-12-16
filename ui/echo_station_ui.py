@@ -14,6 +14,13 @@ PANELS = {
     "e4_clock": "停在_03_46_的時鐘", "e4_chute": "吐出字條的控制台",
     "e4_home": "通往原實驗室的白門",
 }
+# 768 × 564 完整面板上返回鍵的左緣，單位為原圖像素。
+BACK_X = {
+    "主控制台": 368, "回聲門": 400,
+    "T−3_夕陽門": 432, "T+0_晨光門": 432, "T+7_夜色門": 432, "回白色通道": 432,
+    "翻面的拓印紙": 400, "倒放的陪伴日記": 384, "倒數呼吸器": 400,
+    "裂隙通往機房": 416, "逆向分流閥": 368,
+}
 COMPONENTS = {
     "走進門": "rift_走進門", "穿過裂隙": "rift_穿過裂隙", "確認讀數": "確認讀數",
     "確認 03:46": "echo-use_確認_03_46",
@@ -32,99 +39,40 @@ def draw_station(interaction_ui, screen, mouse_pos):
     elif not panel and isinstance(target, str) and target.startswith("e3_"):
         panel = "裂隙通往機房"
 
-    is_echo_door = (target == "echo_door") or (panel == "回聲門")
-    is_time_door = target in ("e2_past", "e2_now", "e2_future")
-    is_frame_panel = target == "e2_frame"
-    is_paper_panel = target == "e2_paper"
-    is_page_panel = target == "e2_page"
-    is_monitor_panel = (target == "e3_monitor") or (panel == "倒數呼吸器")
-    is_gate_panel = target == "e3_gate"
-    is_rift_panel = (panel == "裂隙通往機房") or (
-        isinstance(target, str) and target.startswith("e3_") and not is_gate_panel
-    )
-    is_return_corridor = (panel == "回白色通道") or (isinstance(target, str) and target.startswith("e2_exit_"))
-    is_anchor_panel = target == "e2_anchor"
-    panel_asset = (ROOT + "UI/" + panel + ".png") if panel else None
+    panel_asset = ROOT + "UI/" + panel + ".png" if panel else None
     full_panel_img = ui.load_image(panel_asset) if panel_asset else None
-
-    if is_anchor_panel or (full_panel_img is not None and (
-        target == "c_terminal"
-        or is_echo_door
-        or is_time_door
-        or is_frame_panel
-        or is_paper_panel
-        or is_page_panel
-        or is_monitor_panel
-        or is_rift_panel
-        or is_return_corridor
-        or is_gate_panel
-    )):
-        bounds = pygame.Rect(16, 16, screen.get_width() - 32, screen.get_height() - 32)
+    is_anchor = target == "e2_anchor"
+    # E4 只取原圖的物件預覽，操作鍵由下方動態面板繪製。
+    if is_anchor or (full_panel_img is not None and not target.startswith("e4_")):
+        bounds = screen.get_rect().inflate(-32, -32)
         if full_panel_img is not None:
             modal = ui.get_fitted_image_rect(full_panel_img, bounds)
-            ui.draw_asset(screen, panel_asset, modal)
+            ui.draw_asset(screen, panel_asset, bounds)
+            source_width, source_height = full_panel_img.get_size()
         else:
-            # 缺少面板素材時仍可輸入與提交
             modal = interaction_ui.draw_modal_base(screen)
+            source_width, source_height = 768, 708
             caption = ui.font_ui.render(result["caption"], True, (239, 241, 245))
             screen.blit(caption, caption.get_rect(center=(modal.centerx, modal.y + modal.height // 3)))
 
-        if is_frame_panel:
-            btn_y = modal.y + round(modal.height * 0.652)
-            btn_h = max(24, round(modal.height * 0.078))
-            slot_specs = [
-                ("back", 0.304, 0.118),
-                ("circle", 0.488, 0.090),
-                ("triangle", 0.613, 0.090),
-                ("square", 0.708, 0.090),
-            ]
-            option_keys = list(((result or {}).get("options") or {}).keys())
-            shape_aliases = {
-                "circle": ["circle", "圓形", "A", "1"],
-                "triangle": ["triangle", "三角", "B", "2"],
-                "square": ["square", "方形", "C", "3"],
-            }
+        def panel_rect(x, y, width, height):
+            # 分別換算四條邊，避免縮放時位置和尺寸分開取整造成偏移。
+            left = round(x * modal.width / source_width)
+            top = round(y * modal.height / source_height)
+            right = round((x + width) * modal.width / source_width)
+            bottom = round((y + height) * modal.height / source_height)
+            return pygame.Rect(modal.x + left, modal.y + top, right - left, bottom - top)
 
-            for idx, (kind, x_ratio, w_ratio) in enumerate(slot_specs):
-                rect = pygame.Rect(
-                    modal.x + round(modal.width * x_ratio),
-                    btn_y,
-                    max(48, round(modal.width * w_ratio)),
-                    btn_h,
-                )
-                if kind == "back":
-                    buttons["back"] = rect
-                else:
-                    matched_key = None
-                    for alias in shape_aliases.get(kind, []):
-                        if alias in option_keys:
-                            matched_key = alias
-                            break
-                    opt_idx = idx - 1
-                    if matched_key is None and opt_idx < len(option_keys):
-                        matched_key = option_keys[opt_idx]
-                    if matched_key is not None:
-                        buttons[matched_key] = rect
-                    elif kind in option_keys:
-                        buttons[kind] = rect
+        def control(key, rect):
+            buttons[key] = rect
+            if rect.collidepoint(mouse_pos):
+                pygame.draw.rect(screen, (240, 210, 120), rect, width=2, border_radius=4)
 
-                if rect.collidepoint(mouse_pos):
-                    pygame.draw.rect(screen, (240, 210, 120), rect, width=2, border_radius=4)
+        if full_panel_img is not None:
+            control("panel_close", panel_rect(598, 119, 40, 39))
 
-            if isinstance(result, dict) and result.get("error"):
-                message = ui.font_small.render(result["error"], True, (255, 195, 139))
-                screen.blit(message, message.get_rect(midbottom=(modal.centerx, btn_y - 6)))
-
-            return buttons
-
-        if is_anchor_panel:
-            # 輸入熱區對齊整個底圖文字框
-            input_box = pygame.Rect(
-                modal.x + round(modal.width * 129 / 768),
-                modal.y + round(modal.height * 390 / 708),
-                round(modal.width * 220 / 768),
-                round(modal.height * 36 / 708),
-            )
+        if is_anchor:
+            input_box = panel_rect(129, 390, 220, 36)
             # 只有解鎖的面板提供輸入熱區
             editable = "anchor_draft" in result
             if editable:
@@ -143,31 +91,16 @@ def draw_station(interaction_ui, screen, mouse_pos):
             if editable and (result.get("anchor_focused") or input_box.collidepoint(mouse_pos)):
                 pygame.draw.rect(screen, (240, 210, 120), input_box, width=2, border_radius=4)
 
-            confirm_rect = pygame.Rect(
-                modal.x + round(modal.width * 0.655),
-                modal.y + round(modal.height * 0.625),
-                round(modal.width * 0.175),
-                round(modal.height * 0.085),
-            )
-            back_rect = pygame.Rect(
-                modal.x + round(modal.width * 0.72),
-                modal.y + round(modal.height * 0.735),
-                round(modal.width * 0.11),
-                round(modal.height * 0.075),
-            )
-
-            if editable:
-                buttons["confirm"] = buttons["submit"] = confirm_rect
+            confirm_rect = panel_rect(516, 448, 122, 45)
+            back_rect = panel_rect(548, 511, 90, 45)
             if full_panel_img is None or not editable:
                 ui.draw_button(screen, "確認讀數", confirm_rect, enabled=editable)
-            elif confirm_rect.collidepoint(mouse_pos):
-                pygame.draw.rect(screen, (240, 210, 120), confirm_rect, width=2, border_radius=4)
-
-            buttons["back"] = back_rect
+            if editable:
+                control("confirm", confirm_rect)
+                buttons["submit"] = confirm_rect
             if full_panel_img is None:
                 ui.draw_button(screen, "返回", back_rect, back_rect.collidepoint(mouse_pos))
-            elif back_rect.collidepoint(mouse_pos):
-                pygame.draw.rect(screen, (240, 210, 120), back_rect, width=2, border_radius=4)
+            control("back", back_rect)
 
             status_msg = result.get("error") if editable else result["caption"]
             if status_msg:
@@ -176,76 +109,38 @@ def draw_station(interaction_ui, screen, mouse_pos):
 
             return buttons
 
-        if is_gate_panel:
-            # 沿用底圖按鈕並局部覆蓋舊輸入框
-            scale_x = modal.width / full_panel_img.get_width()
-            scale_y = modal.height / full_panel_img.get_height()
-
-            def panel_rect(x, y, width, height):
-                return pygame.Rect(modal.x + round(x * scale_x), modal.y + round(y * scale_y),
-                                   round(width * scale_x), round(height * scale_y))
-
+        if target == "e3_gate":
             area = panel_rect(128, 389, 222, 39)
             pygame.draw.rect(screen, (17, 28, 39), area, border_radius=3)
-            buttons["back"] = panel_rect(548, 511, 90, 45)
-            buttons["panel_close"] = panel_rect(598, 119, 40, 39)
-            submit = panel_rect(516, 448, 122, 46)
+            control("back", panel_rect(548, 511, 90, 45))
+            submit = panel_rect(516, 448, 122, 45)
             if result["digits"] is None:
                 ui.draw_button(screen, "確認讀數", submit, enabled=False)
             else:
                 buttons.update(draw_dials(screen, ui, result["digits"], center_x=area.centerx, top=area.top))
-                buttons["submit"] = submit
-            for key in ("back", "panel_close", "submit"):
-                if key in buttons and buttons[key].collidepoint(mouse_pos):
-                    pygame.draw.rect(screen, (240, 210, 120), buttons[key], 2, border_radius=4)
+                control("submit", submit)
             status = result["error"] or (result["caption"] if result["digits"] is None else "")
             if status:
                 message = ui.font_small.render(status, True, (255, 195, 139))
                 screen.blit(message, message.get_rect(midleft=panel_rect(298, 360, 0, 40).midleft))
             return buttons
 
-        is_adjusted_two_btn = is_time_door or is_paper_panel or is_page_panel or is_monitor_panel or is_rift_panel
-        is_shift_right_door = is_time_door or is_return_corridor
-        btn_h = max(24, round(modal.height * 0.078))
-        btn_y = modal.y + round(modal.height * 0.652)
-
-        left_x = modal.x + round(modal.width * 0.521) if is_adjusted_two_btn else modal.x + round(modal.width * 0.487)
-        left_w = max(56, round(modal.width * 0.122)) if is_adjusted_two_btn else max(56, round(modal.width * 0.125))
-
-        right_x = modal.x + round(modal.width * 0.637) if is_adjusted_two_btn else modal.x + round(modal.width * 0.625)
-        right_w = max(70, round(modal.width * 0.182)) if is_adjusted_two_btn else max(70, round(modal.width * 0.197))
-
-        if is_shift_right_door:
-            left_x += round(left_w / 3)
-            right_x += round(right_w / 3)
-
-        left_rect = pygame.Rect(left_x, btn_y, left_w, btn_h)
-        right_rect = pygame.Rect(right_x, btn_y, right_w, btn_h)
-
-        buttons["back"] = left_rect
-        if left_rect.collidepoint(mouse_pos):
-            pygame.draw.rect(screen, (240, 210, 120), left_rect, width=2, border_radius=4)
-
-        result_dict = result if isinstance(result, dict) else {}
-        options_dict = result_dict.get("options") if isinstance(result_dict.get("options"), dict) else {}
-        option_keys = list(options_dict.keys())
-        if option_keys:
-            buttons[option_keys[0]] = right_rect
-            if is_monitor_panel:
-                buttons.setdefault("listen_recording", right_rect)
-                buttons.setdefault("聽倒數錄音", right_rect)
-            if right_rect.collidepoint(mouse_pos):
-                pygame.draw.rect(screen, (240, 210, 120), right_rect, width=2, border_radius=4)
-        elif is_monitor_panel:
-            for action_key in ("listen_recording", "play_recording", "聽倒數錄音"):
-                buttons[action_key] = right_rect
-            if right_rect.collidepoint(mouse_pos):
-                pygame.draw.rect(screen, (240, 210, 120), right_rect, width=2, border_radius=4)
+        options = result["options"]
+        if target == "e2_frame":
+            control("back", panel_rect(248, 368, 90, 45))
+            for index, key in enumerate(("circle", "triangle", "square")):
+                if key in options:
+                    control(key, panel_rect(348 + 100 * index, 368, 90, 45))
+        else:
+            # 雙鍵面板的返回鍵寬 90，間距 10，主操作鍵右緣在 638。
+            x = BACK_X[panel]
+            control("back", panel_rect(x, 368, 90, 45))
+            if options:
+                control(next(iter(options)), panel_rect(x + 100, 368, 538 - x, 45))
 
         if result.get("error"):
             message = ui.font_small.render(result["error"], True, (255, 195, 139))
-            screen.blit(message, message.get_rect(midbottom=(modal.centerx, btn_y - 6)))
-
+            screen.blit(message, message.get_rect(midbottom=(modal.centerx, buttons["back"].top - 6)))
         return buttons
 
     modal = interaction_ui.draw_modal_base(screen, width=min(600, screen.get_width() - 24),
@@ -258,8 +153,11 @@ def draw_station(interaction_ui, screen, mouse_pos):
         else:
             image = None
         if image is not None:
-            area = ui.get_fitted_image_rect(image, area)
-            ui.draw_asset(screen, ROOT + "UI/獨立元件/" + asset + ".png", area)
+            scaled = ui.scale_image_to_fit(image, area)
+            origin = scaled.get_rect(center=area.center).topleft
+            screen.blit(scaled, origin)
+            # 獨立按鍵 PNG 四周有透明留白，只讓可見外框接受點擊。
+            area = scaled.get_bounding_rect().move(origin)
             if area.collidepoint(mouse_pos):
                 pygame.draw.rect(screen, (181, 234, 222), area, 1)
         else:

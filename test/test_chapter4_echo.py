@@ -69,6 +69,33 @@ class Chapter4EchoTests(unittest.TestCase):
         for digit in digits:
             self.press_key(pygame.key.key_code(digit), digit)
 
+    def test_panel_controls_follow_artwork_and_close_without_progress(self):
+        for size in ((640, 480), (800, 600), (1280, 960)):
+            screen = pygame.Surface(size)
+            for target, x, action in (("c_terminal", 368, "continue"), ("c4_echo_door", 400, "enter"),
+                                      ("e2_now", 432, "travel"), ("e3_ward_machine", 416, "travel")):
+                with self.subTest(size=size, target=target):
+                    self.preset({"e2_now": "hall2", "e3_ward_machine": "ward"}.get(target, "entry"))
+                    self.assertTrue(self.f.interaction.open_object(target))
+                    scene = self.game.current_scene
+                    controls = self.f.ui.draw(screen, (-1, -1))
+                    art = self.f.game_ui.load_image(ECHO_ART + "UI/主控制台.png")
+                    panel = self.f.game_ui.get_fitted_image_rect(art, screen.get_rect().inflate(-32, -32))
+                    for key, left, top, right, bottom in (
+                        ("back", x, 368, x + 90, 413), (action, x + 100, 368, 638, 413),
+                        ("panel_close", 598, 119, 638, 158),
+                    ):
+                        rect = controls[key]
+                        self.assertEqual(rect.topleft, (panel.x + round(panel.w * left / 768),
+                                                       panel.y + round(panel.h * top / 564)))
+                        self.assertEqual(rect.bottomright, (panel.x + round(panel.w * right / 768),
+                                                           panel.y + round(panel.h * bottom / 564)))
+                    self.f.interaction.handle_click(controls, controls["back"].midright)
+                    self.assertTrue(self.f.ui.is_open())
+                    self.f.interaction.handle_click(controls, controls["panel_close"].center)
+                    self.assertFalse(self.f.ui.is_open())
+                    self.assertEqual(self.game.current_scene, scene)
+
     def test_play_through_and_keep_mainline_state(self):
         self.preset("entry")
         progress = (self.game.chapter, list(self.game.solved_puzzles),

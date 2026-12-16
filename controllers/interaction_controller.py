@@ -378,7 +378,7 @@ class InteractionController:
         # 鍵盤與滑鼠共用機關動作派發
         ui = self.interaction_ui
         obj = ui.current_object_id
-        if action == "back" or (obj == "e3_gate" and action == "panel_close"):
+        if action in ("back", "panel_close"):
             if self.game.current_space == ZERO_SPACE:
                 self.game.zero_investigation.station = None
             self.return_from_interaction()
