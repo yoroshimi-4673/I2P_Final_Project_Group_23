@@ -84,6 +84,7 @@ pygame.key.stop_text_input()
 DEBUG_COLLISION = True  # 正式遊玩預設隱藏碰撞校正圖層
 POLYGON_EDITOR_ENABLED = True  # Enable mouse and keyboard polygon editing
 DEVELOPER_MODE_ENABLED = True
+DEMO_BUTTON_ENABLED = True
 BASE_DIR = Path(__file__).resolve().parent  # 取得目前專案根目錄位置
 
 LEVELS_PATH = (
@@ -2244,6 +2245,8 @@ while running:
                 mouse_pos,
                 sound_enabled=(settings_controller.volume > 0),
                 observation="world_zero" in game.unlocked_endings,
+                developer_mode_enabled=DEVELOPER_MODE_ENABLED,
+                demo_button_enabled=DEMO_BUTTON_ENABLED,
             )
         )
 
@@ -2770,7 +2773,11 @@ while running:
                 save_controller.active_save_slot = None  # 新遊戲不承接舊欄位的自動存檔
                 start_new_game()
 
-            elif menu_buttons.get("demo") and menu_buttons["demo"].collidepoint(mouse_pos):
+            elif (
+                DEMO_BUTTON_ENABLED
+                and menu_buttons.get("demo")
+                and menu_buttons["demo"].collidepoint(mouse_pos)
+            ):
                 start_chapter2_demo()
 
             elif menu_buttons.get("codex") and menu_buttons["codex"].collidepoint(mouse_pos):
@@ -2788,7 +2795,11 @@ while running:
                 save_controller.open_slots("load")  # 主選單接到既有讀檔欄位
                 ui_overlay = "save"
 
-            elif menu_buttons.get("gm_skip") and menu_buttons["gm_skip"].collidepoint(mouse_pos):
+            elif (
+                DEVELOPER_MODE_ENABLED
+                and menu_buttons.get("gm_skip")
+                and menu_buttons["gm_skip"].collidepoint(mouse_pos)
+            ):
                 gm_selected_chapter = 1
                 ui_screen = UI_GM_SKIP
 

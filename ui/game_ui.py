@@ -1079,6 +1079,8 @@ class GameUI:
         mouse_pos,
         sound_enabled=True,
         observation=False,
+        developer_mode_enabled=True,
+        demo_button_enabled=True,
     ):
         """繪製《數到100》主選單畫面。"""
         screen_width, screen_height = screen.get_size()
@@ -1212,9 +1214,7 @@ class GameUI:
             "settings": settings_rect,
             "start": pygame.Rect(left_x, btn_y1, btn_w, btn_h),
             "load": pygame.Rect(left_x + (btn_w + btn_gap_x), btn_y1, btn_w, btn_h),
-            "gm_skip": pygame.Rect(left_x + (btn_w + btn_gap_x) * 2, btn_y1, btn_w, btn_h),
             "codex": pygame.Rect(left_x, btn_y1 + btn_h + btn_gap_y, btn_w, btn_h),
-            "demo": pygame.Rect(left_x + btn_w + btn_gap_x, btn_y1 + btn_h + btn_gap_y, btn_w, btn_h),
         }
 
         # 開始遊戲（使用 警告框.png）
@@ -1239,26 +1239,28 @@ class GameUI:
             font=self.font_ui,
         )
 
-        # GM 跳關（維持原本樣式）
-        self._draw_styled_menu_button(
-            screen,
-            "GM 跳關",
-            buttons["gm_skip"],
-            hovered=buttons["gm_skip"].collidepoint(mouse_pos),
-            bg_color=(26, 40, 40),
-            border_color=(76, 106, 104),
-            icon_type="gm",
-            icon_asset="assets/素材庫/主選單/icon_gm.png"
-        )
+        if developer_mode_enabled:
+            buttons["gm_skip"] = pygame.Rect(left_x + (btn_w + btn_gap_x) * 2, btn_y1, btn_w, btn_h)
+            self._draw_styled_menu_button(
+                screen,
+                "GM 跳關",
+                buttons["gm_skip"],
+                hovered=buttons["gm_skip"].collidepoint(mouse_pos),
+                bg_color=(26, 40, 40),
+                border_color=(76, 106, 104),
+                icon_type="gm",
+                icon_asset="assets/素材庫/主選單/icon_gm.png"
+            )
 
-        # Demo 版（維持原本樣式）
-        self._draw_styled_menu_button(
-            screen, "Demo 版", buttons["demo"],
-            hovered=buttons["demo"].collidepoint(mouse_pos),
-            bg_color=(26, 40, 40),
-            border_color=(76, 106, 104),
-            icon_type="start",
-        )
+        if demo_button_enabled:
+            buttons["demo"] = pygame.Rect(left_x + btn_w + btn_gap_x, btn_y1 + btn_h + btn_gap_y, btn_w, btn_h)
+            self._draw_styled_menu_button(
+                screen, "Demo 版", buttons["demo"],
+                hovered=buttons["demo"].collidepoint(mouse_pos),
+                bg_color=(26, 40, 40),
+                border_color=(76, 106, 104),
+                icon_type="start",
+            )
 
         # 結局圖鑑（使用 按鍵框.png + 道具圖鑑.png）
         self._draw_layered_button(
