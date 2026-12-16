@@ -1,3 +1,4 @@
+import random
 from collections import deque
 
 from game_states import PASSWORD, SPACE
@@ -214,16 +215,104 @@ class PuzzleController:
         self.last_result = None
 
 
-    def reset_circuit_state(self):
-        """從謎題資料重建互相獨立的初始盤面與目前盤面。"""
-        self.circuit_initial_tiles = {
+    def _t7_path(self):
+        """保留兩端朝向，限制每次 DFS 的搜尋量。"""
+        path = [(4, 0), (4, 1)]
+        budget = 600
+
+        def search(turns):
+            nonlocal budget
+            budget -= 1
+            row, col = path[-1]
+            # 最短剩餘距離包含從 (0, 8) 接入終點的最後一步。
+            if turns > 16 or len(path) + row + abs(col - 8) + 1 > 26:
+                return False
+            if (row, col) == (0, 8):
+                turns += path[-2] != (0, 7)
+                return len(path) in (23, 25) and 12 <= turns <= 16
+
+            directions = list(CIRCUIT_DIRECTION_OFFSETS.values())
+            random.shuffle(directions)
+            previous = path[-2]
+            for dr, dc in directions:
+                if budget <= 0:
+                    break
+                pos = row + dr, col + dc
+                if not (0 <= pos[0] < 5 and 0 <= pos[1] < 10):
+                    continue
+                if pos in path or pos == (0, 9):
+                    continue
+                path.append(pos)
+                if search(turns + (previous != (row - dr, col - dc))):
+                    return True
+                path.pop()
+            return False
+
+        return path + [(0, 9)] if search(0) else None
+
+    def _t7_solution(self, path):
+        tiles = [tile.copy() for tile in self.puzzle["tiles"] if tile["type"] in ("start", "end")]
+        offsets = tuple(CIRCUIT_DIRECTION_OFFSETS.values())
+        for before, (row, col), after in zip(path, path[1:], path[2:]):
+            a, b = (offsets.index((r - row, c - col)) for r, c in (before, after))
+            if (a - b) % 4 == 2:
+                kind, rotation = "straight", a % 2
+            else:
+                kind, rotation = "corner", a if (a + 1) % 4 == b else b
+            tiles.append(dict(row=row, col=col, type=kind, rotation=rotation))
+
+        empty = [(r, c) for r in range(5) for c in range(10) if (r, c) not in path]
+        for row, col in random.sample(empty, 28 - len(path)):
+            tiles.append(dict(row=row, col=col, type=random.choice(("straight", "corner", "T")),
+                              rotation=random.randrange(4)))
+        return tiles
+
+    def _scramble_t7(self, solution):
+        tiles = [tile.copy() for tile in solution]
+        movable = [tile for tile in tiles if tile.get("rotatable", True)]
+        for tile in random.sample(movable, random.randint(17, 21)):
+            kind = tile["type"]
+            original = self.get_circuit_connections(kind, tile["rotation"])
+            tile["rotation"] = random.choice([
+                r for r in range(4) if self.get_circuit_connections(kind, r) != original
+            ])
+        return sorted(tiles, key=lambda tile: (tile["row"], tile["col"]))
+
+    def _generate_t7_board(self):
+        # 驗證時只更新控制器的暫存盤面，不觸發通關事件。
+        for _ in range(16):
+            path = self._t7_path()
+            if not path:
+                continue
+            solution = self._t7_solution(path)
+            self.circuit_tiles = self._circuit_grid(solution)
+            if not self.is_circuit_complete():
+                continue
+            shuffled = self._scramble_t7(solution)
+            self.circuit_tiles = self._circuit_grid(shuffled)
+            if not self.is_circuit_complete():
+                return shuffled
+        return [tile.copy() for tile in self.puzzle["tiles"]]
+
+    @staticmethod
+    def _circuit_grid(tiles):
+        return {
             (tile["row"], tile["col"]): {
                 "type": tile["type"],
                 "rotation": tile["rotation"] % 4,
                 "rotatable": tile.get("rotatable", True),
             }
-            for tile in self.puzzle.get("tiles", [])
+            for tile in tiles
         }
+
+    def reset_circuit_state(self):
+        tiles = self.puzzle.get("tiles", [])
+        if self.current_puzzle_id == "t7_circuit":
+            game = self.puzzle_manager.game
+            if game.t7_circuit_board is None:
+                game.t7_circuit_board = self._generate_t7_board()
+            tiles = game.t7_circuit_board
+        self.circuit_initial_tiles = self._circuit_grid(tiles)
         self.circuit_tiles = {
             position: tile.copy() for position, tile in self.circuit_initial_tiles.items()
         }

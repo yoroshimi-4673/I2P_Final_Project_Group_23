@@ -86,6 +86,21 @@ class DemoChapter2Tests(unittest.TestCase):
                 self.f.click(digit)
         self.f.click("submit")
 
+    def test_demo_restart_discards_circuit(self):
+        puzzle = self.f.puzzle
+        puzzle.open_puzzle("t7_circuit")
+        first = self.game.t7_circuit_board
+        self.assertIsNotNone(first)
+        puzzle.close_puzzle()
+        self.f.story.start_chapter2_demo()
+        self.assertIsNone(self.game.t7_circuit_board)
+        puzzle.open_puzzle("t7_circuit")
+        self.assertIsNot(self.game.t7_circuit_board, first)
+        self.assertTrue(self.game.demo_mode)
+        with self.assertRaises(ValueError):
+            save_manager.save_game(self.game, 1)
+        self.assertFalse(self.saves.autosave_active_slot(self.screen.get_size()))
+
     def test_demo_start_and_opening_skip(self):
         f = self.f
         self.assertEqual((self.game.current_space, self.game.current_scene, self.game.game_state),

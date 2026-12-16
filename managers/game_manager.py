@@ -31,6 +31,7 @@ class GameManager:
         self.chapter3_retry = None
         self.chapter3_trial = False
         self.demo_mode = False
+        self.t7_circuit_board = None
         self.chapter3_mechanisms = Chapter3Mechanisms()
         self.collapse = CollapseCountdown()  # 重開遊戲時重建倒數狀態
         self.game_state = DIALOGUE  # 記錄目前所處的主要遊戲狀態
@@ -234,6 +235,7 @@ class GameManager:
 
     def reset_game(self):  # 將所有遊戲狀態重新恢復成全新遊戲
         self.demo_mode = False
+        self.t7_circuit_board = None
         self.parkour = None
         self.day_cycle = None
         self.lab_investigation = None

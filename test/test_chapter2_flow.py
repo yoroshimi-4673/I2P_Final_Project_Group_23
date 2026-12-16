@@ -104,6 +104,7 @@ class Chapter2FlowTests(unittest.TestCase):
         self.story = StoryManager(game, self.dialogue, Mock(), self.dialogues)
         self.manager = PuzzleManager(game, self.puzzles, self.objects)
         self.puzzle = PuzzleController(self.manager)
+        self.puzzle._scramble_t7 = Mock(wraps=self.puzzle._scramble_t7)
         self.game_ui = GameUI(self.layout, load_data("levels"), self.objects)
         self.ui = InteractionUI(self.game_ui, game, self.objects, self.game_ui.levels, self.puzzle)
         self.interaction = InteractionController(self.ui, self.story, game, self.puzzle)
@@ -206,17 +207,14 @@ class Chapter2FlowTests(unittest.TestCase):
         self.interaction.handle_click(buttons, buttons["_tiles"][position].center)
 
     def solve_circuit(self):
-        rotations = {
-            (4, 1): 3, (3, 1): 1, (3, 3): 3, (2, 3): 2, (2, 2): 1,
-            (1, 1): 1, (1, 3): 1, (1, 5): 1, (1, 6): 2,
-            (2, 6): 3, (2, 5): 1, (3, 5): 0, (4, 6): 0,
-            (4, 8): 3, (3, 8): 1, (3, 9): 3, (2, 9): 0,
-            (1, 8): 0, (0, 8): 1,
-        }
-        for position, expected in rotations.items():
+        solution = self.puzzle._scramble_t7.call_args.args[0]
+        for tile in solution:
+            position = tile["row"], tile["col"]
             current = self.puzzle.circuit_tiles[position]["rotation"]
-            for _ in range((expected - current) % 4):
+            for _ in range((tile["rotation"] - current) % 4):
                 self.click_circuit_tile(position)
+                if self.puzzle.current_puzzle_id is None:
+                    return
 
     def test_t7_circuit_draw_reset_exit_and_reentry(self):
         self.game.complete_event("t7_unlocked")
@@ -230,13 +228,14 @@ class Chapter2FlowTests(unittest.TestCase):
         self.assertEqual(buttons["_tiles"][(0, 8)].right, buttons["_tiles"][(0, 9)].left)
         self.assertEqual(set(self.interaction.get_interaction_rect_buttons(buttons)), {"reset", "leave"})
         tile = (4, 1)
+        initial = self.puzzle.circuit_tiles[tile]["rotation"]
         self.click_circuit_tile(tile)
-        self.assertEqual(self.puzzle.circuit_tiles[tile]["rotation"], 1)
+        self.assertEqual(self.puzzle.circuit_tiles[tile]["rotation"], (initial + 1) % 4)
         self.click("reset")
-        self.assertEqual(self.puzzle.circuit_tiles[tile]["rotation"], 0)
+        self.assertEqual(self.puzzle.circuit_tiles[tile]["rotation"], initial)
         self.click_circuit_tile(tile)
         self.interaction.handle_key(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r))
-        self.assertEqual(self.puzzle.circuit_tiles[tile]["rotation"], 0)
+        self.assertEqual(self.puzzle.circuit_tiles[tile]["rotation"], initial)
         self.click_circuit_tile(tile)
         escape = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)
         self.interaction.handle_key(escape)
@@ -244,7 +243,7 @@ class Chapter2FlowTests(unittest.TestCase):
         self.assertEqual(set(self.ui.draw(self.screen, (0, 0))), {"continue", "leave"})
         self.interaction.handle_key(escape)
         self.assertEqual(self.ui.mode, "circuit")
-        self.assertEqual(self.puzzle.circuit_tiles[tile]["rotation"], 1)
+        self.assertEqual(self.puzzle.circuit_tiles[tile]["rotation"], (initial + 1) % 4)
         self.click("leave")
         self.click("continue")
         self.assertEqual(self.ui.mode, "circuit")
@@ -257,7 +256,7 @@ class Chapter2FlowTests(unittest.TestCase):
         self.story.enter_t7()
         self.expect_dialogue("scene_11_circuit_intro")
         self.finish()
-        self.assertEqual(self.puzzle.circuit_tiles[tile]["rotation"], 0)
+        self.assertEqual(self.puzzle.circuit_tiles[tile]["rotation"], initial)
 
     def test_t7_circuit_completion_lights_room_and_survives_save_load(self):
         self.game.complete_event("t7_unlocked")

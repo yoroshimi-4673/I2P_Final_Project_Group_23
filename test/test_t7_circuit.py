@@ -1,9 +1,13 @@
 import json
+import random
+from tempfile import gettempdir
+from uuid import uuid4
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
 from controllers.puzzle_controller import PuzzleController
+from managers import save_manager
 from managers.game_manager import GameManager
 from managers.puzzle_manager import PuzzleManager
 
@@ -43,9 +47,94 @@ class T7CircuitTests(unittest.TestCase):
         self.assertFalse(connect(start, vertical, "right"))
         self.assertFalse(connect(start, horizontal, "left"))
 
-    def test_initial_board(self):
+    def test_generated_routes(self):
+        controller = self.controller
+        routes, boards = set(), set()
+        for seed in range(64):
+            self.game.reset_game()
+            with (
+                patch("controllers.puzzle_controller.random", random.Random(seed)),
+                patch.object(controller, "_scramble_t7", wraps=controller._scramble_t7) as scramble,
+            ):
+                controller.open_puzzle("t7_circuit")
+            self.assertFalse(controller.is_circuit_complete())
+            self.assertEqual(len(controller.circuit_tiles), 28)
+            for pos, kind, rotation in (((4, 0), "start", 1), ((0, 9), "end", 3)):
+                self.assertEqual(controller.circuit_tiles[pos], dict(type=kind, rotation=rotation, rotatable=False))
+            solution = scramble.call_args.args[0]
+            grid = controller._circuit_grid(solution)
+            initial = controller.circuit_tiles
+            controller.circuit_tiles = grid
+            self.assertTrue(controller.is_circuit_complete())
+            route = controller.circuit_powered_tiles
+            self.assertIn(len(route), (24, 26))
+            turns = sum(grid[pos]["type"] == "corner" for pos in route)
+            self.assertTrue(12 <= turns <= 16)
+            routes.add(frozenset(route))
+            boards.add(json.dumps(self.game.t7_circuit_board))
+            controller.circuit_tiles = initial
+            connections = controller.get_circuit_connections
+            changed = sum(connections(t["type"], t["rotation"]) !=
+                          connections(t["type"], initial[pos]["rotation"]) for pos, t in grid.items())
+            self.assertTrue(17 <= changed <= 21)
+            for pos, tile in grid.items():
+                if controller.is_circuit_complete():
+                    break
+                for _ in range((tile["rotation"] - initial[pos]["rotation"]) % 4):
+                    if controller.rotate_circuit_tile(*pos)["status"] == "correct":
+                        break
+            self.assertTrue(self.game.is_puzzle_solved("t7_circuit"))
+            controller.close_puzzle()
+        self.assertGreater(len(routes), 1)
+        self.assertGreater(len(boards), 1)
+
+    def test_board_lifetime_and_legacy_slots(self):
+        c = self.controller
+        c.open_puzzle("t7_circuit")
+        initial = c.circuit_initial_tiles.copy()
+        c.rotate_circuit_tile(4, 1)
+        c.reset_circuit_state()
+        self.assertEqual(c.circuit_tiles, initial)
+        c.rotate_circuit_tile(4, 1)
+        c.close_puzzle()
+        c.open_puzzle("t7_circuit")
+        self.assertEqual(c.circuit_tiles, initial)
+        c.close_puzzle()
+        tmp = Path(gettempdir()) / f"i2p-t7-test-{uuid4().hex}"
+        tmp.mkdir()
+        self.addCleanup(tmp.rmdir)
+        with patch.object(save_manager, "SAVE_DIR", tmp):
+            self.addCleanup(save_manager.get_save_path(1).unlink, missing_ok=True)
+            save_manager.save_game(self.game, 1)
+            self.game.reset_game()
+            self.assertTrue(save_manager.load_game(self.game, 1))
+            c.open_puzzle("t7_circuit")
+            self.assertEqual(c.circuit_tiles, initial)
+            c.close_puzzle()
+            path = save_manager.get_save_path(1)
+            old = json.loads(path.read_text(encoding="utf8"))
+            old["t7_circuit_board"][0] = old["t7_circuit_board"][1]
+            path.write_text(json.dumps(old), encoding="utf8")
+            self.assertFalse(save_manager.load_game(self.game, 1))
+            del old["t7_circuit_board"]
+            path.write_text(json.dumps(old), encoding="utf8")
+            self.assertTrue(save_manager.load_game(self.game, 1))
+            self.assertIsNone(self.game.t7_circuit_board)
+            c.open_puzzle("t7_circuit")
+            self.assertIsNotNone(self.game.t7_circuit_board)
+            c.close_puzzle()
+            old.update(solved_puzzles=["t7_circuit"], story_events=["t7_circuit_completed"])
+            path.write_text(json.dumps(old), encoding="utf8")
+            self.assertTrue(save_manager.load_game(self.game, 1))
+            self.assertEqual(c.open_puzzle("t7_circuit")["status"], "puzzle_solved")
+            self.assertTrue(self.game.has_event("t7_circuit_completed"))
+            self.assertIsNone(self.game.t7_circuit_board)
+
+    @patch.object(PuzzleController, "_t7_path", return_value=None)
+    def test_fallback_board(self, search):
         controller = self.controller
         self.assertEqual(controller.open_puzzle("t7_circuit")["status"], "input_required")
+        self.assertEqual(search.call_count, 16)
         self.assertEqual(len(controller.circuit_tiles), 28)
         self.assertEqual(controller.get_circuit_tile_position("start"), (4, 0))
         self.assertEqual(controller.get_circuit_tile_position("end"), (0, 9))
@@ -55,7 +144,8 @@ class T7CircuitTests(unittest.TestCase):
         self.assertEqual(controller.circuit_powered_tiles, {(4, 0)})
         self.assertFalse(controller.is_circuit_complete())
 
-    def test_rotate_reset_and_close_do_not_mutate_definition(self):
+    @patch.object(PuzzleController, "_t7_path", return_value=None)
+    def test_rotate_reset_and_close_do_not_mutate_definition(self, search):
         controller = self.controller
         self.assertEqual(controller.rotate_circuit_tile(4, 1), {"status": "not_circuit"})
         controller.open_puzzle("t7_circuit")

@@ -124,11 +124,39 @@ def _validate_echo(data, scene):
         raise ValueError("Echo branch does not match the scene")
 
 
+def _validate_t7_board(board):
+    if board is None:
+        return
+    if not isinstance(board, list) or len(board) != 28:
+        raise ValueError("Invalid T7 board size")
+    endpoints = {(4, 0): ("start", 1), (0, 9): ("end", 3)}
+    seen = set()
+    for tile in board:
+        if not isinstance(tile, dict):
+            raise ValueError("Invalid T7 tile")
+        row, col, rotation = tile.get("row"), tile.get("col"), tile.get("rotation")
+        if (type(row) is not int or not 0 <= row < 5 or type(col) is not int or not 0 <= col < 10
+                or type(rotation) is not int or not 0 <= rotation < 4 or (row, col) in seen):
+            raise ValueError("Invalid T7 position or rotation")
+        seen.add((row, col))
+        kind = tile.get("type")
+        if (row, col) in endpoints:
+            if (kind, rotation) != endpoints[row, col]:
+                raise ValueError("Invalid T7 endpoint")
+        elif kind not in ("straight", "corner", "T", "cross"):
+            raise ValueError("Invalid T7 tile type")
+        if tile.get("rotatable", True) is not (kind not in ("start", "end", "cross")):
+            raise ValueError("Invalid T7 rotation lock")
+    if not seen.issuperset(endpoints):
+        raise ValueError("Missing T7 endpoint")
+
+
 def _read_slot(path):
     with path.open(encoding="utf-8") as file:
         data = json.load(file)
     if not isinstance(data, dict) or not data.keys() & {"game_state", "current_scene", "solved_puzzles"}:
         raise ValueError("Invalid save data")
+    _validate_t7_board(data.get("t7_circuit_board"))
     for key in ("inventory", "discovered_items", "knowledge", "unlocked_objects",
                 "inspected_objects", "solved_puzzles", "story_events"):
         if key in data and not isinstance(data[key], list):
@@ -493,6 +521,7 @@ def save_game(
     "unlocked_objects": game.unlocked_objects,
     "inspected_objects": game.inspected_objects,
     "solved_puzzles": game.solved_puzzles,
+    "t7_circuit_board": game.t7_circuit_board,
 
     "story_events": game.story_events,
 
@@ -663,6 +692,7 @@ def load_game(
         []
     )
 
+    game.t7_circuit_board = save_data.get("t7_circuit_board")
     game.solved_puzzles = save_data.get(
         "solved_puzzles",
         []
