@@ -461,18 +461,28 @@ class GameUI:
         grid = decoration.get("sprite_sheet")
         if not grid:
             return self.draw_asset(screen, asset, rect)
+        frame, bounds = self.decoration_frame_bounds(decoration, rect)
+        if frame is None:
+            return False
+        screen.blit(pygame.transform.scale(frame, bounds.size), bounds)
+        return True
+
+    def decoration_frame_bounds(self, decoration, rect):
+        """繪製與碰撞共用整格圖片的置中範圍，保留透明邊緣。"""
+        asset = decoration["asset"]
+        grid = decoration["sprite_sheet"]
         sheet = self.load_image(asset)
         if sheet is None or rect.width <= 0 or rect.height <= 0:
-            return False
+            return None, None
         columns, rows = grid.get("columns", 4), grid.get("rows", 3)
         column, row = grid.get("column", 0), grid.get("row", 0)
         if (columns <= 0 or rows <= 0 or not 0 <= column < columns
                 or not 0 <= row < rows or sheet.get_width() % columns
                 or sheet.get_height() % rows):
-            return False
+            return None, None
         width, height = sheet.get_width() // columns, sheet.get_height() // rows
         if width <= 0 or height <= 0:
-            return False
+            return None, None
         key = ("decoration_frame", asset, columns, rows, column, row)
         if key not in self.image_cache:
             # 只快取指定單格，不播放角色移動動畫
@@ -482,9 +492,9 @@ class GameUI:
         frame = self.image_cache[key]
         ratio = min(rect.width / width, rect.height / height)
         size = (max(1, round(width * ratio)), max(1, round(height * ratio)))
-        scaled = pygame.transform.scale(frame, size)
-        screen.blit(scaled, scaled.get_rect(center=rect.center))
-        return True
+        bounds = pygame.Rect((0, 0), size)
+        bounds.center = rect.center
+        return frame, bounds
 
 
     def draw_background_asset(
@@ -2148,6 +2158,9 @@ class GameUI:
             "decorations",
             {}
         ).values():
+            event = decoration.get("visible_after_event")
+            if event and not game.has_event(event):
+                continue
             rect = self.scale_rect(
                 screen,
                 decoration

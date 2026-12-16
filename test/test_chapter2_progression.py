@@ -53,8 +53,8 @@ class Chapter2ProgressionTests(TestCase):
                 game.enter_space("CH2_CORRIDOR")
                 self.set_task_facts(game, *facts)
                 game.complete_event("t3_unlocked")  # 即使舊版旗標過早成立也不能通行
-                self.assertEqual(game.t7_requirements_met(), all(facts))
-                self.assertEqual(f.story.is_time_door_unlocked("T3"), all(facts))
+                self.assertEqual(game.t7_requirements_met(), all(facts[:2]))
+                self.assertEqual(f.story.is_time_door_unlocked("T3"), all(facts[:2]))
         for field, value in (("knowledge", "number_0347"), ("knowledge", "future_age_14"),
                              ("story_events", "t7_rubbing_completed"), ("story_events", "t7_letter_read"),
                              ("story_events", "t7_fragment_confirmed"), ("solved_puzzles", "t7_desk_drawer"),
@@ -63,7 +63,7 @@ class Chapter2ProgressionTests(TestCase):
                 game = GameManager()
                 self.set_task_facts(game, True, True, True)
                 getattr(game, field).remove(value)
-                self.assertFalse(game.t7_requirements_met())
+                self.assertEqual(game.t7_requirements_met(), value in ("future_age_14", "t7_letter_read"))
 
     def drawer(self):
         f = self.f
@@ -91,6 +91,7 @@ class Chapter2ProgressionTests(TestCase):
 
     def read_letter(self, *, collect=True):
         f = self.f
+        unlocked = f.story.is_time_door_unlocked("T3")
         if collect:
             f.open("t7_desk")
             f.click("t7_letter")
@@ -102,7 +103,8 @@ class Chapter2ProgressionTests(TestCase):
         f.expect_dialogue("scene_11_letter")
         self.assertEqual(f.ui.mode, "readable")
         f.read_current_dialogue()
-        self.assertFalse(f.story.is_time_door_unlocked("T3"))
+        self.assertEqual(f.story.is_time_door_unlocked("T3"), unlocked)
+        self.assertTrue(f.game.t7_letter_is_read())
         f.click("close")
 
     def finish_unlock_dialogue(self):
@@ -127,13 +129,15 @@ class Chapter2ProgressionTests(TestCase):
                 f.game.complete_event("t7_circuit_completed")
                 for item in ("pencil", "rubbing_paper"):
                     f.game.add_item(item)
-                for index, task in enumerate(order):
+                for task in order:
                     getattr(self, task)()
-                    if index < 2:
+                    if not f.game.t7_requirements_met():
                         self.assertEqual(f.game.game_state, SPACE)
                         self.assertFalse(f.game.has_event("t7_completed"))
                         self.assertFalse(f.story.is_time_door_unlocked("T3"))
-                self.finish_unlock_dialogue()
+                    elif not f.game.has_event("t7_completed"):
+                        self.finish_unlock_dialogue()
+                self.assertTrue(f.story.is_time_door_unlocked("T3"))
                 self.assertEqual([call.args[0] for call in f.dialogue.start.call_args_list].count("scene_11_letter"), 1)
                 self.assertEqual([call.args[0] for call in f.dialogue.start.call_args_list].count("scene_11_rubbing"), 1)
 
@@ -159,9 +163,58 @@ class Chapter2ProgressionTests(TestCase):
         f.read_current_dialogue()
         self.assertEqual(f.game.current_space, "T7")
         self.rub()
-        self.read_letter()
         self.finish_unlock_dialogue()
         self.assertEqual(f.puzzle.anchor_slots["future"], "future_fragment")
+
+    def test_unread_letter_can_be_read_after_visiting_t3(self):
+        f = self.f
+        for demo in (False, True):
+            with self.subTest(demo=demo):
+                f.build(GameManager())
+                if demo:
+                    f.story.start_chapter2_demo()
+                else:
+                    f.story.start_chapter2()
+                f.play_chapter2_to_t7()
+                if demo:
+                    f.open("t7_desk")
+                    f.click("t7_letter")
+                    f.click("ok")
+                    f.click("close")
+                self.drawer()
+                self.assertFalse(f.story.is_time_door_unlocked("T3"))
+                self.rub()
+                self.finish_unlock_dialogue()
+                f.open("t7_exit_door")
+                f.click("leave")
+                f.open("door_t3")
+                f.read_current_dialogue()
+                f.expect_dialogue("scene_12_warning")
+                f.read_current_dialogue()
+                f.expect_dialogue("scene_12_entry")
+                f.read_current_dialogue()
+                self.assertEqual(f.game.current_space, "T3")
+                self.assertFalse(f.game.has_knowledge("future_age_14"))
+                self.assertFalse(f.game.has_item("t7_letter"))
+                f.open("t3_exit_door")
+                f.click("leave")
+                f.open("door_t7")
+                f.read_current_dialogue()
+                self.assertEqual(f.game.current_space, "T7")
+                self.read_letter(collect=not demo)
+
+    def test_ready_legacy_saves_unlock_through_dialogue(self):
+        for read in (False, True):
+            game = GameManager()
+            game.chapter = 2
+            game.enter_space("CH2_CORRIDOR")
+            game.current_scene = "scene_09_corridor"
+            self.set_task_facts(game, True, True, read)
+            restored = self.load_payload(self.payload(game))
+            self.f.build(restored)
+            self.f.interaction.finish_interaction_sequence()
+            self.finish_unlock_dialogue()
+            self.assertEqual(restored.t7_letter_is_read(), read)
 
     def test_stale_unlock_is_rejected_by_door_warning_marker_and_terminal(self):
         f, game = self.f, self.f.game
@@ -302,8 +355,8 @@ class Chapter2ProgressionTests(TestCase):
             f.open("door_t7")
             f.read_current_dialogue()
             self.rub()
-            self.read_letter(collect=False)
             self.finish_unlock_dialogue()
+            self.read_letter(collect=False)
             f.open("t7_exit_door")
             f.click("leave")
             f.open("door_t3")

@@ -104,6 +104,14 @@ class MapManager:
                     fitted = self.game_ui.scale_image_to_fit(image, target)
                     collision_rects[zone_id] = fitted.get_rect(center=target.center)
 
+        for name, decoration in space_layout.get("decorations", {}).items():
+            event = decoration.get("visible_after_event")
+            if not decoration.get("solid") or (event and not self.game.has_event(event)):
+                continue
+            target = self.game_ui.scale_rect(screen, decoration)
+            _, bounds = self.game_ui.decoration_frame_bounds(decoration, target)
+            if bounds is not None:
+                collision_rects[name] = bounds
         return collision_rects
 
     def get_collision_polygons(self, space_id, screen):
@@ -160,7 +168,7 @@ class MapManager:
             collision_rects = self.get_collision_rects(space_id, screen)
         collision_by_object = {}
         for zone_id, collision in collision_rects.items():
-            zone = space_layout["collision_zones"][zone_id]
+            zone = space_layout.get("collision_zones", {}).get(zone_id, {})
             object_id = zone.get("interaction_object") or zone.get("fit_object_asset")
             if object_id in object_rects:
                 # 同個物件的多個碰撞區合併為外框

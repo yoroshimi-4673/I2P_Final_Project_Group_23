@@ -14,6 +14,7 @@ import test_chapter2_flow as flow
 from game_states import SPACE
 from managers.game_manager import GameManager
 from managers.map_manager import MapManager
+from managers.pathfinding_manager import PathfindingManager
 from managers.interaction_target_manager import InteractionTargetManager
 from player import Player
 import managers.save_manager as save_manager
@@ -210,6 +211,12 @@ class T3RoomTests(unittest.TestCase):
                         )
                         for suffix, coords in furniture_bodies.items()
                     }
+                    if space == "T3":
+                        target = gui.scale_rect(surface, room["decorations"]["young_li_nian"])
+                        ratio = min(target.width / 313, target.height / 280)
+                        rect = pygame.Rect(0, 0, round(313 * ratio), round(280 * ratio))
+                        rect.center = target.center
+                        expected["young_li_nian"] = rect
                     self.assertEqual(manager.get_collision_rects(space, surface), expected)
             self.assertEqual(
                 runtime["interaction_rects"]["t3_windowsill"],
@@ -235,6 +242,51 @@ class T3RoomTests(unittest.TestCase):
         self.assertFalse(gui.draw_decoration(self.screen, {
             "asset": "missing_npc.png", "sprite_sheet": {"columns": 4, "rows": 3}
         }, pygame.Rect(0, 0, 55, 75)))
+
+    def test_decoration_visibility_controls_both_drawing_and_collision(self):
+        f = self.f
+        npc = f.layout["spaces"]["T3"]["decorations"]["young_li_nian"]
+        npc["visible_after_event"] = "test_nian_visible"
+        manager = MapManager(copy.deepcopy(f.layout), f.game_ui, f.game)
+        for visible in (False, True, False):
+            if visible:
+                f.game.complete_event("test_nian_visible")
+            elif f.game.has_event("test_nian_visible"):
+                f.game.story_events.remove("test_nian_visible")
+            with patch.object(f.game_ui, "draw_decoration", wraps=f.game_ui.draw_decoration) as draw:
+                f.game_ui.draw_space(self.screen, f.game, (0, 0))
+                self.assertEqual(draw.called, visible)
+            self.assertEqual("young_li_nian" in manager.get_collision_rects("T3", self.screen), visible)
+
+    def test_nian_blocks_keyboard_and_mouse_path_detours_to_exit(self):
+        f = self.f
+        manager = MapManager(copy.deepcopy(f.layout), f.game_ui, f.game)
+        runtime = manager.build_space_runtime_data("T3", self.screen)
+        npc = runtime["collision_rects"]["young_li_nian"]
+        walls = list(runtime["collision_rects"].values())
+        polygon = runtime["walkable_polygon"]
+        player = Player(0, 0)
+        manager.place_player(player, "T3", self.screen)
+        self.assertTrue(player.is_footprint_walkable(player.rect.center, walls, polygon))
+        player.rect.center = (395, 297)
+        player.position.update(player.rect.topleft)
+        for _ in range(60):
+            player.update(1 / 60, {pygame.K_d}, walls, 800, 600, polygon)
+        self.assertEqual(player.get_collision_rect().right, npc.left)
+        planner = PathfindingManager(f.game_ui)
+        route = planner.find_path("T3", self.screen, player, (570, 297), walls, polygon)
+        self.assertGreater(len(route), 1)
+        player.set_path(route)
+        for _ in range(300):
+            player.update(1 / 60, set(), walls, 800, 600, polygon)
+            self.assertFalse(player.get_collision_rect().colliderect(npc))
+            if not player.path_points:
+                break
+        self.assertEqual(player.rect.center, (570, 297))
+        for name, region in runtime["interaction_rects"].items():
+            with self.subTest(target=name):
+                self.assertTrue(planner.find_path("T3", self.screen, player, region.center,
+                                                  walls, polygon, region))
 
     def test_capsule_is_hidden_until_window_interaction(self):
         gui = self.f.game_ui

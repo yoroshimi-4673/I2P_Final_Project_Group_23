@@ -421,6 +421,12 @@ class StoryManager:
             "T7"
         )
 
+        # 已拾取的信在 T−3 化灰後不再出現在書桌，回到未來時補回未讀信。
+        if (self.game.has_event("t3_items_turned_to_ash")
+                and self.game.has_discovered_item("t7_letter")
+                and not self.game.t7_letter_is_read()):
+            self.game.add_item("t7_letter")
+
         if not self.game.has_event("t7_circuit_completed"):
             self.start_dialogue("scene_11_circuit_intro", after_action="open_t7_circuit")
         elif not self.game.has_event("scene_11_entered_once"):

@@ -186,7 +186,6 @@ class GameManager:
             self.t7_fragment_was_acquired()
             and self.has_event("t7_fragment_confirmed")
             and self.t7_rubbing_is_complete()
-            and self.t7_letter_is_read()
         )
 
     def t7_fragment_was_acquired(self):
