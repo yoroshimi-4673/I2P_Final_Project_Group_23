@@ -455,6 +455,26 @@
         "type": "inspectable",
         "space": "T0"
     },
+    "t0_nailong_plush": {
+        "name": "奶龍玩偶",
+        "type": "item",
+        "description": "奶龍睜著圓圓的綠眼睛，張嘴笑著，肚子上有一塊奶白色的布。",
+        "ui_asset": "assets/素材庫/彩蛋素材庫/02_我才是奶龍/奶龍玩偶.png",
+        "collectable": true,
+        "easter_egg": true,
+        "consumable": false,
+        "hide_after_discovered": "t0_nailong_plush",
+        "achievement_reward": "t0_nailong_badge"
+    },
+    "t0_nailong_badge": {
+        "name": "我才是奶龍",
+        "type": "item",
+        "description": "一枚奶龍徽章。你從 T+0 病房的衣櫃帶走了那隻笑得很開心的奶龍玩偶。",
+        "ui_asset": "assets/素材庫/彩蛋素材庫/02_我才是奶龍/我才是奶龍_徽章.png",
+        "easter_egg": true,
+        "consumable": false,
+        "achievement": true
+    },
     "t7_safe": {
         "name": "保險箱",
         "type": "inspectable",

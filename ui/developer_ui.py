@@ -29,7 +29,7 @@ class DeveloperUI:
 
         buttons = {}
         for index, category in enumerate(DEV_PRESETS):
-            rect = self._rect(screen, 28, 113 + index * 42, 157, 33)
+            rect = self._rect(screen, 28, 113 + index * 37, 157, 33)
             buttons[category] = rect
             self._row(screen, rect, category, category == controller.category, mouse_pos)
 

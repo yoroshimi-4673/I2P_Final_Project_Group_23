@@ -1070,6 +1070,8 @@ class GameUI:
         text_surf = font.render(text, True, fg)
 
         has_icon = icon_type is not None or icon_asset is not None
+        if not has_icon and text_surf.get_width() > rect.width - 6:
+            text_surf = self.scale_image_to_fit(text_surf, rect.inflate(-6, -4))
         icon_size = 18
         gap = 8 if has_icon else 0
         total_w = (icon_size if has_icon else 0) + gap + text_surf.get_width()
@@ -2761,17 +2763,17 @@ class GameUI:
         # 第四章按路線分頁以容納測試點
         cur_y += 34
         buttons = {"chapters": {}, "stages": [], "back": None}
-        tab_w = min(self.scale_x(screen, 92), (frame_rect.right - pad_x - 80) // 8)
+        ch_names = ("第一章", "第二章", "第三章", "第四章 A", "第四章 B", "第四章 C", "回聲門", "最終分支", "彩蛋")
         tab_h = 34
-        tab_gap = 10
+        tab_gap = 5
+        tab_w = min(self.scale_x(screen, 92), (frame_rect.right - pad_x - 32 + tab_gap) // len(ch_names) - tab_gap)
 
-        for ch in range(1, 9):
+        for ch, label in enumerate(ch_names, 1):
             tab_rect = pygame.Rect(pad_x + (ch - 1) * (tab_w + tab_gap), cur_y, tab_w, tab_h)
             is_active = (ch == selected_chapter)
-            ch_names = {1: "第一章", 2: "第二章", 3: "第三章", 4: "第四章 A", 5: "第四章 B", 6: "第四章 C", 7: "回聲門", 8: "最終分支"}
             self._draw_styled_menu_button(
                 screen,
-                ch_names[ch],
+                label,
                 tab_rect,
                 hovered=tab_rect.collidepoint(mouse_pos),
                 bg_color=(34, 62, 58) if is_active else (22, 34, 36),
@@ -2881,6 +2883,10 @@ class GameUI:
                 {"id": key, "title": label, "desc": "", "thumb": None, "enabled": True}
                 for key, label in DEV_PRESETS["Chapter 4 Final"]
             ],
+            9: [
+                {"id": key, "title": label, "enabled": True}
+                for key, label in DEV_PRESETS["彩蛋"]
+            ],
         }
 
         # 4. 繪製 2×2 關卡卡片網格
@@ -2893,6 +2899,8 @@ class GameUI:
 
         stages = chapter_stages.get(selected_chapter, [])
         columns = 3 if selected_chapter >= 4 else 2
+        if selected_chapter == 9:
+            columns = 2
         if selected_chapter >= 3:
             # 多列測試點保留底部返回按鈕空間
             row_gap = 4
@@ -2900,6 +2908,8 @@ class GameUI:
             card_w = (grid_w - col_gap * (columns - 1)) // columns
             rows = (len(stages) + columns - 1) // columns
             card_h = (frame_rect.bottom - 68 - cur_y - row_gap * (rows - 1)) // rows
+            if selected_chapter == 9:
+                card_h = min(card_h, self.scale_y(screen, 82))
         for idx, stage in enumerate(stages):
             row, col = divmod(idx, columns)
             card_rect = pygame.Rect(

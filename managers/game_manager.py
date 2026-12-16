@@ -1,10 +1,14 @@
+import json
 import time
+from pathlib import Path
 
 from game_states import DIALOGUE, SPACE
 from mechanisms.chapter3.collapse_countdown import CollapseCountdown
 from mechanisms.chapter4.memory_doors import MemoryDoors
 from mechanisms.chapter3.chapter3_mechanisms import Chapter3Mechanisms
 
+
+OBJECTS = json.loads((Path(__file__).resolve().parents[1] / "data" / "objects.json").read_text(encoding="utf-8"))
 
 ANCHOR_FRAGMENT_TARGETS = {
     "past_fragment": "past",
@@ -31,6 +35,7 @@ class GameManager:
         self.chapter3_retry = None
         self.chapter3_trial = False
         self.demo_mode = False
+        self.egg_save_locked = False  # 彩蛋試玩、即時遊戲或動畫期間使用，不寫入存檔
         self.t7_circuit_board = None
         self.chapter3_mechanisms = Chapter3Mechanisms()
         self.collapse = CollapseCountdown()  # 重開遊戲時重建倒數狀態
@@ -68,6 +73,8 @@ class GameManager:
     # ======== 圖鑑欄 ======== #
 
     def discover_item(self, item_id):  # 將曾經取得過的道具加入圖鑑紀錄
+        if self.demo_mode and OBJECTS.get(item_id, {}).get("easter_egg"):
+            return False
         if item_id not in self.discovered_items:
             self.discovered_items.append(item_id)
             return True
@@ -75,6 +82,26 @@ class GameManager:
         return False
 
     def add_item(self, item_id):  # 將指定道具加入背包並同步圖鑑紀錄
+        return bool(self.acquire_items(item_id))
+
+    def acquire_items(self, item_id, objects=OBJECTS):
+        """依取得順序回傳本次新增的道具，成就沿用存檔內的發現紀錄。"""
+        item = objects.get(item_id, {})
+        if item.get("achievement") or (self.demo_mode and item.get("easter_egg")):
+            return []
+        if (item.get("easter_egg") and item.get("hide_after_discovered") == item_id
+                and self.has_discovered_item(item_id)):
+            return []
+        if not self._store_item(item_id):
+            return []
+        acquired = [item_id]
+        reward = item.get("achievement_reward")
+        if (reward and not self.demo_mode and objects[reward].get("achievement")
+                and not self.has_discovered_item(reward) and self._store_item(reward)):
+            acquired.append(reward)
+        return acquired
+
+    def _store_item(self, item_id):
         self.discover_item(item_id)  # 每次取得道具都同步更新圖鑑資料
 
         if item_id not in self.inventory:
@@ -84,6 +111,8 @@ class GameManager:
         return False
 
     def remove_item(self, item_id):  # 從目前背包移除但保留圖鑑紀錄
+        if OBJECTS.get(item_id, {}).get("consumable") is False:
+            return False
         if item_id in self.inventory:
             self.inventory.remove(item_id)
             return True
@@ -234,6 +263,7 @@ class GameManager:
 
     def reset_game(self):  # 將所有遊戲狀態重新恢復成全新遊戲
         self.demo_mode = False
+        self.egg_save_locked = False
         self.t7_circuit_board = None
         self.parkour = None
         self.day_cycle = None

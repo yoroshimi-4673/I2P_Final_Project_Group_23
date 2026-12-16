@@ -238,26 +238,17 @@ class InteractionUI:
 
         from managers.interaction_manager import (
             get_container_info,
+            interaction_object,
             inspect_object,
             get_rift_info,
             get_door_info
         )
 
-        self.current_object_id = (
-            object_id
-        )
-
-        current_object = (
-            self.objects[
-                object_id
-            ]
-        )
-
-        object_type = (
-            current_object[
-                "type"
-            ]
-        )
+        current_object = interaction_object(self.game, object_id, self.objects)
+        if self.game.demo_mode and current_object.get("easter_egg"):
+            return
+        self.current_object_id = object_id
+        object_type = current_object["type"]
 
         if current_object.get("reader_type") == "diary":
             self.puzzle_controller.diary_reader_page = 0
@@ -2244,7 +2235,7 @@ class InteractionUI:
         )
 
         title = self.game_ui.font_large.render(
-            "獲得新物品！",
+            "獲得成就！" if self.objects.get(self.notification.get("item_id"), {}).get("achievement") else "獲得新物品！",
             True,
             (255, 220, 120)
         )

@@ -508,6 +508,8 @@ def save_game(
 ):  # 將目前所有重要遊戲狀態寫入JSON存檔
     if getattr(game, "demo_mode", False):
         raise ValueError("Demo sessions cannot be saved")
+    if getattr(game, "egg_save_locked", False):
+        raise ValueError("Saving is disabled for this Easter egg session")
     path = get_save_path(slot)
     save_data = {
     "game_state": game.game_state,
@@ -833,6 +835,7 @@ def load_game(
     game.chapter4_route = save_data.get("chapter4_route")
     game.chapter3_retry = save_data.get("chapter3_retry")
     game.chapter3_trial = False
+    game.egg_save_locked = False
     mechanisms = save_data.get("chapter3_mechanisms", {})
     game.chapter3_mechanisms = Chapter3Mechanisms(
         **{key: mechanisms[key] for key in asdict(Chapter3Mechanisms()) if key in mechanisms}

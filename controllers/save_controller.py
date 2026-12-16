@@ -27,6 +27,8 @@ class SaveController:
             return None
 
         operation, slot = action
+        if operation in ("save", "reset") and getattr(self.game, "egg_save_locked", False):
+            return None
         if operation == "save":
             try:
                 self._save(slot, screen_size, player_viewport_size, screenshot=self.screenshot)
@@ -60,7 +62,8 @@ class SaveController:
 
     def autosave_active_slot(self, screen_size):
         # 章末自動存檔只使用目前綁定的欄位
-        if self.active_save_slot is None or getattr(self.game, "demo_mode", False):
+        if (self.active_save_slot is None or getattr(self.game, "demo_mode", False)
+                or getattr(self.game, "egg_save_locked", False)):
             return False
         try:
             self._save(self.active_save_slot, screen_size, None, screenshot=None)

@@ -100,6 +100,12 @@ class CodexUI:
         return True
 
 
+    def _visible_items(self, game, chapter):
+        items = chapter.get("items", [])
+        if getattr(game, "demo_mode", False):
+            return [key for key in items if not self.objects.get(key, {}).get("easter_egg")]
+        return items
+
     def get_chapter_progress(
         self,
         game
@@ -113,10 +119,7 @@ class CodexUI:
         if chapter is None:
             return (0, 0)
 
-        items = chapter.get(
-            "items",
-            []
-        )
+        items = self._visible_items(game, chapter)
 
         unlocked = sum(
             1
@@ -165,10 +168,7 @@ class CodexUI:
 
         for chapter in self.get_chapters():
 
-            for item_id in chapter.get(
-                "items",
-                []
-            ):
+            for item_id in self._visible_items(game, chapter):
 
                 total += 1
 
@@ -454,14 +454,7 @@ class CodexUI:
         # 計算右側內容總高度
         # ----------------------------------------------------
 
-        items = (
-            selected_chapter.get(
-                "items",
-                []
-            )
-            if selected_chapter
-            else []
-        )
+        items = self._visible_items(game, selected_chapter) if selected_chapter else []
 
         item_count = len(
             items
@@ -536,11 +529,6 @@ class CodexUI:
             )
 
             current_y += 45
-
-            items = chapter.get(
-                "items",
-                []
-            )
 
             if not items:
 

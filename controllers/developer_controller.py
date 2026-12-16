@@ -29,6 +29,10 @@ DEV_PRESETS = {
         ("chapter2_scene13_completed", "Scene 13 · 空間 D 已解鎖"),
         ("chapter2_scene14", "Scene 14 · 結尾對話"),
     ),
+    "彩蛋": (
+        ("chapter2_nailong", "T+0 · 我才是奶龍（未取得）"),
+        ("chapter2_nailong_owned", "T+0 · 我才是奶龍（已取得）"),
+    ),
     "Chapter 3": (
         ("chapter3_bridge", "數字橋"),
         ("chapter3_d1_free", "D1 · 病房"),
@@ -223,6 +227,7 @@ class DeveloperController:
             self.game.reset_game()
             self.story.reset_story_state()
             self.game.chapter3_trial = True  # 測試點快照保留試玩識別
+            self.game.egg_save_locked = any(key == preset_id for key, _ in DEV_PRESETS["彩蛋"])
             if preset_id.startswith("chapter4_b_"):
                 self._chapter4_b_checkpoint(preset_id)
             elif preset_id.startswith("chapter4_c_"):
@@ -287,6 +292,14 @@ class DeveloperController:
         self._chapter1_complete()
         self._progress(events=("t0_unlocked",))
         self.story.enter_t0()
+
+    def _chapter2_nailong(self):
+        self._progress(events=("scene_10_entered_once",))
+        self._chapter2_t0()
+
+    def _chapter2_nailong_owned(self):
+        self._chapter2_nailong()
+        self.game.add_item("t0_nailong_plush")
 
     def _t0_complete(self):
         self.game.chapter = 2

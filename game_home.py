@@ -31,7 +31,7 @@ from ui.dialogue_ui import (
     draw_choice_panel
 )
 
-from managers.game_manager import GameManager
+from managers.game_manager import GameManager, OBJECTS
 from managers.puzzle_manager import PuzzleManager
 from controllers.puzzle_controller import PuzzleController
 from managers.map_manager import MapManager
@@ -93,12 +93,6 @@ LEVELS_PATH = (
     / "levels.json"
 )
 
-OBJECTS_PATH = (
-    BASE_DIR
-    / "data"
-    / "objects.json"
-)
-
 DIALOGUE_PATH = (
     BASE_DIR
     / "data"
@@ -134,9 +128,7 @@ levels = load_json(
     LEVELS_PATH
 )
 
-objects = load_json(
-    OBJECTS_PATH
-)
+objects = OBJECTS
 
 puzzles = load_json(BASE_DIR / "data" / "puzzles.json")
 
@@ -1198,6 +1190,8 @@ def open_game_save(return_after_save=False):
     if gm_trial_mode:
         if return_after_save:
             handle_save_action(("menu", None))  # 試玩返回主選單時略過存檔
+        return
+    if game.egg_save_locked:
         return
     save_controller.open_ingame(last_gameplay_frame, return_after_save)
     settings_controller.stop_volume_drag()
@@ -2670,7 +2664,7 @@ while running:
                 screen,
                 mouse_pos,
                 settings_controller.volume,
-                allow_save=(ui_screen == UI_GAME and not (gm_trial_mode or game.demo_mode)),
+                allow_save=(ui_screen == UI_GAME and not (gm_trial_mode or game.demo_mode or game.egg_save_locked)),
                 trial_mode=(ui_screen == UI_GAME and (gm_trial_mode or game.demo_mode)),
                 allow_load=(ui_screen == UI_GAME and not game.demo_mode and (
                     game.game_state in (TIME_LINK, TIMING_CALIBRATION) or game.current_scene in C_DIALOGUES | ECHO_SCENES | FINAL_SCENES

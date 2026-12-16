@@ -22,22 +22,44 @@ from game_states import (
 
 # ======== 一般物品核心邏輯 ======== #
 
+def interaction_object(game, object_id, objects):
+    """正式病房在同一個地圖物件上開啟容器，Demo 保留普通家具調查。"""
+    obj = objects[object_id]
+    if object_id == "t0_wardrobe" and game.current_space == "T0" and not game.demo_mode:
+        return {
+            **obj, "type": "container", "easter_egg": True, "contents": ["t0_nailong_plush"],
+            "description": "衣櫃下層疊著一條小毛毯。毯子旁露出一張圓圓的黃色笑臉。",
+            "empty_text": "衣櫃下層只剩那條疊好的小毛毯。",
+        }
+    return obj
+
+
 def collect_item(game, item_id, objects):
     """取得指定道具並回傳互動結果。"""
 
     current_object = objects[item_id]  # 取得目前指定物品完整資料
 
-    if current_object.get("codex_only"):
+    if (current_object.get("codex_only") or current_object.get("achievement")
+            or (game.demo_mode and current_object.get("easter_egg"))):
         return {"status": "not_collectable", "object_id": item_id}
 
-    if game.add_item(item_id):  # 將物品加入背包並同步圖鑑紀錄
-        return {
+    acquired = game.acquire_items(item_id, objects)
+    if acquired:
+        result = {
             "status": "item_found",
             "object_id": item_id,
             "item_id": item_id,
             "name": current_object["name"],
             "description": current_object["description"]
         }
+        if len(acquired) > 1:
+            badge = acquired[1]
+            result["achievement"] = {
+                "status": "item_found", "object_id": badge, "item_id": badge,
+                "name": objects[badge]["name"], "description": objects[badge]["description"],
+                "sound_event": "achievement_unlocked",
+            }
+        return result
 
     return {
         "status": "already_owned",
@@ -125,7 +147,9 @@ def search_object(game, object_id, objects):
 def get_container_info(game, object_id, objects):
     """取得容器本身與內部物件資料。"""
 
-    container_object = objects[object_id]  # 讀取指定容器完整物件資料
+    container_object = interaction_object(game, object_id, objects)
+    if container_object["type"] != "container":
+        return inspect_object(game, object_id, objects)
 
     contents = container_object.get(
         "contents",
@@ -152,7 +176,8 @@ def get_container_info(game, object_id, objects):
         "status": "container",
         "object_id": object_id,
         "name": container_object["name"],
-        "description": container_object["description"],
+        "description": (container_object["description"] if content_data else
+                        container_object.get("empty_text", container_object["description"])),
         "contents": content_data
     }
 

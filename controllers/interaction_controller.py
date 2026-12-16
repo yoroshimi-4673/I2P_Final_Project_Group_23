@@ -10,6 +10,7 @@ import pygame
 from game_states import DIALOGUE, SPACE
 from managers.interaction_manager import (
     search_object,
+    interaction_object,
     collect_item
 )
 
@@ -63,16 +64,11 @@ class InteractionController:
             if object_id != PALM:
                 self.interaction_ui.open_object(object_id)
             return True
-        if not self.game.has_event("tutorial_interact_done"):
+        current_object = interaction_object(self.game, object_id, self.interaction_ui.objects)
+        if current_object.get("easter_egg") and self.game.demo_mode:
+            return False
+        if not current_object.get("easter_egg") and not self.game.has_event("tutorial_interact_done"):
             self.game.complete_event("tutorial_interact_done")
-        """開啟世界中的指定互動物件。"""
-
-        current_object = (
-            self.interaction_ui
-            .objects[
-                object_id
-            ]
-        )
 
         if object_id in OBJECT_ROOMS and OBJECT_ROOMS[object_id] == self.game.current_space:
             self.game.inspect_object(object_id)  # 保留既有物件調查進度紀錄
@@ -595,12 +591,14 @@ class InteractionController:
         self.show_next_item_notification()
 
     def get_new_item_notifications(self, rewards):
-        return [
-            reward["result"]
-            for reward in rewards
-            if reward.get("type") == "item"
-            and (reward.get("result") or {}).get("status") == "item_found"
-        ]
+        notifications = []
+        for reward in rewards:
+            result = reward.get("result") or {}
+            if reward.get("type") == "item" and result.get("status") == "item_found":
+                notifications.append(result)
+                if result.get("achievement"):
+                    notifications.append(result["achievement"])
+        return notifications
 
     def reset_puzzle_completion(self):
         self.item_notification_queue = []
@@ -992,6 +990,9 @@ class InteractionController:
             return
         if self.interaction_ui.mode == "item_notification" and event.key in (pygame.K_ESCAPE, pygame.K_RETURN):
             notification = self.interaction_ui.notification or {}
+            if notification.get("achievement"):
+                self.show_next_item_notification()
+                return
             if notification.get("zero_photo"):
                 self.interaction_ui.close()
                 self.open_zero_station("d_photo")
@@ -1749,7 +1750,9 @@ class InteractionController:
             ):
                 notification = self.interaction_ui.notification or {}
                 station = notification.get("echo_station")
-                if notification.get("zero_photo"):
+                if notification.get("achievement"):
+                    self.show_next_item_notification()
+                elif notification.get("zero_photo"):
                     self.interaction_ui.close()
                     self.open_zero_station("d_photo")
                 elif station:
@@ -1800,6 +1803,12 @@ class InteractionController:
             child_id
         ]
 
+        if child.get("easter_egg") and (
+            self.game.demo_mode or self.interaction_ui.mode != "container"
+            or not any(entry["object_id"] == child_id for entry in self.interaction_ui.result["contents"])
+        ):
+            return
+
         hide_item_id = child.get("hide_after_discovered")
         if hide_item_id is not None and self.game.has_discovered_item(hide_item_id):
             return
@@ -1808,8 +1817,12 @@ class InteractionController:
             if self.game.has_discovered_item(child_id):
                 return
 
-            self.interaction_ui.push_current()
             result = collect_item(self.game, child_id, self.interaction_ui.objects)
+            if result["status"] != "item_found":
+                return
+            self.interaction_ui.push_current()
+            if result.get("achievement"):
+                self.item_notification_queue.append(result["achievement"])
             self.interaction_ui.current_object_id = child_id
             self.interaction_ui.result = result
             self.interaction_ui.notification = result
