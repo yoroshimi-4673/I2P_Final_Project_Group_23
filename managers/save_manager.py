@@ -206,6 +206,13 @@ def _read_slot(path):
         raise ValueError("Missing day cycle progress")
     lab = data.get("lab_investigation")
     scene = data.get("current_scene")
+    # 水世界屬第三章終止場景，不需要第四章的路線資料。
+    water = "ending_water_world" in data.get("story_events", [])
+    if (scene == "c3_water_ending" or water != (scene == "water_world_end")
+            or water and (data.get("game_state") != SUCCESS or data.get("current_space") is not None
+                          or route is not None or data.get("chapter") not in (2, 3)
+                          or "chapter_4_completed" in data["story_events"])):
+        raise ValueError("Invalid water ending")
     _validate_final(data, scene)
     final_scene = scene in FINAL_SCENES
     if final_scene:
@@ -580,7 +587,7 @@ def save_game(
         save_data["chapter4_route"] = game.chapter4_route
     if game.chapter3_retry is not None:
         save_data["chapter3_retry"] = game.chapter3_retry
-    if game.current_space in ROOMS or game.has_event("d_white_door_opened"):
+    if game.current_space in ROOMS or game.current_scene == "water_world_end" or game.has_event("d_white_door_opened"):
         save_data["chapter3_mechanisms"] = asdict(game.chapter3_mechanisms)
     if game.collapse.remaining is not None:
         save_data["collapse"] = {"remaining": game.collapse.remaining, "paused": game.collapse.paused}

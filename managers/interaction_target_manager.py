@@ -3,11 +3,18 @@ from mechanisms.chapter4.day_cycle import WARD, ward_target_available
 from mechanisms.chapter4.lab_investigation import LAB_SPACE, lab_target_available
 from mechanisms.chapter4.echo_branch import ROOMS as ECHO_ROOMS
 from story.echo_story import ECHO_EXPLORE
+from game_states import SPACE
+from story.water_ending import FILTER
 
 
-def corner_available(game):
+def filter_available(game):
+    return (game.game_state == SPACE and game.current_scene == "exploration"
+            and corner_available(game, "D2"))
+
+
+def corner_available(game, room="D3"):
     # 舊版第三章探索仍沿用第二章編號，須同時核對通關事件與場景。
-    return (game.current_space == "D3" and not game.demo_mode and
+    return (game.current_space == room and not game.demo_mode and
             (game.chapter == 3 or (game.chapter == 2 and game.current_scene == "exploration"
                                    and game.has_event("chapter_2_completed"))))
 
@@ -15,7 +22,15 @@ def corner_available(game):
 def corner_revealed(game, player, viewport, layout):
     if not corner_available(game) or player is None or viewport is None:
         return False
-    obj = layout["spaces"]["D3"]["objects"]["d67_corner"]
+    return _within_radius(player, viewport, layout["spaces"]["D3"]["objects"]["d67_corner"])
+
+
+def filter_revealed(game, player, viewport, layout):
+    return (filter_available(game) and player is not None and viewport is not None
+            and _within_radius(player, viewport, layout["spaces"]["D2"]["objects"][FILTER]))
+
+
+def _within_radius(player, viewport, obj):
     x, y = player.rect.center
     dx = x * 800 / viewport.get_width() - obj["x"] - obj["width"] / 2
     dy = y * 600 / viewport.get_height() - obj["y"] - obj["height"] / 2
@@ -43,6 +58,8 @@ class InteractionTargetManager:
         self, player, space_id, object_id, interaction_rect, screen, *, player_rect=None
     ):
         """先檢查矩形，再精確判斷非矩形互動區域。"""
+        if object_id == FILTER:
+            return filter_revealed(self.game, player, screen, self.ui_layout)
         if object_id == "d67_corner":
             return corner_revealed(self.game, player, screen, self.ui_layout)
         if object_id == "ch2_retro_pixel":
@@ -69,6 +86,8 @@ class InteractionTargetManager:
         )
 
     def get_available_target(self, space_id, object_id, object_rects, interaction_rects):
+        if object_id == FILTER and (space_id != "D2" or not filter_available(self.game)):
+            return None
         if object_id == "d67_corner" and (space_id != "D3" or not corner_available(self.game)):
             return None
         if space_id in ECHO_ROOMS and (

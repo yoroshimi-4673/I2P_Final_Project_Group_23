@@ -1,3 +1,5 @@
+from story.water_ending import SCENE, END, FILTER, WaterSequence
+from managers.interaction_target_manager import filter_revealed
 from story.chapter3_story import Chapter3Story
 from story.chapter4_story import Chapter4Story
 from game_states import (
@@ -23,6 +25,8 @@ class StoryManager:
         choice_controller,
         dialogues
     ):
+        self.water = None
+        self.water_pending = False
         self.game = game
         self.dialogue_controller = dialogue_controller
         self.choice_controller = choice_controller
@@ -51,8 +55,55 @@ class StoryManager:
         )
 
 
+    def start_water(self, ui):
+        game = self.game
+        if (ui.mode != "water_filter" or ui.current_object_id != FILTER or ui.game is not game
+                or not isinstance(ui.result, dict) or self.water is not None
+                or not filter_revealed(game, ui.result.get("player"), ui.result.get("viewport"), ui.game_ui.ui_layout)
+                or game.egg_save_locked and not game.chapter3_trial):
+            return False
+        ui.result["player"].cancel_mouse_movement()
+        ui.close()
+        self.water = WaterSequence()
+        game.current_scene = SCENE
+        game.current_space = None
+        game.egg_save_locked = True
+        self.start_dialogue(SCENE, after_action="water_world")
+        return True
+
+    def advance_water(self):
+        dialogue = self.dialogue_controller
+        if (self.water is None or self.game.demo_mode or self.game.current_scene != SCENE
+                or dialogue.dialogue_id != SCENE or self.game.game_state != DIALOGUE):
+            return
+        if not self.water.ready and dialogue.is_current_line_complete():
+            return
+        result = dialogue.advance()
+        if result == "next_line":
+            self.water.enter(dialogue.get_current_line()["shot"])
+        return result
+
+    def register_water_ending(self, archive, saves, size, *, trial):
+        game = self.game
+        if (not self.water_pending or trial or game.chapter3_trial or game.demo_mode
+                or game.current_scene != END or game.game_state != SUCCESS):
+            return
+        self.water_pending = False
+        game.complete_event("ending_water_world")
+        game.egg_save_locked = False
+        try:
+            archive.unlock("water_world")
+            game.unlocked_endings = archive.unlocked()
+        except (OSError, ValueError) as error:
+            print(f"[Endings] {error}")
+        saves.autosave_active_slot(size)
+
     def reset_story_state(self):
         """清除上一局尚未完成的劇情暫存狀態。"""
+        if (self.water or self.water_pending) and self.game.current_scene in (SCENE, END):
+            self.game.egg_save_locked = self.game.chapter3_trial
+        self.water_pending = False
+        self.water = None
 
         self.pending_target_space = None
         self.dialogue_after_action = None
@@ -267,6 +318,8 @@ class StoryManager:
     ):
         """播放指定Dialogue並保存結束後流程。"""
 
+        if dialogue_id == SCENE and (self.water is None or self.game.demo_mode):
+            return
         dialogue_lines = self.dialogues.get(dialogue_id, []) if lines is None else lines
 
         self.dialogue_controller.start(
@@ -804,6 +857,19 @@ class StoryManager:
         """依照Dialogue用途處理後續遊戲流程。"""
 
         action = self.dialogue_after_action
+        if action == "water_world":
+            dialogue = self.dialogue_controller
+            if (self.game.demo_mode or self.water is None or self.water.shot != "shout"
+                    or self.game.current_scene != SCENE or dialogue.dialogue_id != SCENE
+                    or not dialogue.finished or dialogue.current_index != 15):
+                return
+            self.dialogue_after_action = None
+            self.water = None
+            self.game.current_scene = END
+            self.game.game_state = SUCCESS
+            # 首次繪出結局後才解除鎖定，讀檔及圖鑑返回不重複登錄。
+            self.water_pending = not self.game.chapter3_trial
+            return action
         if (
             action in ("open_anchor_terminal", "unlock_t3")
             or (action == "finish_chapter2" and self.game.demo_mode)

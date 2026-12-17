@@ -469,6 +469,8 @@ def place_player_on_space_change(
     )
     interaction_controller.pending_entry_rift = None  # 套用後清除一次性的裂隙入口
     interaction_controller.pending_entry_object = None  # 套用後清除一次性的房門入口
+    if current_space == "D2" and interaction_controller.water_preset:
+        interaction_controller.place_water_preset(player, screen)
     if current_space == "D3" and interaction_controller.race_preset:
         interaction_controller.place_race_preset(player, screen)
     if current_space == "CH2_RETRO_CREDITS":
@@ -499,6 +501,11 @@ def draw_dialogue_background(
     dialogue_id = (
         dialogue_controller.dialogue_id
     )
+
+    if dialogue_id == "c3_water_ending":
+        if story_manager.water and not game.demo_mode:
+            story_manager.water.draw(game_ui, surface)
+        return False
 
     if dialogue_id in ECHO_BACKGROUNDS:
         surface.fill((12, 18, 24))
@@ -911,6 +918,10 @@ tutorial_guide_buttons = {}
 def advance_current_dialogue():
     line = dialogue_controller.get_current_line() or {}  # 保留剛讀完的節點資料
     scene, index = dialogue_controller.dialogue_id, dialogue_controller.current_index
+    if scene == "c3_water_ending":
+        if story_manager.advance_water() == "dialogue_finished":
+            finish_dialogue_and_open_ready_puzzle()
+        return
     result = dialogue_controller.advance()
     if scene and result in ("next_line", "dialogue_finished"):
         remember_terminal_line(game, scene, index, line)
@@ -924,7 +935,7 @@ def advance_current_dialogue():
 
 def skip_current_dialogue():
     """直接跳過目前整段對話，保留該段最後的道具提示並銜接後續劇情或謎題。"""
-    if dialogue_controller.dialogue_id == "scene_09_terminal":
+    if dialogue_controller.dialogue_id in ("scene_09_terminal", "c3_water_ending"):
         return  # 首次規則禁止整段略過
     if dialogue_controller.dialogue_id == "scene_14" and game.demo_mode:
         return  # 試玩結尾須完整播完四句
@@ -970,7 +981,7 @@ def finish_dialogue_and_open_ready_puzzle():
         interaction_controller.interaction_ui.notification["zero_photo"] = True
     ending = {"chapter4_good_end": "tomorrow", "chapter4_normal_end": "first_day",
               "one_hundred_one": "one_hundred_one", "world_zero": "world_zero"}.get(action)
-    if ending and not gm_trial_mode and not game.chapter3_trial:
+    if ending and not (gm_trial_mode or game.chapter3_trial or game.demo_mode or game.egg_save_locked):
         # 正式結局只在最後一句播完後解鎖
         try:
             ending_manager.unlock(ending)
@@ -1005,6 +1016,9 @@ def reset_gameplay_ui():
     parkour_keys.clear()
     parkour_jump = False
     interaction_controller.close_race()
+    interaction_controller.water_preset = None
+    if story_manager.water or story_manager.water_pending:
+        story_manager.reset_story_state()
     interaction_ui.close()
     interaction_controller.reset_puzzle_completion()
     interaction_controller.pending_post_interaction_dialogue = None
@@ -1109,13 +1123,13 @@ def jump_to_gm_stage(stage_id):
     """從 GM 跳關進入指定關卡（試玩模式不開放存檔）。"""
     global ui_screen, ui_overlay, last_player_space, last_gameplay_frame, gm_trial_mode
 
-    if stage_id.startswith(("egg_retro_", "egg_67_")) and game.demo_mode:
+    if stage_id.startswith(("egg_retro_", "egg_67_", "egg_water_")) and game.demo_mode:
         return
     start_new_game()
     gm_trial_mode = True
     game.chapter3_trial = True  # 早期章節試玩也沿用重試限制
 
-    if stage_id.startswith(("egg_67_", "egg_retro_", "chapter2_", "chapter3_", "chapter4_")):
+    if stage_id.startswith(("egg_water_", "egg_67_", "egg_retro_", "chapter2_", "chapter3_", "chapter4_")):
         # 選單與開發工具共用章節前置狀態
         developer_controller.apply_preset(stage_id, gm=True)
         interaction_controller.sync_chapter3_evidence()
@@ -1200,6 +1214,8 @@ def open_game_save(return_after_save=False):
             handle_save_action(("menu", None))  # 試玩返回主選單時略過存檔
         return
     if game.egg_save_locked:
+        if return_after_save and story_manager.water:
+            handle_save_action(("menu", None))
         return
     save_controller.open_ingame(last_gameplay_frame, return_after_save)
     settings_controller.stop_volume_drag()
@@ -1381,6 +1397,8 @@ def handle_save_action(action):
     ui_overlay = "settings" if destination == "settings" else None
     if destination == "menu":
         reset_gameplay_ui()
+        if game.current_scene in ("c3_water_ending", "water_world_end") and game.chapter3_trial:
+            game.reset_game()  # 離開試玩只清暫存，保留永久圖鑑
         last_gameplay_frame = None
         ui_screen = UI_MENU
 
@@ -1942,6 +1960,8 @@ while running:
                         ui_screen = ending_codex_return_screen or UI_MENU
                         ui_overlay = "settings"
                         ending_codex_from_settings = False
+                    elif ui_screen == UI_ENDING_CODEX:
+                        ui_screen = ending_codex_return_screen or UI_MENU
                     else:
                         ui_screen = UI_MENU
                 continue
@@ -2283,7 +2303,7 @@ while running:
 
     elif ui_screen == UI_ENDING_CODEX:
 
-        if ending_codex_selection:
+        if ending_codex_selection and not (game.demo_mode and ending_codex_selection == "water_world"):
             detail = game_ui.draw_good_end_01(screen, mouse_pos, ending_codex_selection, from_codex=True)
             ending_codex_buttons = {"back": detail["menu"]}
         else:
@@ -2428,7 +2448,7 @@ while running:
 
                         navigation_controller.cancel()
                         interaction_controller.reset_interaction_focus()
-                        if nearest_target["id"] in ("ch2_retro_pixel", "d67_corner"):
+                        if nearest_target["id"] in ("ch2_retro_pixel", "d67_corner", "d_seawater_filter"):
                             interaction_controller.open_object(nearest_target["id"], player, vp_surface)
                         else:
                             interaction_controller.open_object(nearest_target["id"])
@@ -2553,7 +2573,11 @@ while running:
 
         elif game.game_state == SUCCESS:
 
-            if game.current_scene in (COMPLETE, B_COMPLETE) or game.current_scene in ENDINGS_BY_SCENE:
+            if game.current_scene == "water_world_end" and not game.demo_mode:
+                ending_buttons = game_ui.draw_good_end_01(
+                    screen, mouse_pos, "water_world", allow_save=not (gm_trial_mode or game.chapter3_trial))
+                story_manager.register_water_ending(ending_manager, save_controller, screen.get_size(), trial=gm_trial_mode)
+            elif game.current_scene in (COMPLETE, B_COMPLETE) or game.current_scene in ENDINGS_BY_SCENE:
                 ending_id = ENDINGS_BY_SCENE.get(game.current_scene, "first_day" if game.current_scene == B_COMPLETE else "tomorrow")
                 ending_buttons = game_ui.draw_good_end_01(screen, mouse_pos, ending_id)
             elif game.current_scene == "demo_end":
@@ -2644,6 +2668,8 @@ while running:
             )
 
             # 保存本幀控制項供下一幀鍵盤操作使用
+            if interaction_ui.mode == "water_filter":
+                interaction_ui.result["viewport"] = game_ui.get_space_viewport_surface(screen)
             interaction_controller.last_buttons = dict(
                 interaction_buttons
             )
@@ -2692,7 +2718,8 @@ while running:
                 allow_save=(ui_screen == UI_GAME and not (gm_trial_mode or game.demo_mode or game.egg_save_locked)),
                 trial_mode=(ui_screen == UI_GAME and (gm_trial_mode or game.demo_mode)),
                 allow_load=(ui_screen == UI_GAME and not game.demo_mode and (
-                    game.game_state in (TIME_LINK, TIMING_CALIBRATION) or game.current_scene in C_DIALOGUES | ECHO_SCENES | FINAL_SCENES
+                    (game.current_scene in ("c3_water_ending", "water_world_end") and not gm_trial_mode)
+                    or game.game_state in (TIME_LINK, TIMING_CALIBRATION) or game.current_scene in C_DIALOGUES | ECHO_SCENES | FINAL_SCENES
                 )),
             )
         )
@@ -2801,6 +2828,8 @@ while running:
 
             elif menu_buttons.get("codex") and menu_buttons["codex"].collidepoint(mouse_pos):
                 ending_codex_selection = None
+                ending_codex_return_screen = UI_MENU
+                ending_codex_from_settings = False
                 ui_screen = UI_ENDING_CODEX
 
             elif menu_buttons.get("settings") and menu_buttons["settings"].collidepoint(mouse_pos):
@@ -2863,7 +2892,7 @@ while running:
                     ui_overlay = "settings"
                     ending_codex_from_settings = False
                 else:
-                    ui_screen = UI_MENU
+                    ui_screen = ending_codex_return_screen or UI_MENU
             else:
                 for key, rect in ending_codex_buttons.items():
                     if key in game.unlocked_endings and rect.collidepoint(mouse_pos):
@@ -3053,6 +3082,11 @@ while running:
                     save_controller.open_start()
                     save_controller.open_slots("load")
                     ui_overlay = "save"
+                elif ending_buttons.get("archive") and ending_buttons["archive"].collidepoint(mouse_pos):
+                    ending_codex_selection = None
+                    ending_codex_return_screen = UI_GAME
+                    ending_codex_from_settings = False
+                    ui_screen = UI_ENDING_CODEX
                 elif ending_buttons.get("codex") and ending_buttons["codex"].collidepoint(mouse_pos):
                     open_codex()
                 elif ending_buttons.get("settings") and ending_buttons["settings"].collidepoint(mouse_pos):
@@ -3064,7 +3098,7 @@ while running:
 
                 elif ending_buttons.get("menu") and ending_buttons["menu"].collidepoint(mouse_pos):
 
-                    if game.current_scene == B_COMPLETE or game.current_scene in ENDINGS_BY_SCENE:
+                    if game.current_scene in (B_COMPLETE, "water_world_end") or game.current_scene in ENDINGS_BY_SCENE:
                         handle_save_action(("menu", None))
                     else:
                         open_game_save(return_after_save=True)

@@ -704,6 +704,7 @@ class InteractionUI:
             return draw_station(self, screen, mouse_pos)
 
         handlers = {
+            "water_filter": self.draw_water_filter,
             "container": self.draw_container,
             "searchable": self.draw_searchable,
             "inspectable": self.draw_inspectable,
@@ -746,6 +747,30 @@ class InteractionUI:
     # ========================================================
     # Container UI
     # ========================================================
+
+    def draw_water_filter(self, screen, mouse_pos):
+        obj = self.objects["d_seawater_filter"]
+        ui = self.game_ui
+        scale = screen.get_width() / 800
+        modal = self.draw_modal_base(screen, round(620 * scale), round(420 * scale))
+
+        def rect(x, y, w, h):
+            return ui.scale_rect(screen, dict(x=x, y=y, width=w, height=h)).move(modal.topleft)
+
+        ui.draw_asset(screen, obj["ui_asset"], rect(250, 30, 120, 132))
+        font = ui.story_dialogue_box.font
+        for y, text, size, color in (
+            (185, obj["name"], 28, (255, 221, 145)),
+            (227, obj["description"].split("。")[0] + "。", 20, (235, 241, 240)),
+            (257, obj["description"].split("。", 1)[1], 20, (235, 241, 240)),
+            (304, obj["warning"], 20, (255, 174, 128)),
+        ):
+            label = font(round(size * scale)).render(text, True, color)
+            screen.blit(label, label.get_rect(center=(modal.centerx, modal.y + round(y * scale))))
+        buttons = {"back": rect(110, 341, 180, 46), "activate": rect(330, 341, 180, 46)}
+        for key, title in (("back", "放回去"), ("activate", "啟動過濾器")):
+            ui.draw_button(screen, title, buttons[key], buttons[key].collidepoint(mouse_pos))
+        return buttons
 
     def draw_container(
         self,

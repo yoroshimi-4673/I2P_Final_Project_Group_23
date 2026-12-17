@@ -75,6 +75,8 @@ class StoryDialogueBox:
         box = area.inflate(-2 * px(8), 0)
         box.height = min(round(size[1] * self.config["height_ratio"]), area.height - px(12))
         box.bottom = area.bottom - px(8)
+        if dialogue_id == "c3_water_ending" and line.get("shot") == "leak":
+            box.bottom -= px(90)  # 讓底部初漏圖層露出
         if mode in ("embedded_frame", "embedded_text") and "dialogue_rect" in line:
             x, y, w, h = line["dialogue_rect"]
             box = pygame.Rect(tuple(round(v * scale) for v in (x, y, w, h))).clip(area)
@@ -161,13 +163,14 @@ class StoryDialogueBox:
             progress += "  ·  分頁"
         right_edge = footer.right
         buttons = {}
-        actions = [("continue", "繼續", ready)]
+        last_water_line = dialogue.dialogue_id == "c3_water_ending" and line.get("shot") == "shout"
+        actions = [("continue", "查看結局" if last_water_line else "繼續", ready)]
         if dialogue.dialogue_id == "intro":
             actions.append(("skip", "略過序章", True))
         elif dialogue.dialogue_id == "scene_09_entry":  # 僅走廊開場字幕可整段略過
             actions.append(("skip", "略過", True))
         for action, label, enabled in actions:
-            btn_w = round((72 if action == "continue" else 92) * scale)
+            btn_w = round((72 if action == "continue" and not last_water_line else 92) * scale)
             frame_rect = pygame.Rect(0, footer.top, btn_w, footer.height)
             frame_rect.right = right_edge
             if not self.draw_frame(screen, "button", frame_rect, scale):

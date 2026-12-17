@@ -109,6 +109,16 @@
         },
         "portrait_overrides": [
             {
+                "speaker": "漂流船長",
+                "scene": "c3_water_ending",
+                "asset": "assets/素材庫/彩蛋素材庫/04_瘋狂水世界啟動/漂流船長_對話肖像.png"
+            },
+            {
+                "speaker": "黎琛",
+                "scene": "c3_water_ending",
+                "asset": "assets/素材庫/彩蛋素材庫/04_瘋狂水世界啟動/黎琛_對話肖像.png"
+            },
+            {
                 "speaker": "黎琛",
                 "prefix": "scene_12",
                 "asset": "assets/素材庫/UI/對話頭像/chen-warm.png"
@@ -1738,6 +1748,13 @@
                 }
             },
             "objects": {
+                "d_seawater_filter": {
+                    "x": 38,
+                    "y": 277,
+                    "width": 32,
+                    "height": 39,
+                    "interactive": false, "render_mode": "background"
+                },
                 "d_tank": {
                     "x": 170,
                     "y": 254,
@@ -2463,6 +2480,15 @@
                 "direction": 2
             },
             "objects": {
+                "d_seawater_filter": {
+                    "x": 38,
+                    "y": 277,
+                    "width": 32,
+                    "height": 39,
+                    "asset": "assets/素材庫/彩蛋素材庫/04_瘋狂水世界啟動/海水過濾器.png",
+                    "interaction_label": "牆角的藍光",
+                    "reveal_radius": 64
+                },
                 "d_tank": {
                     "x": 170,
                     "y": 254,
@@ -2585,6 +2611,7 @@
                 ]
             ],
             "entry_spawns": {
+                "d_seawater_filter": {"center": [88, 329], "direction": 3},
                 "d1_cabinet": {
                     "center": [
                         692,

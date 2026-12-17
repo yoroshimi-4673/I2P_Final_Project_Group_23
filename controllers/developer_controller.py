@@ -41,6 +41,12 @@ DEV_PRESETS = {
         ("egg_67_countdown", "67王 · 起跑倒數"),
         ("egg_67_result", "67王 · 比賽結果"),
         ("egg_67_owned", "67王 · 已取得徽章"),
+        ("egg_water_entrance", "水世界 · 機房入口"),
+        ("egg_water_inspect", "水世界 · 海水過濾器"),
+        ("egg_water_arrival", "水世界 · 船長登場"),
+        ("egg_water_surge", "水世界 · 潮水湧起"),
+        ("egg_water_sea", "水世界 · 木筏出海"),
+        ("egg_water_ending", "水世界 · 彩蛋結局"),
     ),
     "Chapter 3": (
         ("chapter3_bridge", "數字橋"),
@@ -224,7 +230,7 @@ class DeveloperController:
         return None
 
     def apply_preset(self, preset_id, *, gm=False):
-        if self.game.demo_mode and preset_id.startswith(("egg_retro_", "egg_67_")):
+        if self.game.demo_mode and preset_id.startswith(("egg_retro_", "egg_67_", "egg_water_")):
             return False
         if not (self.enabled or gm) or preset_id not in {
             key for presets in DEV_PRESETS.values() for key, _ in presets
@@ -241,7 +247,12 @@ class DeveloperController:
             self.story.reset_story_state()
             self.game.chapter3_trial = True  # 測試點快照保留試玩識別
             self.game.egg_save_locked = any(key == preset_id for key, _ in DEV_PRESETS["彩蛋"])
-            if preset_id.startswith("egg_67_"):
+            self.interaction.water_preset = None
+            if preset_id.startswith("egg_water_"):
+                self._chapter3_d2_initial()
+                self.interaction.pending_entry_object = "d_seawater_filter"
+                self.interaction.water_preset = preset_id
+            elif preset_id.startswith("egg_67_"):
                 self._chapter3_d3_initial()
                 self.interaction.pending_entry_object = "d67_corner"
                 self.interaction.race_preset = preset_id

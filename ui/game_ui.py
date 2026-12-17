@@ -21,7 +21,7 @@ from controllers.developer_controller import DEV_PRESETS
 from controllers.frame_sequence import BRIDGE_BACKGROUND
 
 import pygame
-from managers.interaction_target_manager import corner_available, corner_revealed, pixel_revealed
+from managers.interaction_target_manager import filter_available, filter_revealed, corner_available, corner_revealed, pixel_revealed
 
 
 MEMORY_SCENE_ROOMS = {MEMORIES[key][1]: room for key, room in
@@ -912,7 +912,7 @@ class GameUI:
         self.draw_button(screen, "重試 Scene 18", rect, rect.collidepoint(mouse_pos))
         return rect
 
-    def draw_good_end_01(self, screen, mouse_pos, ending_id="tomorrow", *, from_codex=False):
+    def draw_good_end_01(self, screen, mouse_pos, ending_id="tomorrow", *, from_codex=False, allow_save=True):
         screen.fill((12, 18, 24))
         ending = ENDINGS[ending_id]
         if ending.get("art"):
@@ -921,6 +921,28 @@ class GameUI:
             shade.fill((9, 14, 21, 170))
             screen.blit(shade, (0, 0))
         cx, cy = screen.get_rect().center
+        if ending_id == "water_world":
+            from ui.dialogue_ui import wrap_text
+            scale = screen.get_width() / 800
+            font = self.story_dialogue_box.font
+            body = font(round(21 * scale))
+            lines = wrap_text(ending["description"], body, round(530 * scale))
+            for y, title, style in [(-116, ending["tag"], body), (-59, ending["title"], font(round(44 * scale)))] + [
+                    (12 + 32 * i, line, body) for i, line in enumerate(lines)]:
+                text = style.render(title, True, (245, 249, 242))
+                screen.blit(text, text.get_rect(center=(cx, cy + round(y * scale))))
+            actions = [("menu", "返回圖鑑" if from_codex else "返回主選單")]
+            if not from_codex:
+                if allow_save:
+                    actions.insert(0, ("save", "另行存檔"))
+                actions.insert(0, ("archive", "結局圖鑑"))
+            buttons = {}
+            for i, (key, label) in enumerate(actions):
+                left = 400 - len(actions) * 96 + 192 * i + 6
+                rect = self.scale_rect(screen, dict(x=left, y=450, width=180, height=46))
+                self.draw_button(screen, label, rect, rect.collidepoint(mouse_pos))
+                buttons[key] = rect
+            return buttons
         for y, label, font in ((cy - 82, ending["tag"], self.font_ui),
                                (cy - 42, ending["title"], self.font_title),
                                (cy + 24, ending["description"], self.font_ui)):
@@ -1705,6 +1727,8 @@ class GameUI:
                 continue  # 鎖定中的物件不顯示互動標記
             if game.current_space == LAB_SPACE and not lab_target_available(game, obj_id):
                 continue
+            if obj_id == "d_seawater_filter" and not filter_revealed(game, player, viewport_surface, self.ui_layout):
+                continue
             if obj_id == "d67_corner" and not corner_revealed(game, player, viewport_surface, self.ui_layout):
                 continue
             if obj_id == "ch2_retro_pixel" and not pixel_revealed(game, player, viewport_surface):
@@ -2068,6 +2092,8 @@ class GameUI:
             if (current_space == LAB_SPACE and object_id in (PALM, "c4_echo_door")
                     and not lab_target_available(game, object_id)):
                 continue  # 掌心讀取標示隨探索進度開放
+            if object_id == "d_seawater_filter" and not filter_available(game):
+                continue
             if object_id == "d67_corner" and not corner_available(game):
                 continue
             if object_id == "ch2_retro_door" and game.demo_mode:
@@ -2087,7 +2113,7 @@ class GameUI:
             )
 
             interactive = object_layout.get("interactive", True) and projection_space is None
-            hovered = interactive and object_id not in ("ch2_retro_pixel", "d67_corner") and rect.collidepoint(mouse_pos)
+            hovered = interactive and object_id not in ("ch2_retro_pixel", "d67_corner", "d_seawater_filter") and rect.collidepoint(mouse_pos)
 
             render_mode = object_layout.get(
                 "render_mode",
@@ -3048,7 +3074,8 @@ class GameUI:
         unlocked_set = getattr(game, "unlocked_endings", set())
         endings = [{"id": key, "title": f"{item['tag']} · {item['title']}",
                     "desc": item["description"], "unlocked": key in unlocked_set}
-                   for key, item in ENDINGS.items()]
+                   for key, item in ENDINGS.items()
+                   if not (key == "water_world" and getattr(game, "demo_mode", False))]
         buttons = {}
 
         unlocked_count = sum(1 for item in endings if item["unlocked"])
@@ -3114,6 +3141,11 @@ class GameUI:
                     item["title"], True, (242, 248, 246)
                 )
                 d_surf = self.font_small.render(item["desc"], True, (170, 200, 195))
+                if item["id"] == "water_world":
+                    # 圖鑑卡片使用短摘要，詳情頁保留完整換行描述。
+                    d_surf = self.font_small.render("木筏離開了機房。", True, (170, 200, 195))
+                    if t_surf.get_width() > card_rect.right - text_x - 8:
+                        t_surf = self.scale_image_to_fit(t_surf, pygame.Rect(0, 0, card_rect.right - text_x - 8, 23))
                 if item["id"] in ENDINGS:
                     # 新結局字幕限定在卡片文字區內
                     width = card_rect.right - text_x - 8

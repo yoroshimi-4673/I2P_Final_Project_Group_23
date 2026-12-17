@@ -8,7 +8,8 @@ from mechanisms.chapter4.zero_investigation import PHOTO, ZERO_SPACE
 
 import pygame
 from managers.sixty_seven_manager import Race, BGM, COUNTDOWN_MS, INTRO_MS, TARGET, now_ms
-from managers.interaction_target_manager import corner_revealed, corner_available
+from managers.interaction_target_manager import corner_revealed, corner_available, filter_revealed
+from story.water_ending import FILTER
 
 DIGITS = {getattr(pygame, f"K_{prefix}{i}"): i for prefix in ("", "KP") for i in range(10)}
 from game_states import DIALOGUE, SPACE
@@ -33,6 +34,7 @@ class InteractionController:
     def __init__(self, interaction_ui, story_manager, game, puzzle_controller):
 
         self.race = None
+        self.water_preset = None
         self.race_preset = None
         self.interaction_ui = interaction_ui
         self.story_manager = story_manager
@@ -131,6 +133,26 @@ class InteractionController:
             self.race.press(int(key))
         self.update_race()
 
+    def place_water_preset(self, player, viewport):
+        preset, self.water_preset = self.water_preset, None
+        if not self.game.chapter3_trial or not preset or preset == "egg_water_entrance":
+            return
+        if not self.open_object(FILTER, player, viewport) or preset == "egg_water_inspect":
+            return
+        story = self.story_manager
+        if not story.start_water(self.interaction_ui):
+            return
+        # 只在試玩快轉已經過的鏡頭，目標鏡頭仍從第一幀播放。
+        target = preset.removeprefix("egg_water_")
+        for _ in range(15):
+            if story.water.shot == target:
+                break
+            story.water.start -= 1000
+            story.dialogue_controller.complete_current_line()
+            if story.advance_water() == "dialogue_finished":
+                story.finish_dialogue_action()
+                break
+
     def place_race_preset(self, player, viewport):
         # 試玩在合法出生點重播正常輸入，不直接填入徽章。
         preset, self.race_preset = self.race_preset, None
@@ -168,6 +190,15 @@ class InteractionController:
             self.reset_interaction_focus()
 
     def open_object(self, object_id, player=None, viewport=None):
+        if object_id == FILTER:
+            ui = self.interaction_ui
+            if ui.is_open() or not filter_revealed(self.game, player, viewport, ui.game_ui.ui_layout):
+                return False
+            self.reset_interaction_focus()
+            ui.current_object_id = FILTER
+            ui.mode = "water_filter"
+            ui.result = {"player": player, "viewport": viewport}
+            return True
         if object_id == "d67_corner":
             return self._open_race(player, viewport)
         if self.race is not None:
@@ -1292,6 +1323,12 @@ class InteractionController:
             return
 
         mode = self.interaction_ui.mode
+        if mode == "water_filter":
+            if buttons.get("back") and buttons["back"].collidepoint(mouse_pos):
+                self.interaction_ui.close()
+            elif buttons.get("activate") and buttons["activate"].collidepoint(mouse_pos):
+                self.story_manager.start_water(self.interaction_ui)
+            return
         if mode == "echo_station":
             return self._echo_click(buttons, mouse_pos)
         panel_close = buttons.get("panel_close")

@@ -256,6 +256,8 @@ class NailongTests(unittest.TestCase):
             self.assertEqual([key for _, key in gm["stages"]], ids + [
                 "egg_retro_entrance", "egg_retro_unsolved", "egg_retro_solved", "egg_retro_credits",
                 "egg_67_entrance", "egg_67_intro", "egg_67_countdown", "egg_67_result", "egg_67_owned",
+                "egg_water_entrance", "egg_water_inspect", "egg_water_arrival",
+                "egg_water_surge", "egg_water_sea", "egg_water_ending",
             ])
             for rect, key in gm["stages"]:
                 self.assertTrue(screen.get_rect().contains(rect))

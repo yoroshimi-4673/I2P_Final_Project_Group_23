@@ -1,4 +1,13 @@
 {
+    "d_seawater_filter": {
+        "name": "海水過濾器",
+        "type": "water_ending",
+        "space": "D2",
+        "easter_egg": true,
+        "description": "你從水槽與牆之間摸到一台帶著鹽霜的機器。藍色濾芯還亮著，開關旁貼著「船用」兩個字。",
+        "warning": "",
+        "ui_asset": "assets/素材庫/彩蛋素材庫/04_瘋狂水世界啟動/海水過濾器.png"
+    },
     "d67_corner": {
         "name": "牆角的敲擊聲",
         "type": "sixty_seven",
