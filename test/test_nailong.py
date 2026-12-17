@@ -253,7 +253,9 @@ class NailongTests(unittest.TestCase):
             screen = pygame.Surface(size)
             buttons = DeveloperUI(f.game_ui).draw(screen, (-1, -1), dev, g, False)
             gm = f.game_ui.draw_gm_skip_screen(screen, (-1, -1), 9)
-            self.assertEqual([key for _, key in gm["stages"]], ids)
+            self.assertEqual([key for _, key in gm["stages"]], ids + [
+                "egg_retro_entrance", "egg_retro_unsolved", "egg_retro_solved", "egg_retro_credits",
+            ])
             for rect, key in gm["stages"]:
                 self.assertTrue(screen.get_rect().contains(rect))
                 self.assertTrue(screen.get_rect().contains(buttons[key]))

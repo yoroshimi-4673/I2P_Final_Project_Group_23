@@ -67,6 +67,9 @@ class GameManager:
     # ======== 空間管理 ======== #
 
     def enter_space(self, space_name):  # 將玩家目前所在位置切換到指定空間
+        if space_name in ("CH2_RETRO", "CH2_RETRO_CREDITS"):
+            if self.demo_mode or (space_name == "CH2_RETRO_CREDITS" and not self.has_event("retro_pixel_found")):
+                return
         self.current_space = space_name
         self.game_state = SPACE
 
@@ -87,6 +90,8 @@ class GameManager:
     def acquire_items(self, item_id, objects=OBJECTS):
         """依取得順序回傳本次新增的道具，成就沿用存檔內的發現紀錄。"""
         item = objects.get(item_id, {})
+        if item.get("type") in ("signal", "optional_passage"):
+            return []
         if item.get("achievement") or (self.demo_mode and item.get("easter_egg")):
             return []
         if (item.get("easter_egg") and item.get("hide_after_discovered") == item_id
@@ -96,10 +101,14 @@ class GameManager:
             return []
         acquired = [item_id]
         reward = item.get("achievement_reward")
-        if (reward and not self.demo_mode and objects[reward].get("achievement")
-                and not self.has_discovered_item(reward) and self._store_item(reward)):
+        if reward and self.grant_achievement(reward, objects):
             acquired.append(reward)
         return acquired
+
+    def grant_achievement(self, reward, objects=OBJECTS):
+        # 拾取獎勵與跨房獎勵共用存檔內的圖鑑紀錄去重。
+        return (not self.demo_mode and objects[reward].get("achievement", False)
+                and not self.has_discovered_item(reward) and self._store_item(reward))
 
     def _store_item(self, item_id):
         self.discover_item(item_id)  # 每次取得道具都同步更新圖鑑資料

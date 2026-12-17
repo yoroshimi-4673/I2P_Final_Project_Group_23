@@ -21,6 +21,7 @@ from controllers.developer_controller import DEV_PRESETS
 from controllers.frame_sequence import BRIDGE_BACKGROUND
 
 import pygame
+from managers.interaction_target_manager import pixel_revealed
 
 
 MEMORY_SCENE_ROOMS = {MEMORIES[key][1]: room for key, room in
@@ -1525,6 +1526,11 @@ class GameUI:
     def get_space_objective_text(self, game):
         """回傳右側面板「目前目標」的劇情探索指引。"""
         room = game.current_space
+        if room == "CH2_RETRO":
+            return ("訊號已接通。去看看右上方的訊號門。" if game.has_event("retro_pixel_found")
+                    else "探索像素房。")
+        if room == "CH2_RETRO_CREDITS":
+            return "從返回門回到像素房。"
         if room == "E2_HALL":
             return ("把第六頁的校準紀錄交給錨點終端。" if game.has_item("echo_reading") else
                     "找出過去留下的痕跡，再查看現在和未來。")
@@ -1698,6 +1704,8 @@ class GameUI:
             if game.current_space == WARD and not ward_target_available(game, obj_id):
                 continue  # 鎖定中的物件不顯示互動標記
             if game.current_space == LAB_SPACE and not lab_target_available(game, obj_id):
+                continue
+            if obj_id == "ch2_retro_pixel" and not pixel_revealed(game, player, viewport_surface):
                 continue
             obj_layout = space_objects.get(obj_id, {})
             if obj_layout.get("interactive") is False:
@@ -2058,6 +2066,12 @@ class GameUI:
             if (current_space == LAB_SPACE and object_id in (PALM, "c4_echo_door")
                     and not lab_target_available(game, object_id)):
                 continue  # 掌心讀取標示隨探索進度開放
+            if object_id == "ch2_retro_door" and game.demo_mode:
+                continue
+            if object_id == "ch2_retro_pixel" and game.has_event("retro_pixel_found"):
+                continue
+            if object_id == "ch2_retro_gate" and game.has_event("retro_pixel_found"):
+                object_layout = dict(object_layout, asset=object_layout["unlocked_asset"])
             # 尚未發現的物件不繪圖或顯示名稱
             required_event = object_layout.get("visible_after_event")
             if required_event and not game.has_event(required_event):
@@ -2069,7 +2083,7 @@ class GameUI:
             )
 
             interactive = object_layout.get("interactive", True) and projection_space is None
-            hovered = interactive and rect.collidepoint(mouse_pos)
+            hovered = interactive and object_id != "ch2_retro_pixel" and rect.collidepoint(mouse_pos)
 
             render_mode = object_layout.get(
                 "render_mode",

@@ -34,6 +34,14 @@ def interaction_object(game, object_id, objects):
     return obj
 
 
+def achievement_notification(badge, objects):
+    return {
+        "status": "item_found", "object_id": badge, "item_id": badge,
+        "name": objects[badge]["name"], "description": objects[badge]["description"],
+        "sound_event": "achievement_unlocked",
+    }
+
+
 def collect_item(game, item_id, objects):
     """取得指定道具並回傳互動結果。"""
 
@@ -54,11 +62,7 @@ def collect_item(game, item_id, objects):
         }
         if len(acquired) > 1:
             badge = acquired[1]
-            result["achievement"] = {
-                "status": "item_found", "object_id": badge, "item_id": badge,
-                "name": objects[badge]["name"], "description": objects[badge]["description"],
-                "sound_event": "achievement_unlocked",
-            }
+            result["achievement"] = achievement_notification(badge, objects)
         return result
 
     return {

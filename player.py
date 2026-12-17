@@ -1,4 +1,5 @@
 from math import ceil
+from pathlib import Path
 
 import pygame
 
@@ -54,6 +55,25 @@ class Player:
             self.animations = self._load_sprite_sheet(sprite_path)
 
         self.visual_scale = visual_scale #角色大小放大倍率
+
+        self.normal_animations = self.animations
+        self.pixel_animations = None
+        self.pixel_style = False
+
+    def set_pixel_style(self, enabled):
+        # 樣式由所在房間決定，讀檔時不另存動畫狀態。
+        if enabled == self.pixel_style:
+            return
+        if enabled and self.pixel_animations is None:
+            root = Path(__file__).resolve().parent / "assets/素材庫/彩蛋素材庫/01_第一顆彩蛋/像素走路幀"
+            self.pixel_animations = [
+                [pygame.image.load(f"{root}/黎琛_向{direction}_{i}.png") for i in range(1, 5)]
+                for direction in "下右上左"
+            ]
+        self.pixel_style = enabled
+        self.animations = self.pixel_animations if enabled else self.normal_animations
+        self.animation_interval = .11 if enabled else .15
+        self.update_animation(0, pygame.Vector2())
 
     def set_geometry_size(self, size):
         """套用出生或存檔的角色尺寸。"""
@@ -123,6 +143,10 @@ class Player:
         if not self.is_moving:
             self.frame_index = 0
             self.animation_timer = 0.0
+            return
+        if self.pixel_style:
+            steps, self.animation_timer = divmod(self.animation_timer + dt, self.animation_interval)
+            self.frame_index = (self.frame_index + int(steps)) % 4
             return
         if self.frame_index not in (1, 3):
             self.frame_index = 1
@@ -774,7 +798,7 @@ class Player:
             self.rect.height / frame.get_height()
         )
 
-        scale = base_scale * self.visual_scale
+        scale = base_scale if self.pixel_style else base_scale * self.visual_scale
 
         size = (max(1, round(frame.get_width() * scale)),
                 max(1, round(frame.get_height() * scale)))

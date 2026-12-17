@@ -469,6 +469,8 @@ def place_player_on_space_change(
     )
     interaction_controller.pending_entry_rift = None  # 套用後清除一次性的裂隙入口
     interaction_controller.pending_entry_object = None  # 套用後清除一次性的房門入口
+    if current_space == "CH2_RETRO_CREDITS":
+        interaction_controller.on_credits_entered()
     pressed_keys.clear()  # 清除切換前殘留的方向鍵狀態
     return True
 
@@ -1103,11 +1105,13 @@ def jump_to_gm_stage(stage_id):
     """從 GM 跳關進入指定關卡（試玩模式不開放存檔）。"""
     global ui_screen, ui_overlay, last_player_space, last_gameplay_frame, gm_trial_mode
 
+    if stage_id.startswith("egg_retro_") and game.demo_mode:
+        return
     start_new_game()
     gm_trial_mode = True
     game.chapter3_trial = True  # 早期章節試玩也沿用重試限制
 
-    if stage_id.startswith(("chapter2_", "chapter3_", "chapter4_")):
+    if stage_id.startswith(("egg_retro_", "chapter2_", "chapter3_", "chapter4_")):
         # 選單與開發工具共用章節前置狀態
         developer_controller.apply_preset(stage_id, gm=True)
         interaction_controller.sync_chapter3_evidence()
@@ -1293,8 +1297,10 @@ def restore_loaded_session(session):
         tuple(saved_viewport), game_ui.get_space_viewport_rect(screen).size,
         has_position=has_map_position,
     )
-    if has_map_position and game.current_space.startswith(("C4_", "E2_", "E3_", "E4_")):
+    if has_map_position and game.current_space.startswith(("CH2_RETRO", "C4_", "E2_", "E3_", "E4_")):
         map_manager.restore_player_size(player, game.current_space, game_ui.get_space_viewport_surface(screen))
+    elif has_map_position and player.pixel_style:
+        player.set_pixel_style(False)
     last_player_space = game.current_space if session["has_player_position"] else None
     last_gameplay_frame = None
 
@@ -2232,6 +2238,7 @@ while running:
             last_player_space = game.current_space  # 記錄已放置角色的目前空間
 
     if ui_screen == UI_MENU:
+        player.set_pixel_style(False)
 
         menu_buttons = (
             game_ui.draw_main_menu(
@@ -2406,7 +2413,10 @@ while running:
 
                         navigation_controller.cancel()
                         interaction_controller.reset_interaction_focus()
-                        interaction_controller.open_object(nearest_target["id"])
+                        if nearest_target["id"] == "ch2_retro_pixel":
+                            interaction_controller.open_object(nearest_target["id"], player, vp_surface)
+                        else:
+                            interaction_controller.open_object(nearest_target["id"])
 
                 if not interaction_ui.is_open():
 

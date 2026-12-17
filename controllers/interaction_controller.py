@@ -9,6 +9,7 @@ from mechanisms.chapter4.zero_investigation import PHOTO, ZERO_SPACE
 import pygame
 from game_states import DIALOGUE, SPACE
 from managers.interaction_manager import (
+    achievement_notification,
     search_object,
     interaction_object,
     collect_item
@@ -46,10 +47,28 @@ class InteractionController:
         self.pending_entry_rift = None
         self.pending_entry_object = None  # 記錄下個空間的物件型出生來源
         
-    def open_object(
-        self,
-        object_id
-    ):
+    def on_credits_entered(self):
+        # 跨房及角色定位完成後才開通知，關閉時留在署名房。
+        game = self.game
+        badge = "ch2_first_easter_egg"
+        if (game.current_space == "CH2_RETRO_CREDITS" and game.has_event("retro_pixel_found")
+                and game.grant_achievement(badge)):
+            self.interaction_ui.close()
+            self.interaction_ui.notification = achievement_notification(badge, self.interaction_ui.objects)
+            self.interaction_ui.mode = "item_notification"
+            self.reset_interaction_focus()
+
+    def open_object(self, object_id, player=None, viewport=None):
+        if object_id.startswith("ch2_retro_"):
+            obj = self.interaction_ui.objects[object_id]
+            if self.game.demo_mode or self.game.current_space != obj["space"]:
+                return False
+            if object_id == "ch2_retro_pixel":
+                from managers.interaction_target_manager import pixel_revealed
+                if not pixel_revealed(self.game, player, viewport):
+                    return False
+                self.game.complete_event("retro_pixel_found")
+                return True
         self.story_manager.dismiss_chapter2_entry()
         if self.game.current_space == WARD and object_id.startswith("b_"):
             return self.story_manager.chapter4.open_ward_object(object_id)
@@ -117,6 +136,16 @@ class InteractionController:
                 self.story_manager.inspect_chapter2_terminal()
             else:
                 self.open_anchor_terminal()
+            return
+
+        if object_type == "optional_passage":
+            locked = object_id == "ch2_retro_gate" and not self.game.has_event("retro_pixel_found")
+            ui = self.interaction_ui
+            ui.current_object_id = object_id
+            ui.mode = "door"
+            ui.result = dict(current_object, status="door_locked" if locked else "door_available")
+            if object_id == "ch2_retro_gate" and not locked:
+                ui.result["description"] = "進入訊號門？"
             return
 
         if object_type == "time_door":
@@ -1668,6 +1697,17 @@ class InteractionController:
                     mouse_pos
                 )
             ):
+
+                key = self.interaction_ui.current_object_id
+                obj = self.interaction_ui.objects.get(key, {})
+                if obj.get("type") == "optional_passage":
+                    self.interaction_ui.close()
+                    if (self.game.demo_mode or self.game.current_space != obj["space"]
+                            or (key == "ch2_retro_gate" and not self.game.has_event("retro_pixel_found"))):
+                        return
+                    self.pending_entry_object = key
+                    self.game.enter_space(obj["target_space"])
+                    return
 
                 result = (
                     self.interaction_ui

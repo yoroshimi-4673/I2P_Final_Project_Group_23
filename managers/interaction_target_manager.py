@@ -5,6 +5,15 @@ from mechanisms.chapter4.echo_branch import ROOMS as ECHO_ROOMS
 from story.echo_story import ECHO_EXPLORE
 
 
+def pixel_revealed(game, player, viewport):
+    # 使用基準圖上的角色中心與像素中心，避免不同視窗改變揭露半徑。
+    if (game.current_space != "CH2_RETRO" or game.demo_mode or game.has_event("retro_pixel_found")
+            or player is None or viewport is None):
+        return False
+    x, y = player.rect.center
+    return (x * 800 / viewport.get_width() - 199) ** 2 + (y * 600 / viewport.get_height() - 113) ** 2 <= 48 ** 2
+
+
 class InteractionTargetManager:
     """依互動區域與角色面向選擇場景目標。"""
 
@@ -17,6 +26,8 @@ class InteractionTargetManager:
         self, player, space_id, object_id, interaction_rect, screen, *, player_rect=None
     ):
         """先檢查矩形，再精確判斷非矩形互動區域。"""
+        if object_id == "ch2_retro_pixel":
+            return pixel_revealed(self.game, player, screen)
         if player_rect is None:
             player_rect = player.rect
         if not player_rect.colliderect(interaction_rect):

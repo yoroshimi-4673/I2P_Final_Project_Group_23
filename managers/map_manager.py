@@ -53,6 +53,10 @@ class MapManager:
                 {}
             ).items()
         ):
+            if object_id == "ch2_retro_door" and self.game.demo_mode:
+                continue
+            if object_id == "ch2_retro_pixel" and self.game.has_event("retro_pixel_found"):
+                continue
             if object_layout.get("interactive") is False:
                 continue  # 裝飾碰撞獨立於互動區域
             required_event = object_layout.get("visible_after_event")
@@ -297,6 +301,7 @@ class MapManager:
         layout = self.player_layouts.get(space_id)
         if layout is None:
             return
+        player.set_pixel_style(layout.get("style") == "pixel")
         size = self.get_player_size(viewport, layout)
         if player.rect.size != size:
             # 舊存檔換用新尺寸並保留腳底座標
@@ -408,6 +413,7 @@ class MapManager:
         if center is not None:
             spawn_rect.center = self.game_ui.base_to_viewport(center, screen)
 
+        player.set_pixel_style(player_layout.get("style") == "pixel")
         player.set_geometry_size(self.get_player_size(screen, player_layout))
 
         # 縮小後仍維持原本出生點中心位置

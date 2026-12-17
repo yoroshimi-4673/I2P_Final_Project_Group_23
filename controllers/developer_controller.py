@@ -32,6 +32,10 @@ DEV_PRESETS = {
     "彩蛋": (
         ("chapter2_nailong", "T+0 · 我才是奶龍（未取得）"),
         ("chapter2_nailong_owned", "T+0 · 我才是奶龍（已取得）"),
+        ("egg_retro_entrance", "白色通道 · 無編號的門"),
+        ("egg_retro_unsolved", "像素房 · 尋找訊號"),
+        ("egg_retro_solved", "像素房 · 訊號門已解鎖"),
+        ("egg_retro_credits", "秘密署名 · 首次進入"),
     ),
     "Chapter 3": (
         ("chapter3_bridge", "數字橋"),
@@ -215,6 +219,8 @@ class DeveloperController:
         return None
 
     def apply_preset(self, preset_id, *, gm=False):
+        if self.game.demo_mode and preset_id.startswith("egg_retro_"):
+            return False
         if not (self.enabled or gm) or preset_id not in {
             key for presets in DEV_PRESETS.values() for key, _ in presets
         }:
@@ -228,7 +234,9 @@ class DeveloperController:
             self.story.reset_story_state()
             self.game.chapter3_trial = True  # 測試點快照保留試玩識別
             self.game.egg_save_locked = any(key == preset_id for key, _ in DEV_PRESETS["彩蛋"])
-            if preset_id.startswith("chapter4_b_"):
+            if preset_id.startswith("egg_retro_"):
+                self._retro_checkpoint(preset_id)
+            elif preset_id.startswith("chapter4_b_"):
                 self._chapter4_b_checkpoint(preset_id)
             elif preset_id.startswith("chapter4_c_"):
                 self._chapter4_c_checkpoint(preset_id)
@@ -292,6 +300,16 @@ class DeveloperController:
         self._chapter1_complete()
         self._progress(events=("t0_unlocked",))
         self.story.enter_t0()
+
+    def _retro_checkpoint(self, preset_id):
+        self._chapter2_corridor()
+        self.story.dismiss_chapter2_entry()
+        if preset_id == "egg_retro_entrance":
+            self.interaction.pending_entry_object = "ch2_retro_exit"
+            return
+        if preset_id in ("egg_retro_solved", "egg_retro_credits"):
+            self.game.complete_event("retro_pixel_found")
+        self.game.enter_space("CH2_RETRO_CREDITS" if preset_id == "egg_retro_credits" else "CH2_RETRO")
 
     def _chapter2_nailong(self):
         self._progress(events=("scene_10_entered_once",))

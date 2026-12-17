@@ -466,6 +466,61 @@
         "hide_after_discovered": "t0_nailong_plush",
         "achievement_reward": "t0_nailong_badge"
     },
+    "ch2_retro_door": {
+        "name": "無編號的門",
+        "type": "optional_passage",
+        "space": "CH2_CORRIDOR",
+        "target_space": "CH2_RETRO",
+        "description": "進入無編號的門？",
+        "easter_egg": true
+    },
+    "ch2_retro_exit": {
+        "name": "返回門",
+        "type": "optional_passage",
+        "space": "CH2_RETRO",
+        "target_space": "CH2_CORRIDOR",
+        "description": "返回白色通道？",
+        "easter_egg": true
+    },
+    "ch2_retro_hint": {
+        "name": "訊號檢查器",
+        "type": "inspectable",
+        "space": "CH2_RETRO",
+        "easter_egg": true,
+        "description": "畫面上少了一個像素。再看一眼上排牆後的暗角。"
+    },
+    "ch2_retro_pixel": {
+        "name": "缺失的像素",
+        "type": "signal",
+        "space": "CH2_RETRO",
+        "easter_egg": true,
+        "description": ""
+    },
+    "ch2_retro_gate": {
+        "name": "訊號門",
+        "type": "optional_passage",
+        "space": "CH2_RETRO",
+        "target_space": "CH2_RETRO_CREDITS",
+        "description": "門上的圖案缺了一小格。先找回那一點訊號。",
+        "easter_egg": true
+    },
+    "ch2_retro_credits_exit": {
+        "name": "返回門",
+        "type": "optional_passage",
+        "space": "CH2_RETRO_CREDITS",
+        "target_space": "CH2_RETRO",
+        "description": "返回像素房？",
+        "easter_egg": true
+    },
+    "ch2_first_easter_egg": {
+        "name": "第一顆彩蛋",
+        "type": "item",
+        "description": "一枚像素彩蛋徽章。你找回失落的像素，走進了藏有 I2P Group23 署名的秘密房。",
+        "ui_asset": "assets/素材庫/彩蛋素材庫/01_第一顆彩蛋/第一顆彩蛋_徽章.png",
+        "easter_egg": true,
+        "consumable": false,
+        "achievement": true
+    },
     "t0_nailong_badge": {
         "name": "我才是奶龍",
         "type": "item",

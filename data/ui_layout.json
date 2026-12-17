@@ -627,6 +627,14 @@
                 }
             },
             "objects": {
+                "ch2_retro_door": {
+                    "x": 585,
+                    "y": 82,
+                    "width": 44,
+                    "height": 52,
+                    "render_mode": "background",
+                    "interactive": false
+                },
                 "door_t3": {
                     "x": 139,
                     "y": 52,
@@ -3190,6 +3198,168 @@
             },
             "collision_zones": {}
         },
+        "CH2_RETRO": {
+            "hud": {
+                "chapter": "第二章",
+                "name": "匣中訊號",
+                "room_title": "像素房"
+            },
+            "background": {
+                "label": "像素房",
+                "asset": "assets/素材庫/彩蛋素材庫/01_第一顆彩蛋/像素房背景.png"
+            },
+            "player": {
+                "x": 0,
+                "y": 0,
+                "width": 64,
+                "height": 64,
+                "center": [
+                    128,
+                    313
+                ],
+                "direction": 1,
+                "style": "pixel"
+            },
+            "walkable_polygon": [
+                [
+                    48,
+                    64
+                ],
+                [
+                    752,
+                    64
+                ],
+                [
+                    752,
+                    544
+                ],
+                [
+                    48,
+                    544
+                ]
+            ],
+            "objects": {
+                "ch2_retro_exit": {
+                    "x": 48,
+                    "y": 288,
+                    "width": 64,
+                    "height": 96,
+                    "label": "返回門",
+                    "asset": "assets/素材庫/彩蛋素材庫/01_第一顆彩蛋/返回門.png"
+                },
+                "ch2_retro_hint": {
+                    "x": 144,
+                    "y": 392,
+                    "width": 64,
+                    "height": 56,
+                    "label": "訊號檢查器",
+                    "asset": "assets/素材庫/彩蛋素材庫/01_第一顆彩蛋/訊號檢查器.png"
+                },
+                "ch2_retro_pixel": {
+                    "x": 190,
+                    "y": 104,
+                    "width": 18,
+                    "height": 18,
+                    "label": "缺失的像素",
+                    "asset": "assets/素材庫/彩蛋素材庫/01_第一顆彩蛋/缺失的像素.png"
+                },
+                "ch2_retro_gate": {
+                    "x": 648,
+                    "y": 88,
+                    "width": 80,
+                    "height": 88,
+                    "label": "訊號門",
+                    "asset": "assets/素材庫/彩蛋素材庫/01_第一顆彩蛋/訊號門_上鎖.png",
+                    "unlocked_asset": "assets/素材庫/彩蛋素材庫/01_第一顆彩蛋/訊號門_解鎖.png"
+                }
+            },
+            "entry_spawns": {
+                "ch2_retro_credits_exit": {
+                    "center": [
+                        638,
+                        126
+                    ],
+                    "direction": 3
+                }
+            },
+            "collision_zones": {
+                "ch2_retro_gate_body": {
+                    "polygon": [[660, 96], [660, 173], [719, 173], [719, 96]]
+                },
+                "ch2_retro_hint_body": {
+                    "polygon": [[203, 393], [203, 447], [147, 447], [147, 393]]
+                },
+                "upper_wall": {
+                    "x": 184,
+                    "y": 192,
+                    "width": 368,
+                    "height": 48
+                },
+                "lower_wall": {
+                    "x": 336,
+                    "y": 376,
+                    "width": 248,
+                    "height": 56
+                },
+                "lower_pillar": {
+                    "x": 552,
+                    "y": 432,
+                    "width": 32,
+                    "height": 64
+                }
+            }
+        },
+        "CH2_RETRO_CREDITS": {
+            "hud": {
+                "chapter": "第二章",
+                "name": "匣中訊號",
+                "room_title": "秘密署名"
+            },
+            "background": {
+                "label": "秘密署名",
+                "asset": "assets/素材庫/彩蛋素材庫/01_第一顆彩蛋/秘密署名房背景_I2P Group23.png"
+            },
+            "player": {
+                "x": 0,
+                "y": 0,
+                "width": 64,
+                "height": 64,
+                "center": [
+                    136,
+                    345
+                ],
+                "direction": 1,
+                "style": "pixel"
+            },
+            "walkable_polygon": [
+                [
+                    48,
+                    64
+                ],
+                [
+                    752,
+                    64
+                ],
+                [
+                    752,
+                    544
+                ],
+                [
+                    48,
+                    544
+                ]
+            ],
+            "objects": {
+                "ch2_retro_credits_exit": {
+                    "x": 48,
+                    "y": 320,
+                    "width": 64,
+                    "height": 96,
+                    "label": "返回門",
+                    "asset": "assets/素材庫/彩蛋素材庫/01_第一顆彩蛋/返回門.png"
+                }
+            }
+        },
         "CH2_CORRIDOR": {
             "hud": {"chapter": "第二章", "name": "白色通道", "room_title": "白色通道"},
             "background": {
@@ -3355,6 +3525,14 @@
                 ]
             ],
             "objects": {
+                "ch2_retro_door": {
+                    "x": 585,
+                    "y": 82,
+                    "width": 44,
+                    "height": 52,
+                    "label": "無編號的門",
+                    "asset": "assets/素材庫/彩蛋素材庫/01_第一顆彩蛋/無編號的門.png"
+                },
                 "door_t3": {
                     "x": 139,
                     "y": 52,
@@ -3410,6 +3588,13 @@
                 }
             },
             "entry_spawns": {
+                "ch2_retro_exit": {
+                    "center": [
+                        555,
+                        79
+                    ],
+                    "direction": 3
+                },
                 "door_t0": {
                     "x": 201,
                     "y": 229,

@@ -33,6 +33,10 @@ class NavigationController:
         interaction_rect = None
         path_options = {}
         if target is not None:
+            if target["id"] == "ch2_retro_pixel":
+                # 遠處點擊隱藏像素不啟動尋路，近處取得不改面向。
+                self.interaction_controller.open_object(target["id"], self.player, screen)
+                return
             if self._in_range(space_id, target, screen):
                 self._open_target(target)
                 return

@@ -55,6 +55,8 @@ def remember_terminal_line(game, scene, index, line):
 def terminal_readings(game):
     """依房間及已讀或已操作資訊建立 HUD 欄位。"""
     room = game.current_space
+    if room in ("CH2_RETRO", "CH2_RETRO_CREDITS"):
+        return {}
     event = game.has_event
     knowledge = getattr(game, "knowledge", ())
 
