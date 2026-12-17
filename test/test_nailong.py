@@ -255,6 +255,7 @@ class NailongTests(unittest.TestCase):
             gm = f.game_ui.draw_gm_skip_screen(screen, (-1, -1), 9)
             self.assertEqual([key for _, key in gm["stages"]], ids + [
                 "egg_retro_entrance", "egg_retro_unsolved", "egg_retro_solved", "egg_retro_credits",
+                "egg_67_entrance", "egg_67_intro", "egg_67_countdown", "egg_67_result", "egg_67_owned",
             ])
             for rect, key in gm["stages"]:
                 self.assertTrue(screen.get_rect().contains(rect))

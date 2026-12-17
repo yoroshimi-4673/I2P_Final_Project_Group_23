@@ -90,7 +90,7 @@ class GameManager:
     def acquire_items(self, item_id, objects=OBJECTS):
         """依取得順序回傳本次新增的道具，成就沿用存檔內的發現紀錄。"""
         item = objects.get(item_id, {})
-        if item.get("type") in ("signal", "optional_passage"):
+        if item.get("type") in ("signal", "optional_passage", "sixty_seven"):
             return []
         if item.get("achievement") or (self.demo_mode and item.get("easter_egg")):
             return []

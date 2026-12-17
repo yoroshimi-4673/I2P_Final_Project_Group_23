@@ -21,7 +21,7 @@ from controllers.developer_controller import DEV_PRESETS
 from controllers.frame_sequence import BRIDGE_BACKGROUND
 
 import pygame
-from managers.interaction_target_manager import pixel_revealed
+from managers.interaction_target_manager import corner_available, corner_revealed, pixel_revealed
 
 
 MEMORY_SCENE_ROOMS = {MEMORIES[key][1]: room for key, room in
@@ -1705,6 +1705,8 @@ class GameUI:
                 continue  # 鎖定中的物件不顯示互動標記
             if game.current_space == LAB_SPACE and not lab_target_available(game, obj_id):
                 continue
+            if obj_id == "d67_corner" and not corner_revealed(game, player, viewport_surface, self.ui_layout):
+                continue
             if obj_id == "ch2_retro_pixel" and not pixel_revealed(game, player, viewport_surface):
                 continue
             obj_layout = space_objects.get(obj_id, {})
@@ -2066,6 +2068,8 @@ class GameUI:
             if (current_space == LAB_SPACE and object_id in (PALM, "c4_echo_door")
                     and not lab_target_available(game, object_id)):
                 continue  # 掌心讀取標示隨探索進度開放
+            if object_id == "d67_corner" and not corner_available(game):
+                continue
             if object_id == "ch2_retro_door" and game.demo_mode:
                 continue
             if object_id == "ch2_retro_pixel" and game.has_event("retro_pixel_found"):
@@ -2083,7 +2087,7 @@ class GameUI:
             )
 
             interactive = object_layout.get("interactive", True) and projection_space is None
-            hovered = interactive and object_id != "ch2_retro_pixel" and rect.collidepoint(mouse_pos)
+            hovered = interactive and object_id not in ("ch2_retro_pixel", "d67_corner") and rect.collidepoint(mouse_pos)
 
             render_mode = object_layout.get(
                 "render_mode",

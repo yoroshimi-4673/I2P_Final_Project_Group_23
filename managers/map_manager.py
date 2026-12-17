@@ -1,6 +1,7 @@
 """管理探索地圖的版面、碰撞、互動範圍與出生點。"""
 
 from math import ceil
+from managers.interaction_target_manager import corner_available
 from geometry.polygon_obstacle import PolygonObstacle
 
 
@@ -53,6 +54,8 @@ class MapManager:
                 {}
             ).items()
         ):
+            if object_id == "d67_corner" and not corner_available(self.game):
+                continue
             if object_id == "ch2_retro_door" and self.game.demo_mode:
                 continue
             if object_id == "ch2_retro_pixel" and self.game.has_event("retro_pixel_found"):

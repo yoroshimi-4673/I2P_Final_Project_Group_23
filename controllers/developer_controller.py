@@ -36,6 +36,11 @@ DEV_PRESETS = {
         ("egg_retro_unsolved", "像素房 · 尋找訊號"),
         ("egg_retro_solved", "像素房 · 訊號門已解鎖"),
         ("egg_retro_credits", "秘密署名 · 首次進入"),
+        ("egg_67_entrance", "67王 · 走廊入口"),
+        ("egg_67_intro", "67王 · 挑戰者登場"),
+        ("egg_67_countdown", "67王 · 起跑倒數"),
+        ("egg_67_result", "67王 · 比賽結果"),
+        ("egg_67_owned", "67王 · 已取得徽章"),
     ),
     "Chapter 3": (
         ("chapter3_bridge", "數字橋"),
@@ -219,13 +224,15 @@ class DeveloperController:
         return None
 
     def apply_preset(self, preset_id, *, gm=False):
-        if self.game.demo_mode and preset_id.startswith("egg_retro_"):
+        if self.game.demo_mode and preset_id.startswith(("egg_retro_", "egg_67_")):
             return False
         if not (self.enabled or gm) or preset_id not in {
             key for presets in DEV_PRESETS.values() for key, _ in presets
         }:
             return False
 
+        if self.interaction.race is not None:
+            self.interaction.close_race()
         if preset_id == "chapter1_intro":
             self.story.start_new_game()
             self.game.chapter3_trial = True
@@ -234,7 +241,11 @@ class DeveloperController:
             self.story.reset_story_state()
             self.game.chapter3_trial = True  # 測試點快照保留試玩識別
             self.game.egg_save_locked = any(key == preset_id for key, _ in DEV_PRESETS["彩蛋"])
-            if preset_id.startswith("egg_retro_"):
+            if preset_id.startswith("egg_67_"):
+                self._chapter3_d3_initial()
+                self.interaction.pending_entry_object = "d67_corner"
+                self.interaction.race_preset = preset_id
+            elif preset_id.startswith("egg_retro_"):
                 self._retro_checkpoint(preset_id)
             elif preset_id.startswith("chapter4_b_"):
                 self._chapter4_b_checkpoint(preset_id)

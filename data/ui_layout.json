@@ -1850,6 +1850,14 @@
             ],
             "collision_zones": {},
             "objects": {
+                "d67_corner": {
+                    "x": 729,
+                    "y": 442,
+                    "width": 29,
+                    "height": 28,
+                    "render_mode": "background",
+                    "interactive": false
+                },
                 "d_valve": {
                     "x": 142,
                     "y": 213,
@@ -2618,6 +2626,14 @@
                 "direction": 2
             },
             "objects": {
+                "d67_corner": {
+                    "x": 729,
+                    "y": 442,
+                    "width": 29,
+                    "height": 28,
+                    "render_mode": "background",
+                    "reveal_radius": 73
+                },
                 "d_valve": {
                     "x": 142,
                     "y": 213,
@@ -2739,6 +2755,7 @@
                 ]
             ],
             "entry_spawns": {
+                "d67_corner": {"center": [704, 456], "direction": 1},
                 "d1_bed": {
                     "center": [
                         665,

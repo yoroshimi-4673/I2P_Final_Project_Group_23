@@ -7,6 +7,10 @@ from mechanisms.chapter4.echo_branch import ASCII_DIGITS, ITEMS as ECHO_ITEMS, R
 from mechanisms.chapter4.zero_investigation import PHOTO, ZERO_SPACE
 
 import pygame
+from managers.sixty_seven_manager import Race, BGM, COUNTDOWN_MS, INTRO_MS, TARGET, now_ms
+from managers.interaction_target_manager import corner_revealed, corner_available
+
+DIGITS = {getattr(pygame, f"K_{prefix}{i}"): i for prefix in ("", "KP") for i in range(10)}
 from game_states import DIALOGUE, SPACE
 from managers.interaction_manager import (
     achievement_notification,
@@ -28,6 +32,8 @@ class InteractionController:
 
     def __init__(self, interaction_ui, story_manager, game, puzzle_controller):
 
+        self.race = None
+        self.race_preset = None
         self.interaction_ui = interaction_ui
         self.story_manager = story_manager
         self.game = game
@@ -47,6 +53,109 @@ class InteractionController:
         self.pending_entry_rift = None
         self.pending_entry_object = None  # 記錄下個空間的物件型出生來源
         
+    def close_race(self):
+        self.race_preset = None
+        if self.race is not None:
+            self.race.cancel()
+            self.race = None
+            self.game.egg_save_locked = self.race_trial and self.game.chapter3_trial
+            self.interaction_ui.close()
+            self.reset_interaction_focus()
+
+    def _open_race(self, player, viewport, clock=None):
+        ui = self.interaction_ui
+        if ui.is_open() or not corner_revealed(self.game, player, viewport, ui.game_ui.ui_layout):
+            return False
+        self.race_trial = self.game.egg_save_locked
+        self.race = Race(clock) if clock else Race()
+        ui.current_object_id = "d67_corner"
+        ui.mode = "sixty_seven"
+        ui.result = {"race": self.race, "bgm": BGM}
+        self.reset_interaction_focus()
+        self.update_race()
+        return True
+
+    def update_race(self):
+        race, ui = self.race, self.interaction_ui
+        if race is None:
+            return
+        if not corner_available(self.game) or not ui.is_open():
+            self.close_race()
+            return
+        race.update()
+        self.game.egg_save_locked = self.race_trial or race.phase in ("intro", "countdown", "race")
+        # 僅在結果轉換時發放，通知關閉後沿用原有面板堆疊。
+        if race.events:
+            ui.result["sound_events"] = tuple(race.events)
+            race.events.clear()
+            if race.result == "player" and self.game.grant_achievement("d67_medal"):
+                ui.push_current()
+                ui.notification = achievement_notification("d67_medal", ui.objects)
+                ui.mode = "item_notification"
+                self.reset_interaction_focus()
+        else:
+            ui.result.pop("sound_events", None)
+
+    def race_key(self, event):
+        race = self.race
+        if event.type == pygame.KEYUP:
+            race.held.discard(event.key)
+            return
+        if getattr(event, "repeat", False):
+            return
+        if self.interaction_ui.mode == "item_notification":
+            if event.key in (pygame.K_ESCAPE, pygame.K_RETURN):
+                self.interaction_ui.go_back()
+            return
+        if event.key == pygame.K_ESCAPE:
+            self.close_race()
+            return
+        if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and race.phase in ("rules", "result"):
+            race.start()
+        elif event.key in DIGITS:
+            race.press(DIGITS[event.key], event.key)
+        self.update_race()
+
+    def race_click(self, buttons, pos):
+        key = next((name for name, rect in buttons.items() if rect.collidepoint(pos)), None)
+        if self.interaction_ui.mode == "item_notification":
+            if key == "ok":
+                self.interaction_ui.go_back()
+            return
+        if key == "leave":
+            self.close_race()
+            return
+        if key == "start":
+            self.race.start()
+        elif key in ("6", "7"):
+            self.race.press(int(key))
+        self.update_race()
+
+    def place_race_preset(self, player, viewport):
+        # 試玩在合法出生點重播正常輸入，不直接填入徽章。
+        preset, self.race_preset = self.race_preset, None
+        if not self.game.chapter3_trial or not preset or preset == "egg_67_entrance":
+            return
+        if preset == "egg_67_intro":
+            self.open_object("d67_corner", player, viewport)
+            return
+        offset = 0
+        if not self._open_race(player, viewport, lambda: now_ms() + offset):
+            return
+        race = self.race
+        offset += INTRO_MS
+        race.update()
+        race.start()
+        if preset != "egg_67_countdown":
+            offset += COUNTDOWN_MS + 9000
+            for i in range(TARGET):
+                race.press(6 + i % 2)
+        self.update_race()
+        if preset == "egg_67_owned":
+            self.close_race()
+        elif preset == "egg_67_result" and self.interaction_ui.mode == "item_notification":
+            self.interaction_ui.go_back()
+
     def on_credits_entered(self):
         # 跨房及角色定位完成後才開通知，關閉時留在署名房。
         game = self.game
@@ -59,6 +168,10 @@ class InteractionController:
             self.reset_interaction_focus()
 
     def open_object(self, object_id, player=None, viewport=None):
+        if object_id == "d67_corner":
+            return self._open_race(player, viewport)
+        if self.race is not None:
+            return False
         if object_id.startswith("ch2_retro_"):
             obj = self.interaction_ui.objects[object_id]
             if self.game.demo_mode or self.game.current_space != obj["space"]:
@@ -779,7 +892,7 @@ class InteractionController:
     def get_interaction_rect_buttons(self, buttons):
         """只保留Interaction UI中可取得Rect的控制項。"""
 
-        if self.interaction_ui.mode == "dial_password":
+        if self.interaction_ui.mode in ("dial_password", "sixty_seven"):
             return {}
         return {
             control_id: rect
@@ -1008,6 +1121,8 @@ class InteractionController:
     def handle_key(self, event):
 
         """處理所有Interaction UI共用鍵盤操作。"""
+        if self.race is not None:
+            return self.race_key(event)
 
         if not self.interaction_ui.is_open():
             return
@@ -1169,6 +1284,8 @@ class InteractionController:
         mouse_pos
         ):
         """處理所有Interaction Popup滑鼠操作。"""
+        if self.race is not None:
+            return self.race_click(buttons, mouse_pos)
 
         if not self.interaction_ui.is_open():
 

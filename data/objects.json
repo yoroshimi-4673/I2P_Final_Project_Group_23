@@ -1,4 +1,19 @@
 {
+    "d67_corner": {
+        "name": "牆角的敲擊聲",
+        "type": "sixty_seven",
+        "space": "D3",
+        "easter_egg": true
+    },
+    "d67_medal": {
+        "name": "67王",
+        "type": "item",
+        "description": "一枚刻著 67 的黃銅徽章。你在走廊的挑戰中交替按對 67 下，擊敗了挑戰者。",
+        "ui_asset": "assets/素材庫/彩蛋素材庫/03_67王/67王_徽章.png",
+        "easter_egg": true,
+        "achievement": true,
+        "consumable": false
+    },
     "d_clock": {
         "name": "牆上時鐘",
         "type": "inspectable",

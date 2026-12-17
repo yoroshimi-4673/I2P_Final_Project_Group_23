@@ -697,6 +697,9 @@ class InteractionUI:
 
             return {}
 
+        if self.mode == "sixty_seven":
+            from ui.sixty_seven_ui import draw_race
+            return draw_race(self, screen, mouse_pos)
         if self.mode == "echo_station":
             return draw_station(self, screen, mouse_pos)
 

@@ -5,6 +5,23 @@ from mechanisms.chapter4.echo_branch import ROOMS as ECHO_ROOMS
 from story.echo_story import ECHO_EXPLORE
 
 
+def corner_available(game):
+    # 舊版第三章探索仍沿用第二章編號，須同時核對通關事件與場景。
+    return (game.current_space == "D3" and not game.demo_mode and
+            (game.chapter == 3 or (game.chapter == 2 and game.current_scene == "exploration"
+                                   and game.has_event("chapter_2_completed"))))
+
+
+def corner_revealed(game, player, viewport, layout):
+    if not corner_available(game) or player is None or viewport is None:
+        return False
+    obj = layout["spaces"]["D3"]["objects"]["d67_corner"]
+    x, y = player.rect.center
+    dx = x * 800 / viewport.get_width() - obj["x"] - obj["width"] / 2
+    dy = y * 600 / viewport.get_height() - obj["y"] - obj["height"] / 2
+    return dx * dx + dy * dy <= obj["reveal_radius"] ** 2
+
+
 def pixel_revealed(game, player, viewport):
     # 使用基準圖上的角色中心與像素中心，避免不同視窗改變揭露半徑。
     if (game.current_space != "CH2_RETRO" or game.demo_mode or game.has_event("retro_pixel_found")
@@ -26,6 +43,8 @@ class InteractionTargetManager:
         self, player, space_id, object_id, interaction_rect, screen, *, player_rect=None
     ):
         """先檢查矩形，再精確判斷非矩形互動區域。"""
+        if object_id == "d67_corner":
+            return corner_revealed(self.game, player, screen, self.ui_layout)
         if object_id == "ch2_retro_pixel":
             return pixel_revealed(self.game, player, screen)
         if player_rect is None:
@@ -50,6 +69,8 @@ class InteractionTargetManager:
         )
 
     def get_available_target(self, space_id, object_id, object_rects, interaction_rects):
+        if object_id == "d67_corner" and (space_id != "D3" or not corner_available(self.game)):
+            return None
         if space_id in ECHO_ROOMS and (
                 self.game.current_scene != ECHO_EXPLORE or not self.game.echo_branch
                 or not self.game.echo_branch.contains(space_id, object_id)):
