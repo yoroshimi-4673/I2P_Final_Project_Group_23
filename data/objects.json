@@ -8,6 +8,21 @@
         "warning": "",
         "ui_asset": "assets/素材庫/彩蛋素材庫/04_瘋狂水世界啟動/海水過濾器.png"
     },
+    "ch2_basketball_court": {
+        "name": "籃球場入口",
+        "type": "basketball",
+        "space": "CH2_CORRIDOR",
+        "easter_egg": true
+    },
+    "ch2_basketball_genius": {
+        "name": "籃球天才",
+        "type": "item",
+        "description": "一枚籃框徽章。你在白色走廊的球場連勝喬丹、科比、詹姆斯。",
+        "ui_asset": "assets/素材庫/彩蛋素材庫/05_籃球天才/籃球天才_徽章.png",
+        "easter_egg": true,
+        "achievement": true,
+        "consumable": false
+    },
     "d67_corner": {
         "name": "牆角的敲擊聲",
         "type": "sixty_seven",

@@ -4,7 +4,18 @@ from mechanisms.chapter4.lab_investigation import LAB_SPACE, lab_target_availabl
 from mechanisms.chapter4.echo_branch import ROOMS as ECHO_ROOMS
 from story.echo_story import ECHO_EXPLORE
 from game_states import SPACE
+from managers.basketball_manager import COURT
 from story.water_ending import FILTER
+
+
+def court_available(game):
+    return (game.current_space == "CH2_CORRIDOR" and game.chapter == 2
+            and game.game_state == SPACE and not game.demo_mode)
+
+
+def court_revealed(game, player, viewport, layout):
+    return (court_available(game) and player is not None and viewport is not None
+            and _within_radius(player, viewport, layout["spaces"]["CH2_CORRIDOR"]["objects"][COURT]))
 
 
 def filter_available(game):
@@ -58,6 +69,8 @@ class InteractionTargetManager:
         self, player, space_id, object_id, interaction_rect, screen, *, player_rect=None
     ):
         """先檢查矩形，再精確判斷非矩形互動區域。"""
+        if object_id == COURT:
+            return court_revealed(self.game, player, screen, self.ui_layout)
         if object_id == FILTER:
             return filter_revealed(self.game, player, screen, self.ui_layout)
         if object_id == "d67_corner":
@@ -86,6 +99,8 @@ class InteractionTargetManager:
         )
 
     def get_available_target(self, space_id, object_id, object_rects, interaction_rects):
+        if object_id == COURT and (space_id != "CH2_CORRIDOR" or not court_available(self.game)):
+            return None
         if object_id == FILTER and (space_id != "D2" or not filter_available(self.game)):
             return None
         if object_id == "d67_corner" and (space_id != "D3" or not corner_available(self.game)):

@@ -637,6 +637,14 @@
                 }
             },
             "objects": {
+                "ch2_basketball_court": {
+                    "x": 592,
+                    "y": 462,
+                    "width": 28,
+                    "height": 28,
+                    "render_mode": "background",
+                    "interactive": false
+                },
                 "ch2_retro_door": {
                     "x": 585,
                     "y": 82,
@@ -3569,6 +3577,15 @@
                 ]
             ],
             "objects": {
+                "ch2_basketball_court": {
+                    "x": 592,
+                    "y": 462,
+                    "width": 28,
+                    "height": 28,
+                    "label": "籃球場入口",
+                    "reveal_radius": 84,
+                    "asset": "assets/素材庫/彩蛋素材庫/05_籃球天才/走廊入口籃球.png"
+                },
                 "ch2_retro_door": {
                     "x": 585,
                     "y": 82,
@@ -3632,6 +3649,7 @@
                 }
             },
             "entry_spawns": {
+                "ch2_basketball_court": {"center": [546, 459], "direction": 1},
                 "ch2_retro_exit": {
                     "center": [
                         555,

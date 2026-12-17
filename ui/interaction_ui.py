@@ -697,6 +697,9 @@ class InteractionUI:
 
             return {}
 
+        if self.mode == "basketball":
+            from ui.basketball_ui import draw_basketball
+            return draw_basketball(self, screen, mouse_pos)
         if self.mode == "sixty_seven":
             from ui.sixty_seven_ui import draw_race
             return draw_race(self, screen, mouse_pos)

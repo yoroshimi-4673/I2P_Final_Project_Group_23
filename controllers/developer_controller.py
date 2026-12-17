@@ -47,6 +47,13 @@ DEV_PRESETS = {
         ("egg_water_surge", "水世界 · 潮水湧起"),
         ("egg_water_sea", "水世界 · 木筏出海"),
         ("egg_water_ending", "水世界 · 彩蛋結局"),
+        ("egg_basketball_entrance", "籃球 · 走廊入口"),
+        ("egg_basketball_intro", "籃球 · 球場亮燈"),
+        ("egg_basketball_jordan", "籃球 · 喬丹"),
+        ("egg_basketball_kobe", "籃球 · 科比"),
+        ("egg_basketball_james", "籃球 · 詹姆斯"),
+        ("egg_basketball_won", "籃球 · 三場全勝"),
+        ("egg_basketball_lost", "籃球 · 挑戰失敗"),
     ),
     "Chapter 3": (
         ("chapter3_bridge", "數字橋"),
@@ -230,13 +237,14 @@ class DeveloperController:
         return None
 
     def apply_preset(self, preset_id, *, gm=False):
-        if self.game.demo_mode and preset_id.startswith(("egg_retro_", "egg_67_", "egg_water_")):
+        if self.game.demo_mode and preset_id.startswith(("egg_basketball_", "egg_retro_", "egg_67_", "egg_water_")):
             return False
         if not (self.enabled or gm) or preset_id not in {
             key for presets in DEV_PRESETS.values() for key, _ in presets
         }:
             return False
 
+        self.interaction.basketball.close()
         if self.interaction.race is not None:
             self.interaction.close_race()
         if preset_id == "chapter1_intro":
@@ -248,7 +256,12 @@ class DeveloperController:
             self.game.chapter3_trial = True  # 測試點快照保留試玩識別
             self.game.egg_save_locked = any(key == preset_id for key, _ in DEV_PRESETS["彩蛋"])
             self.interaction.water_preset = None
-            if preset_id.startswith("egg_water_"):
+            if preset_id.startswith("egg_basketball_"):
+                self._chapter2_corridor()
+                self.story.dismiss_chapter2_entry()
+                self.interaction.pending_entry_object = "ch2_basketball_court"
+                self.interaction.basketball.preset = preset_id
+            elif preset_id.startswith("egg_water_"):
                 self._chapter3_d2_initial()
                 self.interaction.pending_entry_object = "d_seawater_filter"
                 self.interaction.water_preset = preset_id

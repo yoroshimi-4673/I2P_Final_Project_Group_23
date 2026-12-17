@@ -21,7 +21,7 @@ from controllers.developer_controller import DEV_PRESETS
 from controllers.frame_sequence import BRIDGE_BACKGROUND
 
 import pygame
-from managers.interaction_target_manager import filter_available, filter_revealed, corner_available, corner_revealed, pixel_revealed
+from managers.interaction_target_manager import court_available, court_revealed, filter_available, filter_revealed, corner_available, corner_revealed, pixel_revealed
 
 
 MEMORY_SCENE_ROOMS = {MEMORIES[key][1]: room for key, room in
@@ -1729,6 +1729,8 @@ class GameUI:
                 continue
             if obj_id == "d_seawater_filter" and not filter_revealed(game, player, viewport_surface, self.ui_layout):
                 continue
+            if obj_id == "ch2_basketball_court" and not court_revealed(game, player, viewport_surface, self.ui_layout):
+                continue
             if obj_id == "d67_corner" and not corner_revealed(game, player, viewport_surface, self.ui_layout):
                 continue
             if obj_id == "ch2_retro_pixel" and not pixel_revealed(game, player, viewport_surface):
@@ -1740,7 +1742,8 @@ class GameUI:
             if req_event and not game.has_event(req_event):
                 continue
 
-            if not show_all:
+            # 籃球提示與按鍵共用精確的 84 像素半徑。
+            if not show_all and obj_id != "ch2_basketball_court":
                 if player is None:
                     continue
                 inter_rect = (interaction_rects or {}).get(obj_id, rect)
@@ -2094,6 +2097,8 @@ class GameUI:
                 continue  # 掌心讀取標示隨探索進度開放
             if object_id == "d_seawater_filter" and not filter_available(game):
                 continue
+            if object_id == "ch2_basketball_court" and not court_available(game):
+                continue
             if object_id == "d67_corner" and not corner_available(game):
                 continue
             if object_id == "ch2_retro_door" and game.demo_mode:
@@ -2113,7 +2118,7 @@ class GameUI:
             )
 
             interactive = object_layout.get("interactive", True) and projection_space is None
-            hovered = interactive and object_id not in ("ch2_retro_pixel", "d67_corner", "d_seawater_filter") and rect.collidepoint(mouse_pos)
+            hovered = interactive and object_id not in ("ch2_retro_pixel", "ch2_basketball_court", "d67_corner", "d_seawater_filter") and rect.collidepoint(mouse_pos)
 
             render_mode = object_layout.get(
                 "render_mode",

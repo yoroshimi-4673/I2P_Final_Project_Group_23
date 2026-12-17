@@ -258,6 +258,8 @@ class NailongTests(unittest.TestCase):
                 "egg_67_entrance", "egg_67_intro", "egg_67_countdown", "egg_67_result", "egg_67_owned",
                 "egg_water_entrance", "egg_water_inspect", "egg_water_arrival",
                 "egg_water_surge", "egg_water_sea", "egg_water_ending",
+                "egg_basketball_entrance", "egg_basketball_intro", "egg_basketball_jordan", "egg_basketball_kobe",
+                "egg_basketball_james", "egg_basketball_won", "egg_basketball_lost",
             ])
             for rect, key in gm["stages"]:
                 self.assertTrue(screen.get_rect().contains(rect))

@@ -7,6 +7,7 @@ from mechanisms.chapter4.echo_branch import ASCII_DIGITS, ITEMS as ECHO_ITEMS, R
 from mechanisms.chapter4.zero_investigation import PHOTO, ZERO_SPACE
 
 import pygame
+from controllers.basketball_controller import BasketballController
 from managers.sixty_seven_manager import Race, BGM, COUNTDOWN_MS, INTRO_MS, TARGET, now_ms
 from managers.interaction_target_manager import corner_revealed, corner_available, filter_revealed
 from story.water_ending import FILTER
@@ -33,6 +34,7 @@ class InteractionController:
 
     def __init__(self, interaction_ui, story_manager, game, puzzle_controller):
 
+        self.basketball = BasketballController(game, interaction_ui, story_manager)
         self.race = None
         self.water_preset = None
         self.race_preset = None
@@ -190,6 +192,11 @@ class InteractionController:
             self.reset_interaction_focus()
 
     def open_object(self, object_id, player=None, viewport=None):
+        if object_id == "ch2_basketball_court":
+            self.reset_interaction_focus()
+            return self.basketball.open(player, viewport)
+        if self.basketball.match:
+            return False
         if object_id == FILTER:
             ui = self.interaction_ui
             if ui.is_open() or not filter_revealed(self.game, player, viewport, ui.game_ui.ui_layout):
@@ -923,7 +930,7 @@ class InteractionController:
     def get_interaction_rect_buttons(self, buttons):
         """只保留Interaction UI中可取得Rect的控制項。"""
 
-        if self.interaction_ui.mode in ("dial_password", "sixty_seven"):
+        if self.interaction_ui.mode in ("dial_password", "sixty_seven", "basketball"):
             return {}
         return {
             control_id: rect
@@ -1152,6 +1159,8 @@ class InteractionController:
     def handle_key(self, event):
 
         """處理所有Interaction UI共用鍵盤操作。"""
+        if self.basketball.match:
+            return self.basketball.event(event, self.last_buttons)
         if self.race is not None:
             return self.race_key(event)
 
@@ -1315,6 +1324,8 @@ class InteractionController:
         mouse_pos
         ):
         """處理所有Interaction Popup滑鼠操作。"""
+        if self.basketball.match:
+            return self.basketball.click(buttons, mouse_pos)
         if self.race is not None:
             return self.race_click(buttons, mouse_pos)
 

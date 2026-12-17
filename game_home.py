@@ -471,6 +471,8 @@ def place_player_on_space_change(
     interaction_controller.pending_entry_object = None  # 套用後清除一次性的房門入口
     if current_space == "D2" and interaction_controller.water_preset:
         interaction_controller.place_water_preset(player, screen)
+    if current_space == "CH2_CORRIDOR" and interaction_controller.basketball.preset:
+        interaction_controller.basketball.place(player, screen)
     if current_space == "D3" and interaction_controller.race_preset:
         interaction_controller.place_race_preset(player, screen)
     if current_space == "CH2_RETRO_CREDITS":
@@ -1015,6 +1017,7 @@ def reset_gameplay_ui():
     global parkour_jump
     parkour_keys.clear()
     parkour_jump = False
+    interaction_controller.basketball.close()
     interaction_controller.close_race()
     interaction_controller.water_preset = None
     if story_manager.water or story_manager.water_pending:
@@ -1036,6 +1039,7 @@ def toggle_developer_menu():
     global ui_overlay, developer_buttons, tutorial_guide_open
     if not developer_controller.enabled or game.demo_mode:
         return
+    interaction_controller.basketball.close()
     interaction_controller.close_race()
     if not developer_controller.toggle():
         ui_overlay = None
@@ -1123,13 +1127,13 @@ def jump_to_gm_stage(stage_id):
     """從 GM 跳關進入指定關卡（試玩模式不開放存檔）。"""
     global ui_screen, ui_overlay, last_player_space, last_gameplay_frame, gm_trial_mode
 
-    if stage_id.startswith(("egg_retro_", "egg_67_", "egg_water_")) and game.demo_mode:
+    if stage_id.startswith(("egg_basketball_", "egg_retro_", "egg_67_", "egg_water_")) and game.demo_mode:
         return
     start_new_game()
     gm_trial_mode = True
     game.chapter3_trial = True  # 早期章節試玩也沿用重試限制
 
-    if stage_id.startswith(("egg_water_", "egg_67_", "egg_retro_", "chapter2_", "chapter3_", "chapter4_")):
+    if stage_id.startswith(("egg_basketball_", "egg_water_", "egg_67_", "egg_retro_", "chapter2_", "chapter3_", "chapter4_")):
         # 選單與開發工具共用章節前置狀態
         developer_controller.apply_preset(stage_id, gm=True)
         interaction_controller.sync_chapter3_evidence()
@@ -1714,6 +1718,8 @@ while running:
     # ========================================================
 
     interaction_controller.update_race()
+    basketball = interaction_controller.basketball
+    basketball.update(dt)
     for event in pygame.event.get():
         if event.type == pygame.KEYDOWN and event.key == pygame.K_F8:
             if DEVELOPER_MODE_ENABLED:
@@ -1734,6 +1740,10 @@ while running:
             continue
 
         # 比賽獨占輸入，保留縮放、關閉與開發者切換。
+        if basketball.match and event.type not in (pygame.QUIT, pygame.VIDEORESIZE):
+            pressed_keys.clear()
+            basketball.event(event, interaction_controller.last_buttons)
+            continue
         if interaction_controller.race is not None and event.type not in (pygame.QUIT, pygame.VIDEORESIZE):
             if event.type in (pygame.KEYDOWN, pygame.KEYUP):
                 interaction_controller.handle_key(event)
@@ -2448,7 +2458,7 @@ while running:
 
                         navigation_controller.cancel()
                         interaction_controller.reset_interaction_focus()
-                        if nearest_target["id"] in ("ch2_retro_pixel", "d67_corner", "d_seawater_filter"):
+                        if nearest_target["id"] in ("ch2_retro_pixel", "ch2_basketball_court", "d67_corner", "d_seawater_filter"):
                             interaction_controller.open_object(nearest_target["id"], player, vp_surface)
                         else:
                             interaction_controller.open_object(nearest_target["id"])

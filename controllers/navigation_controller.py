@@ -33,7 +33,7 @@ class NavigationController:
         interaction_rect = None
         path_options = {}
         if target is not None:
-            if target["id"] in ("ch2_retro_pixel", "d67_corner", "d_seawater_filter"):
+            if target["id"] in ("ch2_retro_pixel", "ch2_basketball_court", "d67_corner", "d_seawater_filter"):
                 # 隱藏互動只在原地判定，不尋路或改變角色面向。
                 self.interaction_controller.open_object(target["id"], self.player, screen)
                 return
