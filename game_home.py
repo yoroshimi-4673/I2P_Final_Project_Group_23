@@ -1060,7 +1060,7 @@ def toggle_developer_menu():
 
 def apply_developer_preset(preset_id):
     global ui_screen, ui_overlay, last_player_space, last_gameplay_frame, gm_trial_mode
-    if preset_id is None or not developer_controller.enabled:
+    if preset_id is None or not developer_controller.enabled or developer_controller.game.demo_mode:
         return
     reset_gameplay_ui()
     hotbar_controller.reset()
@@ -1127,7 +1127,7 @@ def jump_to_gm_stage(stage_id):
     """從 GM 跳關進入指定關卡（試玩模式不開放存檔）。"""
     global ui_screen, ui_overlay, last_player_space, last_gameplay_frame, gm_trial_mode
 
-    if stage_id.startswith(("egg_basketball_", "egg_retro_", "egg_67_", "egg_water_")) and game.demo_mode:
+    if game.demo_mode:
         return
     start_new_game()
     gm_trial_mode = True
@@ -1389,7 +1389,7 @@ def retry_chapter3():
 
 
 def handle_save_action(action):
-    global ui_screen, ui_overlay, last_gameplay_frame
+    global ui_screen, ui_overlay, last_gameplay_frame, gm_trial_mode
     destination = save_controller.execute_action(  # 存讀操作由控制器執行與回報
         action, screen_size=screen.get_size(),
         player_viewport_size=(game_ui.get_space_viewport_rect(screen).size
@@ -1401,8 +1401,9 @@ def handle_save_action(action):
     ui_overlay = "settings" if destination == "settings" else None
     if destination == "menu":
         reset_gameplay_ui()
-        if game.current_scene in ("c3_water_ending", "water_world_end") and game.chapter3_trial:
-            game.reset_game()  # 離開試玩只清暫存，保留永久圖鑑
+        if gm_trial_mode or game.chapter3_trial:
+            game.reset_game()  # 所有試玩離場都清除暫存及存檔鎖，保留永久圖鑑
+            gm_trial_mode = False
         last_gameplay_frame = None
         ui_screen = UI_MENU
 

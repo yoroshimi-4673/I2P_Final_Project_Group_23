@@ -237,7 +237,7 @@ class DeveloperController:
         return None
 
     def apply_preset(self, preset_id, *, gm=False):
-        if self.game.demo_mode and preset_id.startswith(("egg_basketball_", "egg_retro_", "egg_67_", "egg_water_")):
+        if self.game.demo_mode:  # 與 F8 入口一致，避免漏掉非 egg_ 前綴的彩蛋
             return False
         if not (self.enabled or gm) or preset_id not in {
             key for presets in DEV_PRESETS.values() for key, _ in presets
