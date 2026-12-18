@@ -296,7 +296,8 @@ class CornerTests(unittest.TestCase):
                 self.f.ui.draw(self.f.screen, (0, 0))
                 texts = [call.args[0] for call in font.render.call_args_list]
                 self.assertIn("從 6 開始，交替按 6、7，共按對 67 下。", texts)
-                self.assertIn("電腦 15 秒完成，按錯不計次，每次加罰 0.67 秒。", texts)
+                self.assertIn("按錯不計次，每次加罰 0.67 秒。", texts)
+                self.assertNotIn("電腦 15 秒完成，按錯不計次，每次加罰 0.67 秒。", texts)
             self.f.click("start")
             for ms in (2999, 1):
                 self.tick(ms)

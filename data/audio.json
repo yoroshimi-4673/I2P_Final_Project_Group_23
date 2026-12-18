@@ -374,8 +374,8 @@
     },
     "SFX_ch3_d2_machine": {
       "path": "assets/sounds/03-chapter-three/SFX_ch3_d2_machine.mp3",
-      "category": "sfx",
-      "loop": false,
+      "category": "ambience",
+      "loop": true,
       "available": true
     },
     "SFX_ch3_drain_chain": {
@@ -404,8 +404,8 @@
     },
     "SFX_ch3_tap_water": {
       "path": "assets/sounds/03-chapter-three/SFX_ch3_tap_water.mp3",
-      "category": "sfx",
-      "loop": false,
+      "category": "ambience",
+      "loop": true,
       "available": true
     },
     "SFX_ch3_timer_critical": {

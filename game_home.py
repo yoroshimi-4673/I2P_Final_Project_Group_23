@@ -49,6 +49,7 @@ from ui.polygon_editor_ui import PolygonEditorUI
 from controllers.codex_controller import CodexController
 from controllers.settings_controller import SettingsController
 from managers.audio_manager import AudioManager
+from managers.audio_events import AudioEvents
 from controllers.save_controller import SaveController
 from ui.demo_ending import DemoEnding
 from controllers.developer_controller import DeveloperController
@@ -1016,6 +1017,7 @@ def finish_dialogue_and_open_ready_puzzle():
 
 def reset_gameplay_ui():
     global parkour_jump
+    effects.reset()
     parkour_keys.clear()
     parkour_jump = False
     interaction_controller.basketball.close()
@@ -1657,6 +1659,30 @@ dialogue_controller.page_limit = story_dialogue_page_end
 terminal_rect = None
 running = True
 
+
+def observe_audio(interactive):
+    timing = game.timing_calibration
+    controls = (
+        codex_ui.selected_item or ending_codex_selection,
+        codex_ui.selected_chapter_id, gm_selected_chapter, tutorial_guide_open,
+        show_interaction_markers, choice_controller.selected_index,
+        hotbar_controller.selected_slot, hotbar_controller.offset,
+        save_controller.focused_slot, save_controller.focused_action,
+        developer_controller.is_open, developer_controller.category, developer_controller.focused_index,
+        settings_controller.volume, screen.get_size(),
+        getattr(game.counting, "hints", None),
+        tuple(puzzle_controller.password_dial_states.get(puzzle_controller.current_puzzle_id, ())),
+        puzzle_controller.active_field_id, puzzle_controller.anchor_selected_fragment,
+        tuple(tile["rotation"] for tile in puzzle_controller.circuit_tiles.values()),
+        getattr(game.time_link, "era", None), getattr(game.world_coordinates, "coordinate", None),
+        (tuple(game.day_cycle.prefix), game.day_cycle.mark_tool) if game.day_cycle else (),
+        (timing.side, timing.test_beat, tuple(timing.plan), timing.playing) if timing else None,
+    )
+    effects.observe(ui_screen, ui_overlay, controls, interactive=interactive,
+                    board_error=story_manager.chapter4.board_error)
+
+
+effects = AudioEvents(game, dialogue_controller, interaction_ui, puzzle_controller, save_controller)
 audio = AudioManager()
 audio_focused = True
 audio_minimized = False
@@ -1673,6 +1699,7 @@ while running:
     )
 
     click_pos = None
+    audio_moved = False
     if ui_screen != UI_GAME or game.game_state not in (SPACE, DIALOGUE):
         terminal_rect = None
 
@@ -1726,7 +1753,12 @@ while running:
     interaction_controller.update_race()
     basketball = interaction_controller.basketball
     basketball.update(dt)
+    observe_audio(False)
+    audio_input = False
     for event in pygame.event.get():
+        if audio_input:
+            observe_audio(True)
+        audio_input = event.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP) and not getattr(event, "repeat", False)
         if event.type in (pygame.WINDOWFOCUSLOST, pygame.WINDOWFOCUSGAINED):
             audio_focused = event.type == pygame.WINDOWFOCUSGAINED
         elif event.type in (pygame.WINDOWMINIMIZED, pygame.WINDOWRESTORED, pygame.WINDOWMAXIMIZED):
@@ -2194,6 +2226,7 @@ while running:
     # ========================================================
     # Update
     # ========================================================
+    observe_audio(audio_input)
 
     if ui_screen == UI_GAME and game.current_scene == "demo_end" and ui_overlay is None:
         demo_ending.update(dt)  # 逐幀更新以維持視窗回應
@@ -2476,6 +2509,7 @@ while running:
 
                 if not interaction_ui.is_open():
 
+                    before_move = player.position.copy()
                     navigation_controller.update_player(
                         dt,
                         pressed_keys,
@@ -2485,6 +2519,7 @@ while running:
                         object_rects,
                         interaction_rects,
                     )
+                    audio_moved = player.position != before_move
                     keys = pygame.key.get_pressed()
                     is_moving = (
                         keys[pygame.K_w]
@@ -2758,6 +2793,7 @@ while running:
     # Mouse Click
     # ========================================================
 
+    observe_audio(audio_moved or interact_pressed)
     if click_pos is not None:
         mouse_pos = click_pos
 
@@ -2839,6 +2875,7 @@ while running:
             if menu_buttons.get("start") and menu_buttons["start"].collidepoint(mouse_pos):
                 save_controller.active_save_slot = None  # 新遊戲不承接舊欄位的自動存檔
                 start_new_game()
+                effects.pending.append("ui_select")
 
             elif (
                 DEMO_BUTTON_ENABLED
@@ -2846,6 +2883,7 @@ while running:
                 and menu_buttons["demo"].collidepoint(mouse_pos)
             ):
                 start_chapter2_demo()
+                effects.pending.append("ui_select")
 
             elif menu_buttons.get("codex") and menu_buttons["codex"].collidepoint(mouse_pos):
                 ending_codex_selection = None
@@ -3146,6 +3184,7 @@ while running:
     if developer_controller.is_open:
         developer_buttons = developer_ui.draw(screen, mouse_pos, developer_controller, game, DEBUG_COLLISION)
 
+    observe_audio(click_pos is not None)
     audio_screen = ui_screen
     if ui_screen == UI_CODEX:
         audio_screen = codex_controller.previous_ui_screen
@@ -3156,6 +3195,8 @@ while running:
                basketball=basketball.match is not None, race=interaction_controller.race is not None)
     audio.set_focus(audio_focused and not audio_minimized)
     audio.update(dt)
+    effects.walk(dt, audio_moved and audio.focused and can_navigate_scene())
+    effects.flush(audio)
     pygame.display.flip()
 
 

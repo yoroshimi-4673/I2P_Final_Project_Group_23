@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pygame
 
+from managers.audio_events import ambience
 from managers.audio_routes import track_number
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,9 +77,10 @@ class AudioManager:
     def sync(self, game, **context):
         number = track_number(game, **context)
         scene = (number, game.current_space, game.current_scene)
-        if scene != self.scene:
+        if self.scene is None or scene[:2] != self.scene[:2]:
             self._clear_channels()
-            self.scene = scene
+        self.scene = scene
+        self.set_ambience([] if number in (None, 1, 20, 21, 22) else ambience(game))
         self.set_bgm(BGM.get(number))
 
     def set_bgm(self, track_id):
@@ -96,7 +98,8 @@ class AudioManager:
 
     def _reject(self, key, exc):
         self.failed.add(key)
-        logging.warning("Audio %s unavailable: %s", key, exc)
+        logging.warning("Audio %s (%s) unavailable at %s: %s", key,
+                        self.tracks.get(key, {}).get("path"), self.scene, exc)
 
     def _start_target(self):
         key = self.target
@@ -187,14 +190,18 @@ class AudioManager:
     def set_ambience(self, cue_ids):
         if not self.ready:
             return
-        wanted = dict(zip(CHANNELS["ambience"], cue_ids))
+        wanted = tuple(dict.fromkeys(cue_ids))
         try:
             for i, key in list(self.ambient.items()):
-                if wanted.get(i) != key:
+                if key not in wanted:
                     self.channels[i].stop()
                     del self.ambient[i]
-            for i, key in wanted.items():
-                if i not in self.ambient and self._play(key, i, -1):
+            free = iter(i for i in CHANNELS["ambience"] if i not in self.ambient)
+            for key in wanted:
+                if key in self.ambient.values() or key in self.failed:
+                    continue
+                i = next(free, None)
+                if i is not None and self._play(key, i, -1):
                     self.ambient[i] = key
                     if not self.focused:
                         self.channels[i].pause()
