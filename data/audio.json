@@ -1,0 +1,610 @@
+{
+  "base_volume": {
+    "bgm": 0.36,
+    "ambience": 0.27,
+    "sfx": 0.58,
+    "voice": 0.24
+  },
+  "tracks": {
+    "BGM_01_title": {
+      "path": "assets/sounds/00-shared/BGM_01_title.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "BGM_04_ch2_past": {
+      "path": "assets/sounds/00-shared/BGM_04_ch2_past.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "BGM_05_ch2_present": {
+      "path": "assets/sounds/00-shared/BGM_05_ch2_present.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "BGM_06_ch2_future": {
+      "path": "assets/sounds/00-shared/BGM_06_ch2_future.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "SFX_ch1_mirror_glitch": {
+      "path": "assets/sounds/00-shared/SFX_ch1_mirror_glitch.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ch2_rubbing": {
+      "path": "assets/sounds/00-shared/SFX_ch2_rubbing.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ui_back": {
+      "path": "assets/sounds/00-shared/SFX_ui_back.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ui_book_page": {
+      "path": "assets/sounds/00-shared/SFX_ui_book_page.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ui_dialogue_next": {
+      "path": "assets/sounds/00-shared/SFX_ui_dialogue_next.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ui_invalid": {
+      "path": "assets/sounds/00-shared/SFX_ui_invalid.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ui_item_get": {
+      "path": "assets/sounds/00-shared/SFX_ui_item_get.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ui_puzzle_clear": {
+      "path": "assets/sounds/00-shared/SFX_ui_puzzle_clear.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ui_save": {
+      "path": "assets/sounds/00-shared/SFX_ui_save.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ui_select": {
+      "path": "assets/sounds/00-shared/SFX_ui_select.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_world_cabinet_open": {
+      "path": "assets/sounds/00-shared/SFX_world_cabinet_open.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_world_chapter_bridge": {
+      "path": "assets/sounds/00-shared/SFX_world_chapter_bridge.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_world_door_locked": {
+      "path": "assets/sounds/00-shared/SFX_world_door_locked.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_world_door_open": {
+      "path": "assets/sounds/00-shared/SFX_world_door_open.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_world_rift": {
+      "path": "assets/sounds/00-shared/SFX_world_rift.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_world_step_a": {
+      "path": "assets/sounds/00-shared/SFX_world_step_a.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_world_step_b": {
+      "path": "assets/sounds/00-shared/SFX_world_step_b.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "BGM_02_ch1_ward": {
+      "path": "assets/sounds/01-chapter-one/BGM_02_ch1_ward.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "SFX_ch1_room_tone": {
+      "path": "assets/sounds/01-chapter-one/SFX_ch1_room_tone.mp3",
+      "category": "ambience",
+      "loop": true,
+      "available": true
+    },
+    "BGM_03_ch2_corridor": {
+      "path": "assets/sounds/02-chapter-two/BGM_03_ch2_corridor.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "BGM_19_egg_retro": {
+      "path": "assets/sounds/02-chapter-two/BGM_19_egg_retro.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "BGM_22_egg_basketball": {
+      "path": "assets/sounds/02-chapter-two/BGM_22_egg_basketball.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "SFX_basket_achievement": {
+      "path": "assets/sounds/02-chapter-two/SFX_basket_achievement.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_basket_block": {
+      "path": "assets/sounds/02-chapter-two/SFX_basket_block.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_basket_bounce": {
+      "path": "assets/sounds/02-chapter-two/SFX_basket_bounce.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_basket_intro_james": {
+      "path": "assets/sounds/02-chapter-two/SFX_basket_intro_james.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_basket_intro_jordan": {
+      "path": "assets/sounds/02-chapter-two/SFX_basket_intro_jordan.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_basket_intro_kobe": {
+      "path": "assets/sounds/02-chapter-two/SFX_basket_intro_kobe.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_basket_miss": {
+      "path": "assets/sounds/02-chapter-two/SFX_basket_miss.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_basket_round_loss": {
+      "path": "assets/sounds/02-chapter-two/SFX_basket_round_loss.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_basket_round_win": {
+      "path": "assets/sounds/02-chapter-two/SFX_basket_round_win.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_basket_score": {
+      "path": "assets/sounds/02-chapter-two/SFX_basket_score.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_basket_shot": {
+      "path": "assets/sounds/02-chapter-two/SFX_basket_shot.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_basket_squeak": {
+      "path": "assets/sounds/02-chapter-two/SFX_basket_squeak.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_basket_steal": {
+      "path": "assets/sounds/02-chapter-two/SFX_basket_steal.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_basket_whistle": {
+      "path": "assets/sounds/02-chapter-two/SFX_basket_whistle.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ch2_electric_panel": {
+      "path": "assets/sounds/02-chapter-two/SFX_ch2_electric_panel.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ch2_time_capsule": {
+      "path": "assets/sounds/02-chapter-two/SFX_ch2_time_capsule.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_nailong_achievement": {
+      "path": "assets/sounds/02-chapter-two/SFX_nailong_achievement.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_retro_achievement": {
+      "path": "assets/sounds/02-chapter-two/SFX_retro_achievement.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_retro_pickup": {
+      "path": "assets/sounds/02-chapter-two/SFX_retro_pickup.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_retro_secret_door": {
+      "path": "assets/sounds/02-chapter-two/SFX_retro_secret_door.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "BGM_07_ch3_bridge": {
+      "path": "assets/sounds/03-chapter-three/BGM_07_ch3_bridge.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "BGM_08_ch3_split": {
+      "path": "assets/sounds/03-chapter-three/BGM_08_ch3_split.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "BGM_09_ch3_count": {
+      "path": "assets/sounds/03-chapter-three/BGM_09_ch3_count.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "BGM_20_egg_67_race": {
+      "path": "assets/sounds/03-chapter-three/BGM_20_egg_67_race.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "BGM_21_egg_water": {
+      "path": "assets/sounds/03-chapter-three/BGM_21_egg_water.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "SFX_67_countdown": {
+      "path": "assets/sounds/03-chapter-three/SFX_67_countdown.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_67_go": {
+      "path": "assets/sounds/03-chapter-three/SFX_67_go.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_67_key_6": {
+      "path": "assets/sounds/03-chapter-three/SFX_67_key_6.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_67_key_7": {
+      "path": "assets/sounds/03-chapter-three/SFX_67_key_7.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_67_penalty": {
+      "path": "assets/sounds/03-chapter-three/SFX_67_penalty.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_67_result_retry": {
+      "path": "assets/sounds/03-chapter-three/SFX_67_result_retry.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_67_result_win": {
+      "path": "assets/sounds/03-chapter-three/SFX_67_result_win.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_67_rival_arrival": {
+      "path": "assets/sounds/03-chapter-three/SFX_67_rival_arrival.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ch3_bad_ending": {
+      "path": "assets/sounds/03-chapter-three/SFX_ch3_bad_ending.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ch3_count_turn": {
+      "path": "assets/sounds/03-chapter-three/SFX_ch3_count_turn.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ch3_d2_machine": {
+      "path": "assets/sounds/03-chapter-three/SFX_ch3_d2_machine.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ch3_drain_chain": {
+      "path": "assets/sounds/03-chapter-three/SFX_ch3_drain_chain.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ch3_drain_empty": {
+      "path": "assets/sounds/03-chapter-three/SFX_ch3_drain_empty.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ch3_handle_fit": {
+      "path": "assets/sounds/03-chapter-three/SFX_ch3_handle_fit.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ch3_power_ready": {
+      "path": "assets/sounds/03-chapter-three/SFX_ch3_power_ready.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ch3_tap_water": {
+      "path": "assets/sounds/03-chapter-three/SFX_ch3_tap_water.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ch3_timer_critical": {
+      "path": "assets/sounds/03-chapter-three/SFX_ch3_timer_critical.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ch3_timer_tick": {
+      "path": "assets/sounds/03-chapter-three/SFX_ch3_timer_tick.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_ch3_ventilator": {
+      "path": "assets/sounds/03-chapter-three/SFX_ch3_ventilator.mp3",
+      "category": "ambience",
+      "loop": true,
+      "available": true
+    },
+    "SFX_water_captain_arrival": {
+      "path": "assets/sounds/03-chapter-three/SFX_water_captain_arrival.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_water_filter": {
+      "path": "assets/sounds/03-chapter-three/SFX_water_filter.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_water_launch_sting": {
+      "path": "assets/sounds/03-chapter-three/SFX_water_launch_sting.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_water_ocean": {
+      "path": "assets/sounds/03-chapter-three/SFX_water_ocean.mp3",
+      "category": "ambience",
+      "loop": true,
+      "available": true
+    },
+    "SFX_water_surge": {
+      "path": "assets/sounds/03-chapter-three/SFX_water_surge.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "BGM_10_c4_lab": {
+      "path": "assets/sounds/04-chapter-four/BGM_10_c4_lab.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "BGM_11_c4_day": {
+      "path": "assets/sounds/04-chapter-four/BGM_11_c4_day.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "BGM_12_c4_echo_run": {
+      "path": "assets/sounds/04-chapter-four/BGM_12_c4_echo_run.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "BGM_13_c4_return": {
+      "path": "assets/sounds/04-chapter-four/BGM_13_c4_return.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "BGM_14_c4_zero_room": {
+      "path": "assets/sounds/04-chapter-four/BGM_14_c4_zero_room.mp3",
+      "category": "bgm",
+      "loop": true,
+      "available": true
+    },
+    "BGM_15_end_tomorrow": {
+      "path": "assets/sounds/04-chapter-four/BGM_15_end_tomorrow.mp3",
+      "category": "bgm",
+      "loop": false,
+      "available": true
+    },
+    "BGM_16_end_first_day": {
+      "path": "assets/sounds/04-chapter-four/BGM_16_end_first_day.mp3",
+      "category": "bgm",
+      "loop": false,
+      "available": true
+    },
+    "BGM_17_end_101": {
+      "path": "assets/sounds/04-chapter-four/BGM_17_end_101.mp3",
+      "category": "bgm",
+      "loop": false,
+      "available": true
+    },
+    "BGM_18_end_world_zero": {
+      "path": "assets/sounds/04-chapter-four/BGM_18_end_world_zero.mp3",
+      "category": "bgm",
+      "loop": false,
+      "available": true
+    },
+    "SFX_c4_beat_tick": {
+      "path": "assets/sounds/04-chapter-four/SFX_c4_beat_tick.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_c4_beat_window": {
+      "path": "assets/sounds/04-chapter-four/SFX_c4_beat_window.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_c4_day_reset": {
+      "path": "assets/sounds/04-chapter-four/SFX_c4_day_reset.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_c4_echo_anchor": {
+      "path": "assets/sounds/04-chapter-four/SFX_c4_echo_anchor.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_c4_echo_cart": {
+      "path": "assets/sounds/04-chapter-four/SFX_c4_echo_cart.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_c4_echo_jump": {
+      "path": "assets/sounds/04-chapter-four/SFX_c4_echo_jump.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_c4_echo_land": {
+      "path": "assets/sounds/04-chapter-four/SFX_c4_echo_land.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_c4_echo_page_open": {
+      "path": "assets/sounds/04-chapter-four/SFX_c4_echo_page_open.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_c4_echo_reset": {
+      "path": "assets/sounds/04-chapter-four/SFX_c4_echo_reset.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_c4_echo_slide": {
+      "path": "assets/sounds/04-chapter-four/SFX_c4_echo_slide.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_c4_link_delivered": {
+      "path": "assets/sounds/04-chapter-four/SFX_c4_link_delivered.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_c4_reverse_water": {
+      "path": "assets/sounds/04-chapter-four/SFX_c4_reverse_water.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_c4_signal_miss": {
+      "path": "assets/sounds/04-chapter-four/SFX_c4_signal_miss.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_c4_signal_receive": {
+      "path": "assets/sounds/04-chapter-four/SFX_c4_signal_receive.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_c4_signal_send": {
+      "path": "assets/sounds/04-chapter-four/SFX_c4_signal_send.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    },
+    "SFX_c4_zero_knock": {
+      "path": "assets/sounds/04-chapter-four/SFX_c4_zero_knock.mp3",
+      "category": "sfx",
+      "loop": false,
+      "available": true
+    }
+  }
+}

@@ -48,6 +48,7 @@ from controllers.polygon_editor_controller import PolygonEditorController
 from ui.polygon_editor_ui import PolygonEditorUI
 from controllers.codex_controller import CodexController
 from controllers.settings_controller import SettingsController
+from managers.audio_manager import AudioManager
 from controllers.save_controller import SaveController
 from ui.demo_ending import DemoEnding
 from controllers.developer_controller import DeveloperController
@@ -427,7 +428,7 @@ def handle_exploration_click(
         open_codex(from_settings=False)
         return
     if space_hud_buttons.get("sound") and space_hud_buttons["sound"].collidepoint(position):
-        settings_controller.volume = 0 if settings_controller.volume > 0 else 50
+        settings_controller.volume = 0 if settings_controller.volume > 0 else settings_controller.last_volume
         return
 
     if hide_player_this_frame or not can_navigate_scene():
@@ -1656,6 +1657,10 @@ dialogue_controller.page_limit = story_dialogue_page_end
 terminal_rect = None
 running = True
 
+audio = AudioManager()
+audio_focused = True
+audio_minimized = False
+
 while running:
 
     dt = (
@@ -1722,6 +1727,11 @@ while running:
     basketball = interaction_controller.basketball
     basketball.update(dt)
     for event in pygame.event.get():
+        if event.type in (pygame.WINDOWFOCUSLOST, pygame.WINDOWFOCUSGAINED):
+            audio_focused = event.type == pygame.WINDOWFOCUSGAINED
+        elif event.type in (pygame.WINDOWMINIMIZED, pygame.WINDOWRESTORED, pygame.WINDOWMAXIMIZED):
+            audio_minimized = event.type == pygame.WINDOWMINIMIZED
+
         if event.type == pygame.KEYDOWN and event.key == pygame.K_F8:
             if DEVELOPER_MODE_ENABLED:
                 toggle_developer_menu()
@@ -2847,7 +2857,7 @@ while running:
                 ui_overlay = "settings"
 
             elif menu_buttons.get("sound") and menu_buttons["sound"].collidepoint(mouse_pos):
-                settings_controller.volume = 0 if settings_controller.volume > 0 else 50
+                settings_controller.volume = 0 if settings_controller.volume > 0 else settings_controller.last_volume
 
             elif menu_buttons.get("load") and menu_buttons["load"].collidepoint(mouse_pos):
                 save_controller.open_start()
@@ -3136,6 +3146,16 @@ while running:
     if developer_controller.is_open:
         developer_buttons = developer_ui.draw(screen, mouse_pos, developer_controller, game, DEBUG_COLLISION)
 
+    audio_screen = ui_screen
+    if ui_screen == UI_CODEX:
+        audio_screen = codex_controller.previous_ui_screen
+    elif ui_screen == UI_ENDING_CODEX:
+        audio_screen = ending_codex_return_screen
+    audio.set_volume(settings_controller.volume)
+    audio.sync(game, menu=audio_screen != UI_GAME,
+               basketball=basketball.match is not None, race=interaction_controller.race is not None)
+    audio.set_focus(audio_focused and not audio_minimized)
+    audio.update(dt)
     pygame.display.flip()
 
 
@@ -3143,6 +3163,8 @@ while running:
 # Quit
 # ============================================================
 
+settings_controller.save_audio()
+audio.stop_all()
 pygame.quit()
 
 sys.exit()
