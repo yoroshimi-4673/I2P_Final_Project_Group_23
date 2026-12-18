@@ -15,15 +15,33 @@ class EndingManager:
         data_dir = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share")
         self.path = Path(path) if path is not None else data_dir / "CountTo100" / "endings.json"
 
+    def entries(self):
+        return [
+            {
+                "id": ending_id,
+                "tag": info.get("tag", ""),
+                "title": info.get("title", ""),
+                "description": info.get("description", ""),
+                "art": info.get("art"),
+            }
+            for ending_id, info in ENDINGS.items()
+        ]
+
     def unlocked(self):
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
-        except FileNotFoundError:
+        except (FileNotFoundError, OSError, json.JSONDecodeError):
             return set()
         values = data.get("unlocked") if isinstance(data, dict) else None
-        if not isinstance(values, list) or any(not isinstance(value, str) for value in values):
-            raise ValueError("Invalid ending archive")
-        return set(values)
+        if not isinstance(values, list):
+            return set()
+        return {
+            value for value in values
+            if isinstance(value, str) and value in ENDINGS
+        }
+
+    def is_unlocked(self, ending_id):
+        return ending_id in self.unlocked()
 
     def unlock(self, ending_id):
         if ending_id not in ENDINGS:

@@ -62,8 +62,11 @@ class StoryDialogueBox:
         return self.fonts[size]
 
     def layout(self, line, dialogue_id, size, area):
-        mode = ("subtitle" if line.get("blackout") or line.get("background_mode") == "black"
-                else line.get("dialogue_display", "normal"))
+        mode = (
+            "subtitle"
+            if line.get("blackout") or line.get("background_mode") == "black"
+            else line.get("dialogue_display", "normal")
+        )
         if line.get("hide_dialogue_box"):
             mode = "hidden"
         scale = size[1] / self.ui.base_height
@@ -80,14 +83,16 @@ class StoryDialogueBox:
         if mode in ("embedded_frame", "embedded_text") and "dialogue_rect" in line:
             x, y, w, h = line["dialogue_rect"]
             box = pygame.Rect(tuple(round(v * scale) for v in (x, y, w, h))).clip(area)
-        # 黑屏與內嵌畫面使用各自呈現模式
-        portrait = (self.resolve_portrait(line.get("speaker", ""), dialogue_id)
-                    if mode == "normal" else None)
+
+        portrait = (
+            self.resolve_portrait(line.get("speaker", ""), dialogue_id)
+            if mode == "normal"
+            else None
+        )
         name = line.get("speaker", "")
         if name == "旁白" or mode in ("subtitle", "hidden", "embedded_text"):
             name = ""
         name_font = self.font(px(self.config["speaker_font_size"]))
-        body_font = self.font(px(self.config["body_font_size"]))
         left = box.left + px(19)
         portrait_rect = None
         if portrait:
@@ -97,11 +102,39 @@ class StoryDialogueBox:
         footer = pygame.Rect(left, box.bottom - px(48), max(1, box.right - px(19) - left), px(25))
         top = box.top + px(17)
         body_top = top + (name_font.get_height() + px(2) if name else 0)
-        body = pygame.Rect(left, body_top, footer.width,
-                           max(body_font.get_height(), footer.top - body_top - px(2)))
-        spacing = px(self.config["body_font_size"] * self.config["line_height_ratio"])
-        capacity = max(1, 1 + (body.height - body_font.get_height()) // spacing)
-        return mode, box, portrait, portrait_rect, name, name_font, body_font, body, footer, spacing, capacity
+        body_width = footer.width
+
+        base_body_size = px(self.config["body_font_size"])
+        min_body_size = max(12, px(self.config.get("min_body_font_size", 14)))
+        text = line.get("text", "")
+
+        chosen_font = self.font(base_body_size)
+        chosen_spacing = max(1, px(base_body_size * self.config["line_height_ratio"]))
+        body = pygame.Rect(
+            left,
+            body_top,
+            body_width,
+            max(chosen_font.get_height(), footer.top - body_top - px(2)),
+        )
+        capacity = max(1, 1 + (body.height - chosen_font.get_height()) // chosen_spacing)
+
+        if mode not in ("hidden", "embedded_text") and text:
+            for font_size in range(base_body_size, min_body_size - 1, -1):
+                font = self.font(font_size)
+                spacing = max(1, px(font_size * self.config["line_height_ratio"]))
+                rect = pygame.Rect(
+                    left,
+                    body_top,
+                    body_width,
+                    max(font.get_height(), footer.top - body_top - px(2)),
+                )
+                cap = max(1, 1 + (rect.height - font.get_height()) // spacing)
+                rows = wrapped_spans(text, 0, font, rect.width)
+                chosen_font, chosen_spacing, body, capacity = font, spacing, rect, cap
+                if len(rows) <= cap:
+                    break
+
+        return mode, box, portrait, portrait_rect, name, name_font, chosen_font, body, footer, chosen_spacing, capacity
 
     def page_rows(self, line, page_start, layout):
         mode, *_, font, body, footer, spacing, capacity = layout
@@ -159,7 +192,7 @@ class StoryDialogueBox:
         ready = dialogue.visible_characters >= end
         small = self.font(max(12, round(14 * scale)))
         progress = f"{dialogue.current_index + 1} / {len(dialogue.lines)}"
-        if start or end < len(text):
+        if start > 0 or end < len(text):
             progress += "  ·  分頁"
         right_edge = footer.right
         buttons = {}
