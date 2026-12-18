@@ -7,14 +7,60 @@ import pygame
 
 from managers.audio_events import ambience
 from managers.audio_routes import track_number
+from story.water_ending import water_audio
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = json.loads((ROOT / "data/audio.json").read_text(encoding="utf8"))
 TRACKS = CONFIG["tracks"]
 BGM = {int(key[4:6]): key for key in TRACKS if key.startswith("BGM_")}
 FADE = 0.3
+MENU_VOICE = "VOICE_world_zero_count"
+RESULTS = {"SFX_67_result_win", "SFX_67_result_retry", "SFX_basket_round_win", "SFX_basket_round_loss"}
+FAST = {"SFX_67_key_6", "SFX_67_key_7", "SFX_67_penalty", "SFX_basket_bounce", "SFX_basket_squeak"}
+
+
+def priority(key):
+    if not key:
+        return 0
+    if key in RESULTS or key.endswith("_achievement"):
+        return 3
+    if key in FAST and key.startswith("SFX_basket_"):
+        return 1
+    return 2
+
+
 CHANNELS = {"voice": (0,), "ambience": (1, 2, 3), "sfx": (4, 5, 6, 7)}
 ERRORS = (pygame.error, OSError, ValueError, KeyError)
+
+
+class MenuVoice:
+    """One non-blocking cue per eligible menu visit, including a silent missing-file path."""
+    def __init__(self):
+        self.elapsed = 0.0
+        self.consumed = False
+        self.pending = False
+
+    def update(self, dt, audio, *, enabled, idle, received=False):
+        if not enabled:
+            self.elapsed = 0.0
+            self.pending = self.consumed = False
+            return False
+        if audio.previewing or audio.muted or not audio.volume:
+            self.pending = False
+            self.consumed = True
+        if not idle or not audio.focused:
+            self.pending = False
+            return False
+        if self.pending and received:
+            self.pending = False
+            if audio.available(MENU_VOICE):
+                audio.play_voice(MENU_VOICE)
+        if not self.consumed:
+            self.elapsed += dt
+            if self.elapsed >= 3.6 - 1e-9:
+                self.pending = self.consumed = True
+                return True
+        return False
 
 
 class AudioManager:
@@ -27,6 +73,9 @@ class AudioManager:
         self.current = self.target = None
         self.gain = 0.0
         self.cache = {}
+        self.previewing = False
+        self.owners = {}
+        self.checked = {}
         self.ambient = {}
         self.failed = set()
         self.scene = None
@@ -74,13 +123,30 @@ class AudioManager:
             except ERRORS as exc:
                 self._disable(exc)
 
-    def sync(self, game, **context):
+    def available(self, key):
+        if key not in self.tracks or key in self.failed:
+            return False
+        if key not in self.checked:
+            try:
+                self._path(key)
+                self.checked[key] = True
+            except ERRORS:
+                self.checked[key] = False
+        return self.checked[key]
+
+    def sync(self, game, *, water_shot=None, **context):
+        if self.previewing:
+            return
         number = track_number(game, **context)
         scene = (number, game.current_space, game.current_scene)
         if self.scene is None or scene[:2] != self.scene[:2]:
             self._clear_channels()
         self.scene = scene
-        self.set_ambience([] if number in (None, 1, 20, 21, 22) else ambience(game))
+        if number == 21:
+            _, ocean = water_audio(game.current_scene, water_shot)
+            self.set_ambience(["SFX_" + ocean] if ocean else [])
+        else:
+            self.set_ambience([] if number in (None, 1, 20, 22) else ambience(game))
         self.set_bgm(BGM.get(number))
 
     def set_bgm(self, track_id):
@@ -175,9 +241,18 @@ class AudioManager:
     def play_sfx(self, cue_id):
         if self.ready and self.focused and self._level("sfx"):
             try:
-                for i in CHANNELS["sfx"]:
-                    if not self.channels[i].get_busy():
-                        return self._play(cue_id, i)
+                # Reuse rapid cues and displace lower priority feedback, never queue it.
+                slots = CHANNELS["sfx"]
+                same = next((i for i in slots if self.owners.get(i) == cue_id), None)
+                free = next((i for i in slots if not self.channels[i].get_busy()), None)
+                index = same if cue_id in FAST and same is not None else free
+                if index is None:
+                    index = min(slots, key=lambda i: priority(self.owners.get(i, "")))
+                    if priority(self.owners.get(index, "")) > priority(cue_id):
+                        return False
+                if self._play(cue_id, index):
+                    self.owners[index] = cue_id
+                    return True
             except ERRORS as exc:
                 self._disable(exc)
         return False
@@ -209,6 +284,7 @@ class AudioManager:
             self._disable(exc)
 
     def _clear_channels(self):
+        self.owners.clear()
         if self.ready:
             try:
                 for channel in self.channels:

@@ -36,6 +36,7 @@ class InteractionController:
 
         self.basketball = BasketballController(game, interaction_ui, story_manager)
         self.race = None
+        self.audio_sink = None
         self.water_preset = None
         self.race_preset = None
         self.interaction_ui = interaction_ui
@@ -91,6 +92,8 @@ class InteractionController:
         # 僅在結果轉換時發放，通知關閉後沿用原有面板堆疊。
         if race.events:
             ui.result["sound_events"] = tuple(race.events)
+            if self.audio_sink:
+                self.audio_sink(race, race.events)
             race.events.clear()
             if race.result == "player" and self.game.grant_achievement("d67_medal"):
                 ui.push_current()

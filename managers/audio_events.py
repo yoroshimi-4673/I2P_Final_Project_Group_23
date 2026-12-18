@@ -1,6 +1,8 @@
 """Read-only observations of successful operations, sampled at input/update boundaries."""
 from math import ceil
 
+from story.water_ending import SCENE as WATER, END as WATER_END
+
 from game_states import CHOICE, DIALOGUE, GAME_OVER, PARKOUR, PASSWORD, SPACE, TIMING_CALIBRATION
 from mechanisms.chapter4.timing_calibration import RECEIVE_WINDOWS, SIGNAL_DELAY
 from story.chapter4_story import B_WAKE, B_WAX, B_WOOD
@@ -47,6 +49,9 @@ class Snapshot:
         self.controls = controls
         self.save = save.mode
         self.mode, self.obj = ui.mode, ui.current_object_id
+        note = ui.notification or {}
+        self.badge = note.get("item_id") if ui.mode == "item_notification" and note.get(
+            "sound_event") == "achievement_unlocked" else None
         self.depth = len(ui.parent_stack)
         result = ui.result or {}
         self.locked = result.get("status") == "door_locked" or (
@@ -221,23 +226,73 @@ def operation(old, new, game, objects):
 
 class AudioEvents:
     """Transient comparisons only. Never serialized with a game or a save."""
-    def __init__(self, game, dialogue, ui, puzzle, save):
+    def __init__(self, game, dialogue, ui, puzzle, save, interaction=None):
+        self.interaction = interaction
+        if interaction:
+            interaction.audio_sink = interaction.basketball.audio_sink = self.capture
         self.sources = game, dialogue, ui, puzzle, save
         self.reset()
 
     def reset(self):
+        self.round_events = []
+        self.countdown = None
+        self.shot = None
+        self.awards = set()
+        self.entered_credits = False
         self.previous = None
         self.pending = []
         self.step_elapsed = 0
         self.next_step = "world_step_a"
+
+    def capture(self, owner, events):
+        # The controllers clear these lists immediately after publishing the UI tuple.
+        self.round_events.extend((owner, key.removeprefix("SFX_")) for key in events)
+
+    def egg_feedback(self, old, new):
+        controller = self.interaction
+        race = controller.race if controller else None
+        count = 3 - race.elapsed_ms // 1000 if race and race.phase == "countdown" else None
+        if count in (2, 1) and count != self.countdown:
+            self.capture(race, ["67_countdown"])
+        self.countdown = count
+        if controller and (race or controller.basketball.match):
+            return True
+        water = controller.story_manager.water if controller else None
+        shot = water.shot if new.scene == WATER and water else None
+        if shot != self.shot:
+            self.shot = shot
+            if shot and water.sound_event:
+                self.pending.append(water.sound_event)
+        if new.scene in (WATER, WATER_END):
+            return True
+        if not old:
+            return False
+
+        added = new.items - old.items
+        if "t0_nailong_badge" in added:
+            self.awards.add("t0_nailong_badge")
+        special = []
+        if "retro_pixel_found" in new.events - old.events:
+            special.append("retro_pickup")
+        if old.room == "CH2_RETRO" and new.room == "CH2_RETRO_CREDITS":
+            special.append("retro_secret_door")
+            self.entered_credits = True
+        if new.room != "CH2_RETRO_CREDITS":
+            self.entered_credits = False
+        if self.entered_credits and "ch2_first_easter_egg" in added:
+            self.awards.add("ch2_first_easter_egg")
+        if new.badge in self.awards:
+            self.awards.remove(new.badge)
+            special.append("nailong_achievement" if new.badge == "t0_nailong_badge" else "retro_achievement")
+        self.pending.extend(special)
+        return bool(special)
 
     def observe(self, screen, overlay, controls, *, interactive=True, board_error=""):
         game, _, ui, _, _ = self.sources
         old = self.previous
         new = self.previous = Snapshot(*self.sources, screen, overlay, controls)
         new.error = new.error or board_error
-        if not old or new.mode in ("basketball", "sixty_seven") or new.scene in (
-                "c3_water_ending", "water_world_end"):
+        if self.egg_feedback(old, new) or not old:
             return
         timed = list(simulation(old, new))
         self.pending.extend(timed)
@@ -261,6 +316,11 @@ class AudioEvents:
             self.next_step = "world_step_b" if self.next_step == "world_step_a" else "world_step_a"
 
     def flush(self, audio):
+        if self.interaction:
+            for owner, cue in self.round_events:
+                if owner is self.interaction.race or owner is self.interaction.basketball.match:
+                    self.pending.append(cue)
         for cue in self.pending:
-            audio.play_sfx("SFX_" + cue)
+            audio.play_sfx("SFX_" + cue.removeprefix("SFX_"))
+        self.round_events.clear()
         self.pending.clear()

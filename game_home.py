@@ -48,7 +48,8 @@ from controllers.polygon_editor_controller import PolygonEditorController
 from ui.polygon_editor_ui import PolygonEditorUI
 from controllers.codex_controller import CodexController
 from controllers.settings_controller import SettingsController
-from managers.audio_manager import AudioManager
+from managers.audio_manager import AudioManager, MenuVoice
+from ui.audio_preview import AudioPreview
 from managers.audio_events import AudioEvents
 from controllers.save_controller import SaveController
 from ui.demo_ending import DemoEnding
@@ -884,7 +885,7 @@ ending_codex_buttons = {}
 ending_codex_selection = None
 ending_codex_return_screen = None
 ending_codex_from_settings = False
-observation_menu_elapsed = 0.0
+menu_voice = MenuVoice()
 OBSERVATION_MENU_CUE = pygame.event.custom_type()
 
 ui_overlay = None  # 記錄Settings等覆蓋式介面
@@ -1682,8 +1683,29 @@ def observe_audio(interactive):
                     board_error=story_manager.chapter4.board_error)
 
 
-effects = AudioEvents(game, dialogue_controller, interaction_ui, puzzle_controller, save_controller)
+def preview_allowed():
+    return (DEVELOPER_MODE_ENABLED and not game.demo_mode and not interaction_controller.race
+            and not interaction_controller.basketball.match and not story_manager.water
+            and game.game_state not in (PARKOUR, COUNTING, TIMING_CALIBRATION, ZERO_SILENCE))
+
+
+def preview_entry(buttons, rect):
+    buttons["audio_preview"] = rect
+    game_ui.draw_button(screen, "音訊測試", rect, hovered=rect.collidepoint(mouse_pos))
+
+
+def open_preview():
+    if preview_allowed():
+        effects.reset()
+        preview.open()
+        menu_voice.update(0, audio, enabled=ui_screen == UI_MENU, idle=False)
+
+
+effects = AudioEvents(game, dialogue_controller, interaction_ui, puzzle_controller, save_controller,
+                      interaction_controller)
 audio = AudioManager()
+preview = AudioPreview(audio, game_ui)
+preview_allowed_on_open = False
 audio_focused = True
 audio_minimized = False
 
@@ -1700,6 +1722,7 @@ while running:
 
     click_pos = None
     audio_moved = False
+    menu_voice_event = False
     if ui_screen != UI_GAME or game.game_state not in (SPACE, DIALOGUE):
         terminal_rect = None
 
@@ -1764,8 +1787,18 @@ while running:
         elif event.type in (pygame.WINDOWMINIMIZED, pygame.WINDOWRESTORED, pygame.WINDOWMAXIMIZED):
             audio_minimized = event.type == pygame.WINDOWMINIMIZED
 
+        if event.type == OBSERVATION_MENU_CUE:
+            menu_voice_event = True
+            continue
+        if preview.active and event.type not in (pygame.QUIT, pygame.VIDEORESIZE):
+            audio.set_focus(audio_focused and not audio_minimized)
+            preview.event(event)
+            if not preview.active:
+                effects.reset()
+            continue
         if event.type == pygame.KEYDOWN and event.key == pygame.K_F8:
             if DEVELOPER_MODE_ENABLED:
+                preview_allowed_on_open = preview_allowed()
                 toggle_developer_menu()
                 click_pos = None
                 interact_pressed = False
@@ -1776,7 +1809,10 @@ while running:
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 for control, rect in developer_buttons.items():
                     if rect.collidepoint(event.pos):
-                        apply_developer_preset(developer_controller.handle_click(control))
+                        if control == "audio_preview":
+                            open_preview()
+                        else:
+                            apply_developer_preset(developer_controller.handle_click(control))
                         break
             if not developer_controller.is_open:
                 ui_overlay = None
@@ -2226,6 +2262,11 @@ while running:
     # ========================================================
     # Update
     # ========================================================
+    if preview.active:
+        audio.update(dt)
+        preview.draw(screen, mouse_pos)
+        pygame.display.flip()
+        continue
     observe_audio(audio_input)
 
     if ui_screen == UI_GAME and game.current_scene == "demo_end" and ui_overlay is None:
@@ -2253,13 +2294,6 @@ while running:
     else:
         flicker_elapsed = None
     update_timing_frame(dt)
-    if ui_screen == UI_MENU and "world_zero" in game.unlocked_endings:
-        if ui_overlay is None and observation_menu_elapsed < 4.0:
-            observation_menu_elapsed += dt
-            if observation_menu_elapsed >= 4.0:
-                pygame.event.post(pygame.event.Event(OBSERVATION_MENU_CUE))  # 留給正式數數音效接入
-    else:
-        observation_menu_elapsed = 0.0
     update_final_frame(dt)
     if ui_screen == UI_GAME and ui_overlay is None:
         if game.game_state == PARKOUR and parkour_focused:
@@ -2317,11 +2351,19 @@ while running:
         if last_player_space == WARD and game.current_space is None:
             last_player_space = None  # 離開本輪後清除出生點快取
         vp_surface = game_ui.get_space_viewport_surface(screen)
+        staging_egg = (interaction_controller.race_preset or basketball.preset
+                       or interaction_controller.water_preset)
         hide_player_this_frame = place_player_on_space_change(
             game.current_space, last_player_space, map_manager, player,
             vp_surface, interaction_controller, pressed_keys,
         )
         if hide_player_this_frame:
+            if staging_egg:
+                # Presets simulate earlier rounds during placement. Discard their historical events.
+                effects.reset()
+                effects.shot = getattr(story_manager.water, "shot", None)
+                if interaction_controller.race and interaction_controller.race.phase == "countdown":
+                    effects.countdown = 3
             if last_player_space is not None:
                 game.complete_event("tutorial_closed")
             last_player_space = game.current_space  # 記錄已放置角色的目前空間
@@ -2372,6 +2414,9 @@ while running:
                 selected_chapter=gm_selected_chapter
             )
         )
+
+        if DEVELOPER_MODE_ENABLED and not game.demo_mode:
+            preview_entry(gm_skip_buttons, game_ui.scale_rect(screen, dict(x=575, y=54, width=148, height=42)))
 
     # ========================================================
     # Render Game
@@ -2929,7 +2974,9 @@ while running:
 
         elif ui_screen == UI_GM_SKIP:
 
-            if gm_skip_buttons.get("back") and gm_skip_buttons["back"].collidepoint(mouse_pos):
+            if "audio_preview" in gm_skip_buttons and gm_skip_buttons["audio_preview"].collidepoint(mouse_pos):
+                open_preview()
+            elif gm_skip_buttons.get("back") and gm_skip_buttons["back"].collidepoint(mouse_pos):
                 ui_screen = UI_MENU
             else:
                 for ch, tab_rect in gm_skip_buttons.get("chapters", {}).items():
@@ -3184,6 +3231,13 @@ while running:
     if developer_controller.is_open:
         developer_buttons = developer_ui.draw(screen, mouse_pos, developer_controller, game, DEBUG_COLLISION)
 
+        if preview_allowed_on_open and preview_allowed():
+            preview_entry(developer_buttons, game_ui.scale_rect(screen, dict(x=486, y=21, width=153, height=40)))
+
+    if preview.active:
+        preview.draw(screen, mouse_pos)
+        pygame.display.flip()
+        continue
     observe_audio(click_pos is not None)
     audio_screen = ui_screen
     if ui_screen == UI_CODEX:
@@ -3191,9 +3245,12 @@ while running:
     elif ui_screen == UI_ENDING_CODEX:
         audio_screen = ending_codex_return_screen
     audio.set_volume(settings_controller.volume)
-    audio.sync(game, menu=audio_screen != UI_GAME,
+    audio.sync(game, menu=audio_screen != UI_GAME, water_shot=effects.shot,
                basketball=basketball.match is not None, race=interaction_controller.race is not None)
     audio.set_focus(audio_focused and not audio_minimized)
+    if menu_voice.update(dt, audio, enabled=ui_screen == UI_MENU and "world_zero" in game.unlocked_endings,
+                         idle=ui_overlay is None and not developer_controller.is_open, received=menu_voice_event):
+        pygame.event.post(pygame.event.Event(OBSERVATION_MENU_CUE))
     audio.update(dt)
     effects.walk(dt, audio_moved and audio.focused and can_navigate_scene())
     effects.flush(audio)
