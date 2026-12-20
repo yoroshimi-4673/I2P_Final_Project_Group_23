@@ -120,24 +120,6 @@ class SettingsController:
 
 
         if settings_buttons[
-            "800"
-        ].collidepoint(
-            mouse_pos
-        ):
-
-            return "resolution_800"
-
-
-        if settings_buttons[
-            "1024"
-        ].collidepoint(
-            mouse_pos
-        ):
-
-            return "resolution_1024"
-
-
-        if settings_buttons[
             "codex"
         ].collidepoint(
             mouse_pos

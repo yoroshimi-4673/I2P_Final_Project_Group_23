@@ -1230,18 +1230,24 @@ class Chapter2FlowTests(unittest.TestCase):
         self.assertTrue(set(items) <= set(self.game.inventory))
         self.assertTrue(self.game.has_event("scene_12_entered_once"))
 
-    def test_resize_quantizes_to_four_by_three(self):
-        resize = home_function("get_4_3_window_size", {})
-        for requested, expected in (
-            ((1200, 600), (1200, 900)), ((800, 900), (1200, 900)),
-            ((1024, 768), (1024, 768)), ((800, 600), (800, 600)),
-            ((301, 195), (640, 480)),
-        ):
-            with self.subTest(requested=requested):
-                self.assertEqual(resize(*requested), expected)
-        for width, height in ((1001, 768), (835, 704), (1432, 477)):
-            corrected = resize(width, height)
-            self.assertEqual(corrected[0] * 3, corrected[1] * 4)
+    def test_fixed_window_ignores_requested_sizes(self):
+        fixed = (800, 600)
+        surface = pygame.Surface(fixed)
+        display = Mock()
+        display.get_window_size.return_value = fixed
+        guard = home_function("ensure_fixed_window", {
+            "pygame": types.SimpleNamespace(display=display), "screen": surface, "FIXED_WINDOW_SIZE": fixed,
+        })
+        for size in ((1200, 600), (800, 900), (1024, 768), fixed, (301, 195),
+                     (1001, 768), (835, 704), (1432, 477)):
+            display.get_window_size.return_value = size
+            display.set_mode.reset_mock()
+            display.set_mode.return_value = surface
+            guard()
+            if size == fixed:
+                display.set_mode.assert_not_called()
+            else:
+                display.set_mode.assert_called_once_with(fixed)
 
     def test_dialogue_background_can_hide_player_without_hiding_space(self):
         player = Mock(rect=pygame.Rect(32, 48, 20, 20))

@@ -151,25 +151,17 @@ codex_data = load_json(
 # Pygame Window
 # ============================================================
 
-screen_width = (
-    ui_layout[
-        "base_resolution"
-    ]["width"]
-)
+base_resolution = ui_layout["base_resolution"]
+FIXED_WINDOW_SIZE = (base_resolution["width"], base_resolution["height"])
+screen = pygame.display.set_mode(FIXED_WINDOW_SIZE)
 
-screen_height = (
-    ui_layout[
-        "base_resolution"
-    ]["height"]
-)
 
-screen = pygame.display.set_mode(
-    (
-        screen_width,
-        screen_height
-    ),
-    pygame.RESIZABLE
-)
+def ensure_fixed_window():
+    """忽略過期的事件尺寸，只有原生視窗或畫布確實偏離才重建。"""
+    global screen
+    if screen.get_size() != FIXED_WINDOW_SIZE or pygame.display.get_window_size() != FIXED_WINDOW_SIZE:
+        screen = pygame.display.set_mode(FIXED_WINDOW_SIZE)
+
 
 pygame.display.set_caption(
     "數到100"
@@ -1262,14 +1254,6 @@ def handle_timing_click(buttons, position):
     return False
 
 
-def get_4_3_window_size(width, height, previous_size=(800, 600)):
-    """依變化較大的邊選擇四比三視窗尺寸。"""
-    old_width, old_height = previous_size
-    width_drives = abs(width - old_width) * 3 >= abs(height - old_height) * 4
-    units = max(160, round(width / 4 if width_drives else height / 3))  # 保留最小視窗與整數比例
-    return units * 4, units * 3
-
-
 def scale_player_for_window(old_viewport_size, new_viewport_size, *, has_position):
     # 速度與角色碰撞尺寸皆依畫布縮放
     player.speed = player.base_speed * game_ui.get_exploration_scale(new_viewport_size[0])
@@ -1277,59 +1261,28 @@ def scale_player_for_window(old_viewport_size, new_viewport_size, *, has_positio
         player.resize_for_surface(old_viewport_size, new_viewport_size)
 
 
-def resize_game_window(width, height):
-    global screen, screen_width, screen_height
-    old_size = (screen_width, screen_height)
-    old_viewport = game_ui.get_space_viewport_rect_for_size(old_size).size
-    size = get_4_3_window_size(width, height, old_size)
-    if pygame.display.get_window_size() != size or screen.get_size() != size:
-        screen = pygame.display.set_mode(size, pygame.RESIZABLE)  # 只修正尚未符合比例的視窗
-    new_viewport = game_ui.get_space_viewport_rect(screen).size
-    has_map_position = game.current_space is not None and last_player_space == game.current_space
-    scale_player_for_window(old_viewport, new_viewport, has_position=has_map_position)
-    if has_map_position and old_viewport != new_viewport:
-        map_manager.correct_resized_player(
-            player, game.current_space, game_ui.get_space_viewport_surface(screen), old_viewport[0],
-        )
-    screen_width, screen_height = size
-    if old_size != size:
-        navigation_controller.cancel()  # 清除縮放前的滑鼠導航座標
-
-
 def restore_loaded_session(session):
-    global screen, screen_width, screen_height
     global ui_screen, ui_overlay, last_player_space, last_gameplay_frame, gm_trial_mode
 
     gm_trial_mode = False  # 正式存檔讀取後結束試玩狀態
     reset_gameplay_ui()
     story_manager.reset_story_state()
     dialogue_controller.start(None, [])
-    size = session.get("screen_size")
-    if size:
-        corrected_size = get_4_3_window_size(*size)
-        if pygame.display.get_window_size() != corrected_size or screen.get_size() != corrected_size:
-            screen = pygame.display.set_mode(corrected_size, pygame.RESIZABLE)
-        screen_width, screen_height = corrected_size
-
-    # 缺少畫布尺寸時沿用舊版配置推導
-    saved_viewport = session.get("player_viewport_size")
-    if saved_viewport is None:
-        saved_viewport = (
-            game_ui.get_legacy_space_viewport_size(size)
-            if size else (game_ui.base_width, game_ui.base_height)  # 無視窗紀錄的早期存檔使用全畫面
-        )
-    has_map_position = session["has_player_position"] and game.current_space is not None
+    # 視窗尺寸只用於辨識舊座標系。非地圖存檔可能仍留有上一間房的角色資料。
+    has_map_position = (session["has_player_position"] and game.current_space is not None
+                        and map_manager.player_layouts.get(game.current_space) is not None
+                        and game.game_state in (SPACE, DIALOGUE, PASSWORD))
     if has_map_position:
-        player.set_geometry_size(player.rect.size)  # 以讀入的碰撞尺寸重設縮放精度
-    scale_player_for_window(
-        tuple(saved_viewport), game_ui.get_space_viewport_rect(screen).size,
-        has_position=has_map_position,
-    )
-    if has_map_position and game.current_space.startswith(("CH2_RETRO", "C4_", "E2_", "E3_", "E4_")):
-        map_manager.restore_player_size(player, game.current_space, game_ui.get_space_viewport_surface(screen))
-    elif has_map_position and player.pixel_style:
-        player.set_pixel_style(False)
-    last_player_space = game.current_space if session["has_player_position"] else None
+        saved_viewport = session.get("player_viewport_size")
+        if not saved_viewport:
+            size = session.get("screen_size")
+            saved_viewport = (game_ui.get_legacy_space_viewport_size(size) if size
+                              else (game_ui.base_width, game_ui.base_height))
+        viewport = game_ui.get_space_viewport_surface(screen)
+        player.set_geometry_size(player.rect.size)
+        scale_player_for_window(tuple(saved_viewport), viewport.get_size(), has_position=True)
+        map_manager.restore_saved_player(player, game.current_space, viewport, saved_viewport[0])
+    last_player_space = game.current_space if has_map_position else None
     last_gameplay_frame = None
 
     if game.current_scene in ROUTE_A_SCENES | ROUTE_B_SCENES | ROUTE_C_SCENES and story_manager.chapter4.restore(session.get("dialogue")):
@@ -1787,10 +1740,18 @@ while running:
         elif event.type in (pygame.WINDOWMINIMIZED, pygame.WINDOWRESTORED, pygame.WINDOWMAXIMIZED):
             audio_minimized = event.type == pygame.WINDOWMINIMIZED
 
+        # 在試聽、開發者選單及競賽取得輸入前處理系統尺寸通知。
+        if event.type in (pygame.VIDEORESIZE, pygame.WINDOWRESIZED, pygame.WINDOWSIZECHANGED,
+                          pygame.WINDOWMAXIMIZED, pygame.WINDOWRESTORED):
+            if not audio_minimized:
+                ensure_fixed_window()
+            if event.type not in (pygame.WINDOWMAXIMIZED, pygame.WINDOWRESTORED):
+                continue
+
         if event.type == OBSERVATION_MENU_CUE:
             menu_voice_event = True
             continue
-        if preview.active and event.type not in (pygame.QUIT, pygame.VIDEORESIZE):
+        if preview.active and event.type != pygame.QUIT:
             audio.set_focus(audio_focused and not audio_minimized)
             preview.event(event)
             if not preview.active:
@@ -1803,7 +1764,7 @@ while running:
                 click_pos = None
                 interact_pressed = False
             continue
-        if developer_controller.is_open and event.type not in (pygame.QUIT, pygame.VIDEORESIZE):
+        if developer_controller.is_open and event.type != pygame.QUIT:
             if event.type == pygame.KEYDOWN:
                 apply_developer_preset(developer_controller.handle_navigation(MENU_NAVIGATION_KEYS.get(event.key)))
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -1818,12 +1779,12 @@ while running:
                 ui_overlay = None
             continue
 
-        # 比賽獨占輸入，保留縮放、關閉與開發者切換。
-        if basketball.match and event.type not in (pygame.QUIT, pygame.VIDEORESIZE):
+        # 比賽獨占輸入，保留關閉與開發者切換。
+        if basketball.match and event.type != pygame.QUIT:
             pressed_keys.clear()
             basketball.event(event, interaction_controller.last_buttons)
             continue
-        if interaction_controller.race is not None and event.type not in (pygame.QUIT, pygame.VIDEORESIZE):
+        if interaction_controller.race is not None and event.type != pygame.QUIT:
             if event.type in (pygame.KEYDOWN, pygame.KEYUP):
                 interaction_controller.handle_key(event)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -1846,15 +1807,6 @@ while running:
         if event.type == pygame.QUIT:
 
             running = False
-
-
-        # ====================================================
-        # Resize
-        # ====================================================
-
-        elif event.type == pygame.VIDEORESIZE:
-
-            resize_game_window(event.w, event.h)  # 拖曳縮放與設定按鈕共用入口
 
 
         # ====================================================
@@ -2874,15 +2826,7 @@ while running:
                 )
             )
 
-            if result == "resolution_800":
-
-                resize_game_window(800, 600)  # 套用四比三標準預設解析度
-
-            elif result == "resolution_1024":
-
-                resize_game_window(1024, 768)  # 套用四比三較大預設解析度
-
-            elif result == "open_codex":
+            if result == "open_codex":
 
                 ending_codex_selection = None
                 ending_codex_return_screen = ui_screen

@@ -16,7 +16,7 @@ class ViewportCoordinateTests(unittest.TestCase):
         pygame.font.init()
         pygame.display.init()
         self.addCleanup(pygame.quit)
-        self.screen = pygame.display.set_mode((800, 600), pygame.RESIZABLE)
+        self.screen = pygame.display.set_mode((800, 600))
         layout = load_data("ui_layout")
         self.game_ui = GameUI(layout, load_data("levels"), load_data("objects"))
         self.game = GameManager()
@@ -30,11 +30,22 @@ class ViewportCoordinateTests(unittest.TestCase):
             "game": self.game, "game_ui": self.game_ui, "map_manager": self.maps, "player": self.player,
             "last_player_space": "A", "navigation_controller": self.navigation,
             "reset_gameplay_ui": Mock(), "story_manager": Mock(), "dialogue_controller": Mock(),
-            "DIALOGUE": DIALOGUE, "CHOICE": CHOICE, "SPACE": SPACE, "UI_GAME": "game",
+            "PASSWORD": PASSWORD, "DIALOGUE": DIALOGUE, "CHOICE": CHOICE, "SPACE": SPACE, "UI_GAME": "game",
         }
-        for name in ("get_4_3_window_size", "scale_player_for_window", "resize_game_window",
+        for name in ("scale_player_for_window",
                      "restore_loaded_session"):
             home_function(name, self.state)
+
+    def change_surface(self, width, height):
+        # 離屏幾何測試，不改變遊戲視窗。
+        ui = self.game_ui
+        old = ui.get_space_viewport_rect(self.state["screen"]).size
+        self.state["screen"] = pygame.Surface((width, height))
+        viewport = ui.get_space_viewport_surface(self.state["screen"])
+        placed = self.game.current_space is not None
+        self.state["scale_player_for_window"](old, viewport.get_size(), has_position=placed)
+        if placed and old != viewport.get_size():
+            self.maps.correct_resized_player(self.player, self.game.current_space, viewport, old[0])
 
     def test_exact_centered_subsurface_sidebar_and_coordinate_round_trips(self):
         ui = self.game_ui
@@ -81,7 +92,7 @@ class ViewportCoordinateTests(unittest.TestCase):
         start = ui.get_space_viewport_rect(self.screen).size
         for size in self.SIZES * 3 + ((800, 600),):
             with self.subTest(size=size):
-                self.state["resize_game_window"](*size)
+                self.change_surface(*size)
                 viewport = ui.get_space_viewport_surface(self.state["screen"])
                 runtime = self.maps.build_space_runtime_data("A", viewport)
                 ratio = viewport.get_width() / start[0]
@@ -95,12 +106,13 @@ class ViewportCoordinateTests(unittest.TestCase):
                 ))
                 self.assertTrue(viewport.get_rect().contains(player.get_collision_rect()))
         self.assertEqual(player.rect, original)
-        self.navigation.cancel.assert_called()
+        self.navigation.cancel.assert_not_called()
+        self.assertEqual(pygame.display.get_window_size(), (800, 600))
 
     def test_wasd_uses_same_map_distance_at_each_resolution(self):
         for size in self.SIZES:
             with self.subTest(size=size):
-                self.state["resize_game_window"](*size)
+                self.change_surface(*size)
                 viewport = self.game_ui.get_space_viewport_surface(self.state["screen"])
                 self.maps.place_player(self.player, "A", viewport)
                 runtime = self.maps.build_space_runtime_data("A", viewport)
@@ -124,23 +136,23 @@ class ViewportCoordinateTests(unittest.TestCase):
 
         assert_walkable()
         for _ in range(4):
-            self.state["resize_game_window"](640, 480)
+            self.change_surface(640, 480)
             assert_walkable()
-            self.state["resize_game_window"](800, 600)
+            self.change_surface(800, 600)
             assert_walkable()
             self.assertEqual(player.rect.center, (44, 306))
 
     def test_resize_in_exploration_dialogue_and_password_and_without_map(self):
         self.game.game_state = DIALOGUE
         original = self.player.rect.copy()
-        self.state["resize_game_window"](1600, 1200)
+        self.change_surface(1600, 1200)
         self.assertEqual(self.player.rect.center, (original.centerx * 2, original.centery * 2))
         self.game.game_state = PASSWORD
-        self.state["resize_game_window"](800, 600)
+        self.change_surface(800, 600)
         self.assertEqual(self.player.rect, original)
         self.game.current_space = None
         self.game.game_state = CHOICE
-        self.state["resize_game_window"](1600, 1200)
+        self.change_surface(1600, 1200)
         self.assertEqual(self.player.rect, original)
 
     def test_sessionless_full_screen_save_uses_base_dimensions(self):

@@ -2413,8 +2413,9 @@ class GameUI:
             screen_width - 40
         )
 
+        has_save_row = allow_save or trial_mode or allow_load
         modal_height = min(
-            485,
+            320 if has_save_row else 262,
             screen_height - 36
         )
 
@@ -2544,110 +2545,28 @@ class GameUI:
             30
         )
 
-        resolution_surface = (
-            self.font_ui.render(
-                (
-                    f"視窗大小："
-                    f"{screen_width} × {screen_height}"
-                ),
-                True,
-                (245, 245, 245)
-            )
-        )
+        left, right = modal_rect.left + 40, modal_rect.centerx + 10
+        width = modal_rect.width // 2 - 50
 
-        screen.blit(
-            resolution_surface,
-            (
-                modal_rect.x + 35,
-                modal_rect.y + 138
-            )
-        )
+        def option(key, label, x, y):
+            rect = pygame.Rect(x, modal_rect.top + y, width, 38)
+            buttons[key] = rect
+            self.draw_button(screen, label, rect, rect.collidepoint(mouse_pos))
 
-        buttons["800"] = pygame.Rect(
-            modal_rect.x + 280,
-            modal_rect.y + 133,
-            65,
-            32
-        )
-
-        buttons["1024"] = pygame.Rect(
-            modal_rect.x + 355,
-            modal_rect.y + 133,
-            70,
-            32
-        )
-
-        self.draw_button(
-            screen,
-            "800",
-            buttons["800"],
-            buttons["800"].collidepoint(
-                mouse_pos
-            )
-        )
-
-        self.draw_button(
-            screen,
-            "1024",
-            buttons["1024"],
-            buttons["1024"].collidepoint(
-                mouse_pos
-            )
-        )
-        buttons["tutorial"] = pygame.Rect(
-            modal_rect.x + 35,
-            modal_rect.y + 188,
-            130,
-            36
-        )
-
-        self.draw_button(
-            screen,
-            "新手教學",
-            buttons["tutorial"],
-            buttons["tutorial"].collidepoint(
-                mouse_pos
-            )
-        )
+        option("tutorial", "新手教學", left, 131)
+        option("codex", "結局圖鑑", right, 131)
+        middle = modal_rect.centerx - width // 2
         if allow_save:
-            buttons["save"] = pygame.Rect(modal_rect.x + 35, modal_rect.y + 242, 110, 35)
-            self.draw_button(screen, "存檔", buttons["save"], buttons["save"].collidepoint(mouse_pos))
+            option("save", "存檔", left if allow_load else middle, 186)
         elif trial_mode:
             notice = self.font_small.render("試玩模式不支援正式存檔", True, (239, 219, 164))
-            screen.blit(notice, (modal_rect.x + 35, modal_rect.y + 249))
+            center = left + width // 2 if allow_load else modal_rect.centerx
+            screen.blit(notice, notice.get_rect(center=(center, modal_rect.top + 205)))
         if allow_load:
-            buttons["load"] = pygame.Rect(modal_rect.right - 155, modal_rect.y + 242, 120, 35)
-            self.draw_button(screen, "讀取存檔", buttons["load"], buttons["load"].collidepoint(mouse_pos))
+            option("load", "讀取存檔", right if allow_save or trial_mode else middle, 186)
 
-        buttons["codex"] = pygame.Rect(
-            modal_rect.x + 35,
-            modal_rect.y + 295,
-            130,
-            36
-        )
-
-        self.draw_button(
-            screen,
-            "結局圖鑑",
-            buttons["codex"],
-            buttons["codex"].collidepoint(
-                mouse_pos
-            )
-        )
-
-        buttons["menu"] = pygame.Rect(
-            modal_rect.x + 45,
-            modal_rect.bottom - 66,
-            150,
-            38
-        )
-
-        buttons["close"] = pygame.Rect(
-            modal_rect.right - 195,
-            modal_rect.bottom - 66,
-            150,
-            38
-        )
+        buttons["menu"] = pygame.Rect(left, modal_rect.bottom - 70, width, 38)
+        buttons["close"] = pygame.Rect(right, modal_rect.bottom - 70, width, 38)
 
         self.draw_button(
             screen,

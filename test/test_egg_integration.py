@@ -395,7 +395,7 @@ class MainLoopTests(unittest.TestCase):
         yield []
         yield [pygame.event.Event(pygame.VIDEORESIZE, w=640, h=480, size=(640, 480))]
         yield []
-        self.assertEqual(d["screen"].get_size(), SIZES[0])
+        self.assertEqual(d["screen"].get_size(), (800, 600))
         g, c, s = d["game"], d["interaction_controller"], d["story_manager"]
         self.assertEqual(len(EGGS), 24)
         expected = []

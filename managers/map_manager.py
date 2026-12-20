@@ -246,10 +246,10 @@ class MapManager:
         polygon = self.get_walkable_polygon(space_id, viewport)
         center = player.rect.center
         if player.is_footprint_walkable(center, obstacles, polygon):
-            return
+            return True
 
         # 只在像素取整可能影響的範圍找落腳點
-        radius = ceil(3 * max(1, viewport.get_width() / previous_width))
+        radius = min(12, ceil(3 * max(1, viewport.get_width() / previous_width)))
         offsets = sorted(
             ((x, y) for x in range(-radius, radius + 1) for y in range(-radius, radius + 1)
              if x * x + y * y <= radius * radius),
@@ -259,7 +259,8 @@ class MapManager:
             candidate = (center[0] + dx, center[1] + dy)
             if player.is_footprint_walkable(candidate, obstacles, polygon):
                 player.correct_resized_center(candidate)
-                return
+                return True
+        return False
 
     def get_spawn_layout(
         self,
@@ -304,7 +305,7 @@ class MapManager:
         rect = self.game_ui.scale_rect(viewport, layout)
         return int(rect.width * .75), int(rect.height * .75)
 
-    def restore_player_size(self, player, space_id, viewport):
+    def restore_player_size(self, player, space_id, viewport, previous_width=None):
         layout = self.player_layouts.get(space_id)
         if layout is None:
             return
@@ -316,13 +317,20 @@ class MapManager:
             player.set_geometry_size(size)
             player.rect.midbottom = feet
             player.position.update(player.rect.topleft)
-        obstacles = [*self.get_collision_rects(space_id, viewport).values(),
-                     *self.get_collision_polygons(space_id, viewport).values()]
-        polygon = self.get_walkable_polygon(space_id, viewport)
-        if not player.is_footprint_walkable(player.rect.center, obstacles, polygon):
-            self.correct_resized_player(player, space_id, viewport, viewport.get_width())
-            if not player.is_footprint_walkable(player.rect.center, obstacles, polygon):
-                self.place_player(player, space_id, viewport)
+        self._correct_or_spawn(player, space_id, viewport, previous_width or viewport.get_width())
+
+    def restore_saved_player(self, player, space_id, viewport, previous_width):
+        if space_id.startswith(("CH2_RETRO", "C4_", "E2_", "E3_", "E4_")):
+            self.restore_player_size(player, space_id, viewport, previous_width)
+        else:
+            player.set_pixel_style(False)
+            self._correct_or_spawn(player, space_id, viewport, previous_width)
+
+    def _correct_or_spawn(self, player, space_id, viewport, previous_width):
+        if not self.correct_resized_player(player, space_id, viewport, previous_width):
+            direction = player.direction
+            self.place_player(player, space_id, viewport)
+            player.direction = direction
 
     def get_object_entry_spawn(
         self,
