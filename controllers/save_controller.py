@@ -8,7 +8,7 @@ from managers.save_manager import VALID_SAVE_SLOTS, get_save_slot_info
 class SaveController:
     """管理選擇欄位、確認與回到遊戲的介面流程。"""
 
-    START_ACTIONS = (("new", "新遊戲"), ("load", "讀取遊戲"), ("back", "返回"))
+    START_ACTIONS = (("new", "開始新遊戲"), ("load", "讀取進度"), ("back", "返回"))
 
     def __init__(self, *, game=None, player=None, hotbar_controller=None,
                  dialogue_controller=None, story_manager=None):
@@ -172,7 +172,7 @@ class SaveController:
         if operation == "reset":
             if success and self.selected_slot == self.active_save_slot:
                 self.active_save_slot = None
-            self.message = f"SLOT {self.selected_slot} 已刪除。" if success else "無法刪除存檔，請重試。"
+            self.message = f"存檔 {self.selected_slot} 已刪除。" if success else "無法刪除存檔，請重試。"
             self.show("deleted" if success else "delete_error")
             return
         if success:
@@ -184,6 +184,8 @@ class SaveController:
             self.show("saved" if success else "error")
 
     def handle_click(self, control):
+        if control == "reset":
+            return self.handle_navigation("reset")
         if self.mode == "delete_select" and control in self.slots:
             self.focused_slot = control
             if self.delete_click_slot != control:
@@ -267,7 +269,7 @@ class SaveController:
 
     def confirmation(self):
         if self.mode == "delete_confirm_1":
-            return f"確定要刪除 SLOT {self.selected_slot} 嗎？", (("delete", "刪除"), ("cancel", "取消"))
+            return f"確定要刪除 存檔 {self.selected_slot} 嗎？", (("delete", "刪除"), ("cancel", "取消"))
         if self.mode == "delete_confirm_2":
             return "你真的確定要刪除嗎？請注意此操作無法復原。", (("delete", "確定刪除"), ("cancel", "取消"))
         if self.mode == "return":

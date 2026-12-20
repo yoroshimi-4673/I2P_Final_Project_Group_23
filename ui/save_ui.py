@@ -1,232 +1,304 @@
+"""存檔管理。只讀取欄位摘要，所有操作交由 SaveController。"""
 from datetime import datetime
+import logging
+from types import SimpleNamespace
 
 import pygame
 
+from controllers.frame_sequence import BRIDGE_BACKGROUND
+from game_states import SPACE
+from managers.ending_manager import ENDINGS
+from mechanisms.chapter3.chapter3_mechanisms import Chapter3Mechanisms
+from story import chapter4_story as ch4, final_story, water_ending
+from story.echo_story import ECHO_BACKGROUNDS
 from ui.dialogue_ui import wrap_text
+from ui.frame_renderer import FrameRenderer
+
+
+ENDING_SCENES = {
+    ch4.GOOD_END: "tomorrow", ch4.COMPLETE: "tomorrow",
+    ch4.B_END: "first_day", ch4.B_COMPLETE: "first_day",
+    final_story.C_TRUE_END: "one_hundred_one", final_story.D_HIDDEN_END: "world_zero",
+    **final_story.ENDINGS_BY_SCENE, water_ending.END: "water_world",
+}
+CHAPTER_FOUR = ch4.ROUTE_A_SCENES | ch4.ROUTE_B_SCENES | ch4.ROUTE_C_SCENES
+DAY_WARD = "assets/素材庫/第四章/原始場景/三〇七病房_白天過場.png"
+CHAPTERS = ("第一章", "第二章", "第三章", "第四章")
+REPRESENTATIVES = ("A", "CH2_CORRIDOR", "D1", "C4_LAB")
+ROOM_NAMES = {
+    "A": "空間 A 病房", "B": "空間 B 工作區", "C": "空間 C 純白房間",
+    "T0": "T+0 現在", "T7": "T+7 未來", "T3": "T-3 過去", "CH2_CORRIDOR": "白色通道",
+    "D1": "D1 病房", "D2": "D2 機房", "D3": "D3 走廊",
+}
+TITLES = {"new": "開始新遊戲", "load": "讀取進度", "save": "儲存進度"}
+
+
+def room_chapter(room):
+    if room in ("A", "B", "C"):
+        return 1
+    if room.startswith(("CH2_", "T")):
+        return 2
+    return 3 if room.startswith("D") else 4
+
+
+def saved_time(metadata):
+    try:
+        return datetime.fromisoformat(metadata["saved_at"]).strftime("%m/%d %H:%M")
+    except (ValueError, KeyError, TypeError):
+        return ""
+
+
+class ConsoleFrame(FrameRenderer):
+    """保留邊中央的燈條，只延伸兩側金屬。"""
+
+    @staticmethod
+    def _scale(source, size, source_insets, destination_insets):
+        result = FrameRenderer._scale(source, size, source_insets, destination_insets)
+        if result is None:
+            return None
+        x, y = source_insets[:2]
+        w, h = destination_insets[:2]
+        sw, sh = source.get_size()
+        dw, dh = size
+        for vertical in (False, True):
+            length, edge, dest, border = (sh, y, dh, h) if vertical else (sw, x, dw, w)
+            start = round(length * .30)
+            half = round((length / 2 - start) * border / edge)
+            src = (edge, start, length - start, length - edge)
+            dst = (border, dest // 2 - half, dest // 2 + half, dest - border)
+            for i in range(3):
+                a, b = src[i + 1] - src[i], dst[i + 1] - dst[i]
+                for opposite in (False, True):
+                    if vertical:
+                        region = (sw - x if opposite else 0, src[i], x, a)
+                        target = pygame.Rect(dw - w if opposite else 0, dst[i], w, b)
+                    else:
+                        region = (src[i], sh - y if opposite else 0, a, y)
+                        target = pygame.Rect(dst[i], dh - h if opposite else 0, b, h)
+                    result.fill((0, 0, 0, 0), target)
+                    result.blit(pygame.transform.smoothscale(source.subsurface(region), target.size), target)
+        return result
 
 
 class SaveUI:
-    BACKGROUND = (223, 227, 224)
-    PANEL = (242, 243, 237)
-    INK = (35, 45, 43)
-    MUTED = (72, 88, 83)
-    BORDER = (116, 134, 128)
-    FOCUS = (39, 63, 61)
-    ON_FOCUS = (248, 249, 242)
+    INK = (240, 245, 232)
+    SOFT = (175, 207, 199)
+    GOLD = (249, 209, 142)
 
     def __init__(self, game_ui):
         self.game_ui = game_ui
+        self.frames = FrameRenderer()
+        self.console = ConsoleFrame(limit=12)
         self.thumbnails = {}
+        self.missing = set()
 
     def _rect(self, screen, x, y, width, height):
         return self.game_ui.scale_rect(screen, dict(x=x, y=y, width=width, height=height))
 
-    def _text(self, screen, text, x, y, *, font=None, color=None, width=None):
-        font = font or self.game_ui.font_small
-        color = color or self.INK
-        text = str(text)
-        if width is not None:
-            limit = self.game_ui.scale_x(screen, width)
-            if font.size(text)[0] > limit:
-                text = wrap_text(text, font, max(1, limit - font.size("…")[0]))[0] + "…"
-        position = self.game_ui.scale_x(screen, x), self.game_ui.scale_y(screen, y)
-        screen.blit(font.render(text, True, color), position)
+    def _font(self, screen, size):
+        if "story_dialogue" not in self.game_ui.ui_layout:
+            return self.game_ui.font_small
+        return self.game_ui.story_dialogue_box.font(round(size * screen.get_width() / 800))
 
-    def _thumbnail(self, path):
-        if path is None:
-            return None
-        try:
-            stamp = path.stat().st_mtime_ns
-            cached = self.thumbnails.get(path)
-            if cached is None or cached[0] != stamp:
-                self.thumbnails[path] = (stamp, pygame.image.load(path).convert_alpha())
-            return self.thumbnails[path][1]
-        except (OSError, pygame.error):
-            return None
+    def _text(self, screen, text, box, size, color=None, align="center"):
+        font = self._font(screen, size)
+        if font.size(text)[0] > box.width:
+            text = wrap_text(text, font, box.width - font.size("…")[0])[0] + "…"
+        label = font.render(text, True, color or self.INK)
+        screen.blit(label, label.get_rect(**{align: getattr(box, align)}))
 
-    def _draw_9slice_slot(self, screen, img, rect, border=135, border_scale=0.38):
-        trimmed = img.get_bounding_rect()
-        if trimmed.width > 0 and trimmed.height > 0:
-            img = img.subsurface(trimmed)
+    def _asset(self, key):
+        path, _ = self.game_ui._get_shared_ui_asset(key, "normal", "normal", 255)
+        return self.game_ui.load_image(path)
 
-        iw, ih = img.get_size()
-        sb = max(12, min(border, iw // 3, ih // 3))
-        db = max(10, min(int(sb * border_scale), rect.width // 4, rect.height // 3))
-        x0, y0, w, h = rect.x, rect.y, rect.width, rect.height
-        cw, ch = w - 2 * db, h - 2 * db
-        scw, sch = iw - 2 * sb, ih - 2 * sb
+    def _frame(self, screen, rect, name, cut, edge, *, focus=False, hover=False):
+        image = self._asset("frames." + name)
+        fill = {"console": "#111c26", "save_slot": "#0d171c", "warning": "#382722"}.get(name, "#12262b")
+        pygame.draw.rect(screen, fill, rect, border_radius=6)
+        if image:
+            # 四角保持原比例，長邊只延展中段。
+            x, y = (round(n * cut) for n in image.get_size())
+            h = self.game_ui.scale_y(screen, edge)
+            w = round(h * x / y)
+            renderer = self.console if name == "console" else self.frames
+            renderer.draw_nine_slice(screen, image, rect, (x, y, x, y), (w, h, w, h))
+        if hover or focus:
+            tint = (21, 35, 28) if hover else (12, 13, 5)
+            screen.fill(tint, rect.inflate(-6, -6), pygame.BLEND_RGB_ADD)
+        if focus:
+            pygame.draw.rect(screen, self.GOLD, rect.inflate(4, 4), 2, border_radius=7)
 
-        # 四角（等比例縮小以變薄）
-        screen.blit(pygame.transform.smoothscale(img.subsurface((0, 0, sb, sb)), (db, db)), (x0, y0))
-        screen.blit(pygame.transform.smoothscale(img.subsurface((iw - sb, 0, sb, sb)), (db, db)), (x0 + w - db, y0))
-        screen.blit(pygame.transform.smoothscale(img.subsurface((0, ih - sb, sb, sb)), (db, db)), (x0, y0 + h - db))
-        screen.blit(pygame.transform.smoothscale(img.subsurface((iw - sb, ih - sb, sb, sb)), (db, db)), (x0 + w - db, y0 + h - db))
+    def _background(self, room, info):
+        bg = self.game_ui.ui_layout.get("spaces", {}).get(room, {}).get("background", {})
+        snapshot = SimpleNamespace(current_space=room, has_event=info.get("story_events", []).__contains__,
+                                   has_item=info.get("inventory", []).__contains__)
+        state = info.get("chapter3_mechanisms")
+        if state:
+            snapshot.chapter3_mechanisms = Chapter3Mechanisms(
+                **{k: state[k] for k in ("drain_open", "tank_drained", "tap_open")})
+        return self.game_ui.get_space_background_asset(snapshot, bg)
 
-        # 上下邊（取不含中間突出的平滑邊段）
-        if cw > 0:
-            screen.blit(pygame.transform.smoothscale(img.subsurface((sb, 0, scw, sb)), (cw, db)), (x0 + db, y0))
-            screen.blit(pygame.transform.smoothscale(img.subsurface((sb, ih - sb, scw, sb)), (cw, db)), (x0 + db, y0 + h - db))
+    def location(self, info):
+        """以場景優先辨認結局及章末，舊檔才使用文字摘要推斷。"""
+        meta = info["metadata"]
+        room = info.get("current_space") or meta.get("space")
+        name = str(meta.get("space_name") or "")
+        scene = info.get("current_scene") or name
+        spaces = self.game_ui.ui_layout.get("spaces", {})
+        if not isinstance(room, str) or room not in spaces:
+            room = next((k for k, v in spaces.items() if name and name in
+                         (k, v["background"].get("label"), ROOM_NAMES.get(k),
+                          self.game_ui.levels.get(k, {}).get("name"))), None)
+        ending = ENDING_SCENES.get(scene)
+        if ending:
+            entry = ENDINGS[ending]
+            # 前兩個結局沒有獨立 art，沿用結局對話的實際背景。
+            art = entry.get("art") or (DAY_WARD if ending == "first_day" else self._background("C4_WARD", info))
+            return "結局 · " + entry["title"], art
+        if scene in (ch4.LEGACY_ENTRY, ch4.B_PENDING, ch4.C_PENDING):
+            return "第三章 · 已完成", self._background("D3", info)
+        if scene in ECHO_BACKGROUNDS:
+            return "第四章 · 回聲門", ECHO_BACKGROUNDS[scene]
+        if scene in ("chapter_1_end", "chapter_2_end", "chapter_3_end"):
+            chapter = int(scene[8])
+            return CHAPTERS[chapter - 1] + " · 已完成", self._background(("C", "T3", "D3")[chapter - 1], info)
+        if info.get("game_state") != SPACE:
+            if scene == "intro" and not room:
+                return "序章 · 三〇七病房", "assets/序章/2.png"
+            if scene == "scene_15":
+                return "第三章 · 數字橋", BRIDGE_BACKGROUND
+        if scene == water_ending.SCENE:
+            return "第三章 · 瘋狂水世界", ENDINGS["water_world"]["art"]
+        if room:
+            chapter = room_chapter(room)
+            label = (ROOM_NAMES.get(room) or spaces[room]["background"].get("label")
+                     or self.game_ui.levels.get(room, {}).get("name") or name or room)
+            return CHAPTERS[chapter - 1] + " · " + label, self._background(room, info)
+        chapter = info.get("chapter") or meta.get("chapter")
+        if scene in CHAPTER_FOUR:
+            chapter = 4
+        elif scene.startswith(("scene_16", "scene_17", "scene_18", "scene_19", "chapter_3")):
+            chapter = 3
+        elif scene.startswith(("scene_09", "scene_10", "scene_11", "scene_12", "scene_13", "scene_14")):
+            chapter = 2
+        elif scene.startswith("scene_0"):
+            chapter = 1
+        if type(chapter) is not int or chapter not in (1, 2, 3, 4):
+            chapter = next((n for n, title in enumerate(CHAPTERS, 1)
+                            if meta.get("chapter_name") in (title, f"Chapter {n}")), None)
+        if chapter:
+            representative = REPRESENTATIVES[chapter - 1]
+            if scene in ch4.ROUTE_B_SCENES:
+                representative = "C4_WARD"
+            elif scene in final_story.ZERO_SCENES:
+                representative = "C4_ZERO"
+            detail = name if name and name != info.get("current_scene") and not name.isascii() else "劇情進度"
+            return CHAPTERS[chapter - 1] + " · " + detail, self._background(representative, info)
+        return (name if name and not name.isascii() else "未知位置"), None
 
-        # 左右邊（避開正中央大銅扣，改取上下平滑金屬邊段拉伸，避免壓到左邊縮圖）
-        if ch > 0:
-            side_h = max(8, sch // 4)
-            screen.blit(pygame.transform.smoothscale(img.subsurface((0, sb, sb, side_h)), (db, ch)), (x0, y0 + db))
-            screen.blit(pygame.transform.smoothscale(img.subsurface((iw - sb, sb, sb, side_h)), (db, ch)), (x0 + w - db, y0 + db))
-
-        # 中央深色底
-        if cw > 0 and ch > 0:
-            screen.blit(pygame.transform.smoothscale(img.subsurface((sb, sb, scw, sch)), (cw, ch)), (x0 + db, y0 + db))
-
-    def _buttons(self, screen, mouse, choices, center_x, y, focused_action=None, vertical=False):
-        width = 270 if vertical else 150
-        x = center_x - (width if vertical else len(choices) * (width + 16) - 16) // 2
-        buttons = {}
-        for key, label in choices:
-            rect = self._rect(screen, x, y, width, 38)
-            focused = key == focused_action
-            color = self.FOCUS if focused else (93, 110, 106)
-            self.game_ui.draw_button(screen, label, rect, rect.collidepoint(mouse), bg_color=color)
-            if focused:
-                pygame.draw.rect(screen, self.INK, rect.inflate(4, 4), width=2, border_radius=8)
-            buttons[key] = rect
-            if vertical:
-                y += 56
-            else:
-                x += width + 16
-        return buttons
-
-    def draw_background(self, screen, ingame):
-        if not ingame:
-            screen.fill(self.BACKGROUND)
+    def _preview(self, screen, rect, info, path):
+        self._frame(screen, rect, "save_slot", .25, 7)
+        inset = self.game_ui.scale_y(screen, 8)
+        inner = rect.inflate(-2 * inset, -2 * inset)
+        image = self.game_ui.load_image(path)
+        if image is None:
+            if info["exists"]:
+                key = (info.get("current_scene"), info.get("current_space"), path)
+                if key not in self.missing:
+                    logging.warning("Missing save background %s", key)
+                    self.missing.add(key)
+            icon = self._asset("icons.warning" if info["status"] == "CORRUPTED" else "icons.save")
+            if icon:
+                scaled = self.game_ui.scale_image_to_fit(icon, inner)
+                screen.blit(scaled, scaled.get_rect(center=inner.center))
             return
-        shade = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
-        shade.fill((*self.BACKGROUND, 236))
-        screen.blit(shade, (0, 0))
+        key = path, inner.size
+        if key not in self.thumbnails:
+            if len(self.thumbnails) >= 48:
+                self.thumbnails.pop(next(iter(self.thumbnails)))
+            crop = inner.fit(image.get_rect())
+            crop.center = image.get_rect().center
+            self.thumbnails[key] = pygame.transform.smoothscale(image.subsurface(crop), inner.size)
+        screen.blit(self.thumbnails[key], inner)
 
-    def draw_title(self, screen, title):
-        self._text(screen, title, 55, 32, font=self.game_ui.font_large)
-        pygame.draw.rect(screen, self.BORDER, self._rect(screen, 55, 82, 690, 1))
-
-    def draw_footer_hint(self, screen, *, text=None, horizontal=False, dismiss_only=False):
-        pygame.draw.rect(screen, self.BORDER, self._rect(screen, 55, 544, 690, 1))
-        if text is not None:
-            hint = text
-        elif dismiss_only:
-            hint = "Enter 確定    Esc 返回"
-        elif horizontal:
-            hint = "← → 選擇    Enter 確認    Esc 取消"
-        else:
-            hint = "↑ ↓ 選擇    Enter 確認    Esc 返回"
-        self._text(screen, hint, 55, 561, color=self.MUTED)
+    def _button(self, screen, mouse, rect, label, focused=False, danger=False):
+        self._frame(screen, rect, "warning" if danger else "button", .38, 9,
+                    focus=focused, hover=rect.collidepoint(mouse))
+        self._text(screen, label, rect.inflate(-18, 0), 18, self.GOLD if danger else self.INK)
 
     def draw(self, screen, mouse, controller):
-        self.draw_background(screen, controller.operation == "save" or controller.return_after_save)
-        if controller.mode == "start":
-            self.draw_title(screen, "開始遊戲")
-            self.draw_footer_hint(screen)
-            return self._buttons(
-                screen, mouse, controller.action_choices(), 190, 120,
-                controller.focused_action, vertical=True,
-            )
-        if controller.mode in ("slots", "delete_select"):
+        shade = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+        shade.fill((3, 10, 15, 184))
+        screen.blit(shade, (0, 0))
+        mode = controller.mode
+        slots = mode in ("slots", "delete_select")
+        start = mode == "start"
+        width, height = (660, 500) if slots else (440, 364) if start else (610, 292)
+        top = (600 - height) // 2
+        modal = self._rect(screen, 400 - width // 2, top, width, height)
+        self._frame(screen, modal, "console", .22, 22)
+        title = "刪除存檔" if mode.startswith("delete") else TITLES.get(controller.operation, "開始遊戲")
+        title = {"return": "返回主選單", "overwrite": "覆寫存檔", "saved": "儲存成功",
+                 "error": "存讀檔失敗", "deleted": "已刪除存檔", "delete_error": "刪除失敗"}.get(mode, title)
+        warning = mode in ("overwrite", "error", "delete_error", "delete_confirm_1", "delete_confirm_2")
+        icon = self._asset("icons.warning" if warning else "icons.save")
+        if icon:
+            box = self._rect(screen, 350, top + 28, 22, 20)
+            screen.blit(self.game_ui.scale_image_to_fit(icon, box), box)
+        self._text(screen, "存檔管理", self._rect(screen, 380, top + 26, 82, 24), 16, self.GOLD, "midleft")
+        self._text(screen, title, self._rect(screen, 200, top + 51, 400, 40), 27)
+        if slots:
             return self.draw_slots(screen, mouse, controller)
-        return self.draw_confirmation(screen, mouse, controller)
-
-    def draw_confirmation(self, screen, mouse, controller):
-        message, choices = controller.confirmation()
-        modal = self._rect(screen, 110, 190, 580, 220)
-        pygame.draw.rect(screen, self.PANEL, modal, border_radius=8)
-        pygame.draw.rect(screen, self.FOCUS, modal, width=2, border_radius=8)
-        font = self.game_ui.font_ui
-        width = self.game_ui.scale_x(screen, 524)
-        lines = wrap_text(message, font, width)
-        y = self.game_ui.scale_y(screen, 231)
-        for line in lines:
-            surface = font.render(line, True, self.INK)
-            screen.blit(surface, surface.get_rect(midtop=(modal.centerx, y)))
-            y += font.get_linesize()
-        hint = "← → 選擇    Enter 確認    Esc 返回" if controller.mode in (
-            "delete_confirm_1", "delete_confirm_2"
-        ) else None
-        self.draw_footer_hint(screen, text=hint, horizontal=True, dismiss_only=len(choices) == 1)
-        return self._buttons(screen, mouse, choices, 400, 344, controller.focused_action)
-
-    def draw_slots(self, screen, mouse, controller):
-        titles = {"new": "新遊戲", "load": "讀取遊戲", "save": "存檔"}
-        deleting = controller.mode == "delete_select"
-        self.draw_title(screen, "刪除存檔" if deleting else titles[controller.operation])
-        if deleting:
-            self._text(screen, "請選擇欲刪除的存檔。", 55, 91, color=self.MUTED)
+        if start:
+            choices = controller.action_choices()
+        else:
+            message, choices = controller.confirmation()
+            font = self._font(screen, 19)
+            lines = wrap_text(message, font, self.game_ui.scale_x(screen, 520))
+            for i, line in enumerate(lines):
+                y = 290 + 28 * i - 14 * len(lines)
+                self._text(screen, line, self._rect(screen, 136, y, 528, 28), 19, self.SOFT)
         buttons = {}
-        for index, (slot, info) in enumerate(controller.slots.items()):
-            y = (119 if deleting else 105) + 135 * index
-            row = self._rect(screen, 55, y, 690, 120)
-            focused = controller.focused_slot == slot
-            hovered = row.collidepoint(mouse)
-            slot_frame_img = self.game_ui.load_image("assets/素材庫/UI/UI框/存檔欄框.png")
-            if slot_frame_img is not None:
-                self._draw_9slice_slot(screen, slot_frame_img, row, border=135, border_scale=0.38)
-                color = self.ON_FOCUS
-                if focused:
-                    overlay = pygame.Surface(row.size, pygame.SRCALPHA)
-                    overlay.fill((255, 235, 160, 45))
-                    screen.blit(overlay, row.topleft)
-                    pygame.draw.rect(screen, (240, 210, 120), row, width=2, border_radius=6)
-                elif hovered:
-                    pygame.draw.rect(screen, (210, 221, 216), row, width=2, border_radius=6)
-            else:
-                fill = self.FOCUS if focused else (210, 221, 216) if hovered else self.PANEL
-                color = self.ON_FOCUS if focused else self.INK
-                pygame.draw.rect(screen, fill, row, border_radius=6)
-                pygame.draw.rect(screen, self.INK if focused or hovered else self.BORDER,
-                                 row, width=2 if focused or hovered else 1, border_radius=6)
-            self._text(screen, f"SLOT {slot}", 95, y + 20, color=color)
-            if slot == controller.active_save_slot:
-                self._text(screen, "CURRENT", 625, y + 20, color=color)
-            self.draw_thumbnail(screen, info, y)
-            self.draw_slot_metadata(screen, info, y, color)
-            buttons[slot] = row
-        hint = None
-        if deleting:
-            hint = "↑ ↓ 選擇    Enter 選取    Esc 返回"
-        elif controller.operation == "load":
-            hint = "↑ ↓ 選擇    Enter 讀取    R 刪除存檔    Esc 返回"
-        self.draw_footer_hint(screen, text=hint)
-        buttons.update(self._buttons(screen, mouse, (("back", "返回"),), 670, 552))
+        for i, (key, label) in enumerate(choices):
+            rect = (self._rect(screen, 258, 228 + 62 * i, 284, 48) if start else
+                    self._rect(screen, 408 - 84 * len(choices) + 168 * i, 340, 152, 46))
+            danger = key in ("delete", "discard") or (key == "yes" and (
+                mode == "overwrite" or (mode == "confirm" and controller.operation == "new"
+                                        and controller.slots[controller.selected_slot]["status"] != "NO DATA")))
+            self._button(screen, mouse, rect, label, key == controller.focused_action, danger)
+            buttons[key] = rect
+        hint = "↑ ↓ 選擇    Enter 確認    Esc 返回" if start else "← → 選擇    Enter 確認    Esc 返回"
+        if len(choices) == 1:
+            hint = "Enter 確認    Esc 返回"
+        self._text(screen, hint, self._rect(screen, 200, top + height - 51, 400, 24), 14, self.SOFT)
         return buttons
 
-    def draw_thumbnail(self, screen, info, y):
-        preview = self._rect(screen, 95, y + 44, 112, 56)
-        pygame.draw.rect(screen, (62, 72, 74), preview, border_radius=4)
-        image = self._thumbnail(info["thumbnail_path"])
-        if image is not None:
-            scaled = self.game_ui.scale_image_to_fit(image, preview)
-            screen.blit(scaled, scaled.get_rect(center=preview.center))
-        else:
-            label = "NO IMAGE" if info["exists"] else "—"
-            text = self.game_ui.font_small.render(label, True, self.INK)
-            screen.blit(text, text.get_rect(center=preview.center))
-
-    def draw_slot_metadata(self, screen, info, y, color):
-        font = self.game_ui.font_ui
-        if not info["exists"]:
-            status = "CORRUPTED DATA" if info["status"] == "CORRUPTED" else "NO DATA"
-            self._text(screen, status, 224, y + 58, font=font, color=color)
-            return
-
-        metadata = info["metadata"]
-        self._text(screen, metadata.get("chapter_name", ""), 224, y + 40, font=font, color=color, width=265)
-        self._text(screen, metadata.get("space_name", ""), 224, y + 70, font=font, color=color, width=265)
-        seconds = max(0, int(metadata.get("play_time", 0)))
-        hours, minutes = divmod(seconds // 60, 60)
-        self._text(screen, "PLAY TIME", 506, y + 42, color=color)
-        self._text(screen, f"{hours:02d}:{minutes:02d}:{seconds % 60:02d}", 506, y + 66, font=font, color=color)
-
-        saved_at = str(metadata.get("saved_at", ""))
-        try:
-            date = datetime.fromisoformat(saved_at)
-        except ValueError:
-            self._text(screen, saved_at, 506, y + 86, color=color, width=195)
-        else:
-            self._text(screen, date.strftime("%Y-%m-%d"), 614, y + 45, color=color)
-            self._text(screen, date.strftime("%H:%M"), 614, y + 70, color=color)
+    def draw_slots(self, screen, mouse, controller):
+        buttons = {}
+        for slot, info in controller.slots.items():
+            y = 150 + 98 * (slot - 1)
+            row = self._rect(screen, 111, y, 578, 86)
+            self._frame(screen, row, "button", .36, 10, focus=slot == controller.focused_slot,
+                        hover=row.collidepoint(mouse))
+            path = None
+            damaged = info["status"] == "CORRUPTED"
+            if info["exists"]:
+                detail, path = self.location(info)
+                date = saved_time(info["metadata"])
+                self._text(screen, date, self._rect(screen, 530, y + 23, 129, 40), 18, self.SOFT, "midright")
+            else:
+                detail = "存檔已損毀" if damaged else "空白存檔"
+            self._preview(screen, self._rect(screen, 138, y + 13, 90, 60), info, path)
+            self._text(screen, f"存檔 {slot}", self._rect(screen, 248, y + 14, 277, 30), 21, align="midleft")
+            self._text(screen, detail, self._rect(screen, 248, y + 44, 277, 28), 16,
+                       self.GOLD if damaged else self.SOFT, "midleft")
+            buttons[slot] = row
+        load = controller.mode == "slots" and controller.operation == "load"
+        if load:
+            buttons["reset"] = self._rect(screen, 111, 449, 155, 44)
+            self._button(screen, mouse, buttons["reset"], "刪除存檔", danger=True)
+        buttons["back"] = self._rect(screen, 534 if load else 323, 449, 155, 44)
+        self._button(screen, mouse, buttons["back"], "返回")
+        hint = "↑ ↓ 選擇    Enter 確認    " + ("R 刪除存檔    " if load else "") + "Esc 返回"
+        self._text(screen, hint, self._rect(screen, 150, 498, 500, 24), 14, self.SOFT)
+        return buttons

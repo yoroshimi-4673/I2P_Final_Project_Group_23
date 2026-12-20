@@ -2918,9 +2918,8 @@ while running:
         elif ui_screen == UI_MENU:
 
             if menu_buttons.get("start") and menu_buttons["start"].collidepoint(mouse_pos):
-                save_controller.active_save_slot = None  # 新遊戲不承接舊欄位的自動存檔
-                start_new_game()
-                effects.pending.append("ui_select")
+                save_controller.open_start()
+                ui_overlay = "save"
 
             elif (
                 DEMO_BUTTON_ENABLED

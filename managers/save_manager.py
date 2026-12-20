@@ -366,9 +366,9 @@ def get_save_slot_info(slot):
     try:
         data = _read_slot(path)
         metadata = data.get("save_metadata")
-        if metadata is None:
+        if not metadata or not metadata.get("saved_at"):
             saved_at = datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec="seconds")
-            metadata = _metadata(data, slot, saved_at)
+            metadata = {**metadata, "saved_at": saved_at} if metadata else _metadata(data, slot, saved_at)
     except FileNotFoundError:
         return info
     except (OSError, ValueError, TypeError):
@@ -376,6 +376,10 @@ def get_save_slot_info(slot):
 
     thumbnail = get_thumbnail_path(slot)
     return {**info, "exists": True, "status": "DATA", "metadata": metadata,
+            "current_scene": data.get("current_scene"), "current_space": data.get("current_space"),
+            "chapter": data.get("chapter"), "game_state": data.get("game_state"),
+            "story_events": data.get("story_events", []), "inventory": data.get("inventory", []),
+            "chapter3_mechanisms": data.get("chapter3_mechanisms"),
             "thumbnail_path": thumbnail if metadata.get("thumbnail") == thumbnail.name and thumbnail.is_file() else None}
 
 

@@ -136,6 +136,14 @@ def operation(old, new, game, objects):
     solved = new.solved - old.solved
     if old.save != new.save and new.save == "saved":
         return "ui_save"
+    if old.save != new.save and new.save in ("error", "delete_error"):
+        return "ui_invalid"
+    if (old.save, new.save) in {
+        ("slots", "start"), ("confirm", "slots"), ("overwrite", "slots"),
+        ("delete_select", "slots"), ("delete_confirm_1", "delete_select"),
+        ("delete_confirm_2", "delete_confirm_1"),
+    }:
+        return "ui_back"
     if new.test_signal is not None and new.test_signal != old.test_signal and new.state == TIMING_CALIBRATION:
         return "c4_signal_send"
     if old.scene != new.scene:
@@ -263,6 +271,9 @@ class AudioEvents:
             self.shot = shot
             if shot and water.sound_event:
                 self.pending.append(water.sound_event)
+        # 水世界結局仍可開啟存檔視窗，保留其獨立操作回饋。
+        if new.scene == WATER_END and old and old.scene == WATER_END and (old.save or new.save):
+            return False
         if new.scene in (WATER, WATER_END):
             return True
         if not old:

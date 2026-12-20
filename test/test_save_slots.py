@@ -91,7 +91,7 @@ class SaveSlotTests(unittest.TestCase):
                 self.assertFalse(saves.get_save_path(1).exists())
                 self.assertFalse(saves.get_thumbnail_path(1).exists())
                 self.assertIsNone(controller.active_save_slot)
-                self.assertEqual(controller.confirmation()[0], "SLOT 1 已刪除。")
+                self.assertEqual(controller.confirmation()[0], "存檔 1 已刪除。")
                 controller.handle_navigation("enter")
                 self.assertEqual(controller.slots[1]["status"], "NO DATA")
                 self.assertEqual({path: path.read_bytes() for path in second}, second)
@@ -418,7 +418,7 @@ class SaveSlotTests(unittest.TestCase):
         view = SaveUI(gui)
         self.assertEqual(set(view.draw(screen, (0, 0), controller)), {"back", "load", "new"})
         controller.activate("load")
-        self.assertEqual(set(view.draw(screen, (0, 0), controller)), {1, 2, 3, "back"})
+        self.assertEqual(set(view.draw(screen, (0, 0), controller)), {1, 2, 3, "back", "reset"})
         self.assertTrue(controller.slots[2]["exists"])
 
     def test_keyboard_wraps_start_and_slot_focus_and_activates_the_same_actions(self):
