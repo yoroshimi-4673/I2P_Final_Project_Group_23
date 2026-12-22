@@ -45,7 +45,7 @@ class FixedWindowTests(unittest.TestCase):
         yield []
         self.assertEqual(d["ui_overlay"], "settings")
         buttons = d["game_ui"].draw_settings_overlay(screen.copy(), (-1, -1), 50, allow_save=False)
-        self.assertEqual(set(buttons), {"tutorial", "slider", "menu", "close", "codex"})
+        self.assertEqual(set(buttons), {"tutorial", "autosave", "slider", "menu", "close", "codex"})
         yield r.click(buttons["tutorial"])
         self.assertTrue(d["tutorial_guide_open"])
         yield r.key(pygame.K_ESCAPE)
@@ -128,7 +128,7 @@ class FixedWindowTests(unittest.TestCase):
             for save, load, trial in ((False, False, False), (True, False, False), (True, True, False),
                                       (False, True, False), (False, False, True), (False, True, True)):
                 buttons = v.game_ui.draw_settings_overlay(v.screen, (-1, -1), 100, save, trial, load)
-                expected = {"slider", "menu", "close", "codex", "tutorial"}
+                expected = {"autosave", "slider", "menu", "close", "codex", "tutorial"}
                 if save:
                     expected.add("save")
                 if load:
@@ -140,7 +140,7 @@ class FixedWindowTests(unittest.TestCase):
                     self.assertTrue(v.screen.get_rect().contains(rect))
                     action = settings.handle_click(buttons, rect.center)
                     self.assertEqual(action, {"slider": "volume", "menu": "go_menu", "close": "close_settings",
-                                              "tutorial": None}.get(k, "open_" + k))
+                                              "autosave": "toggle_autosave", "tutorial": None}.get(k, "open_" + k))
                 for x in (467, 545):
                     self.assertIsNone(settings.handle_click(buttons, (x, 206)))
                 slider = buttons["slider"]

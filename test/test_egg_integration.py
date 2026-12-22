@@ -165,7 +165,10 @@ class IntegrationTests(unittest.TestCase):
             self.f.dialogue.complete_current_line()
             self.story.advance_water()
         self.assertEqual(self.story.finish_dialogue_action(), "water_world")
-        self.story.register_water_ending(self.r.archive, self.save, (800, 600), trial=False)
+        with patch.object(self.save, "autosave_active_slot") as auto:
+            self.story.register_water_ending(self.r.archive, self.save, (800, 600), trial=False)
+            auto.assert_not_called()
+        self.save.execute_action(("save", 1), screen_size=(800, 600))
         self.save.execute_action(("save", 2), screen_size=(800, 600))
         for slot in (1, 2):
             self.assertTrue(save_manager.load_game(self.g, slot))
@@ -368,7 +371,7 @@ class MainLoopTests(unittest.TestCase):
 
         def capture():
             # 下一幀開始時主迴圈會重設按鈕，點擊上一幀真正畫出的矩形。
-            for key in ("menu_buttons", "interaction_buttons", "ending_buttons"):
+            for key in ("menu_buttons", "interaction_buttons", "ending_buttons", "settings_buttons"):
                 self.last[key] = d[key]
 
         with (
@@ -507,6 +510,8 @@ class MainLoopTests(unittest.TestCase):
         g, s, p = d["game"], d["story_manager"], d["player"]
         d["save_controller"].active_save_slot = 1
         save_manager.save_game(g, 1)
+        original = save_manager.get_save_path(1).read_bytes()
+        d["settings_controller"].autosave_enabled = True
         for abort in (True, False):
             d["map_manager"].place_player(p, "D2", d["vp_surface"], entry_object_id=FILTER)
             yield []
@@ -535,6 +540,7 @@ class MainLoopTests(unittest.TestCase):
         yield []
         self.assertEqual(g.current_scene, END)
         self.assertEqual(d["ending_manager"].unlocked(), {"water_world"})
+        self.assertEqual(save_manager.get_save_path(1).read_bytes(), original)
         yield self.click(self.last["ending_buttons"]["archive"])
         yield []
         yield self.click(d["ending_codex_buttons"]["water_world"])

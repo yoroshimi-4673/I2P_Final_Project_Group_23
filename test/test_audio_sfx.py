@@ -57,7 +57,16 @@ class EffectsTest(unittest.TestCase):
     def test_save_only_after_success(self):
         with patch.object(self.save, "_save") as write:
             self.save.active_save_slot = 1
-            self.save.autosave_active_slot((800, 600))
+            self.save.story_manager = self.f.story
+            self.save.settings = Mock(autosave_enabled=False)
+            self.f.story.start_scene_14()
+            self.f.story.finish_chapter2()
+            self.assertFalse(self.save.autosave_active_slot((800, 600)))
+            write.assert_not_called()
+            self.save.settings.autosave_enabled = True
+            self.f.story.start_scene_14()
+            self.f.story.finish_chapter2()
+            self.assertTrue(self.save.autosave_active_slot((800, 600)))
             self.check()
             write.side_effect = OSError()
             self.save.execute_action(("save", 1))

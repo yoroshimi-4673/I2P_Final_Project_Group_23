@@ -41,7 +41,9 @@ class FullGameRoutes(unittest.TestCase):
         self.addCleanup(self.archive.path.unlink, missing_ok=True)
         self.addCleanup((tmp / "slot_1.json").unlink, missing_ok=True)
         self.enterContext(patch.object(save_manager, "SAVE_DIR", tmp))
-        saves = SaveController(game=self.game, dialogue_controller=f.dialogue, story_manager=self.story)
+        self.settings = Mock(autosave_enabled=True)
+        saves = SaveController(game=self.game, dialogue_controller=f.dialogue,
+                               story_manager=self.story, settings=self.settings)
         env = dict(game=self.game, story_manager=self.story, SPACE=SPACE,
                    interaction_controller=f.interaction, ending_manager=self.archive,
                    screen=f.screen, gm_trial_mode=False, save_controller=saves, ZERO_PHOTO=PHOTO,
@@ -96,6 +98,7 @@ class FullGameRoutes(unittest.TestCase):
         self.f.play_chapter2_to_anchor()
         self.interact("door_d", "enter")
         self.drain_dialogues()
+        self.assertEqual(save_manager.get_save_path(1).exists(), self.settings.autosave_enabled)
         self.assertTrue(self.story.start_chapter3())
         self.drain_dialogues()
         for target, action in (
@@ -117,8 +120,13 @@ class FullGameRoutes(unittest.TestCase):
         self.choose("scene_19_choice", route)
         self.assertTrue(self.story.chapter3.continue_to_chapter4())
         checkpoint = save_manager.get_save_slot_info(1)
-        self.assertEqual(checkpoint["status"], "DATA")
-        self.assertTrue(save_manager.get_save_slot_info(1)["exists"])
+        if self.settings.autosave_enabled:
+            self.assertEqual(checkpoint["status"], "DATA")
+            self.assertTrue(save_manager.get_save_slot_info(1)["exists"])
+            self.assertEqual(self.advance.__globals__["save_controller"].last_autosave_result.checkpoint_id, "AS-08")
+        else:
+            self.assertEqual(checkpoint["status"], "NO DATA")
+            self.assertFalse(checkpoint["exists"])
         self.drain_dialogues()
 
     def assert_ending(self, scene, ending):

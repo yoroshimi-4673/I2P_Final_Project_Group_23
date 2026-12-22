@@ -383,7 +383,7 @@ def get_save_slot_info(slot):
             "thumbnail_path": thumbnail if metadata.get("thumbnail") == thumbnail.name and thumbnail.is_file() else None}
 
 
-def _write_slot(path, data, screenshot_surface):
+def _write_slot(path, data, screenshot_surface, *, validate=False):
     SAVE_DIR.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=SAVE_DIR, suffix=".json.tmp", delete=False) as file:
         staged_json = Path(file.name)
@@ -392,6 +392,8 @@ def _write_slot(path, data, screenshot_surface):
     previous_thumbnail = None
     try:
         staged_json.write_text(json.dumps(data, ensure_ascii=False, indent=4), encoding="utf-8")
+        if validate:
+            _read_slot(staged_json)
         if screenshot_surface is not None:
             import pygame
 
@@ -516,6 +518,7 @@ def save_game(
     screenshot_surface=None,
     *,
     session=None,
+    validate=False,
 ):  # 將目前所有重要遊戲狀態寫入JSON存檔
     if getattr(game, "demo_mode", False):
         raise ValueError("Demo sessions cannot be saved")
@@ -601,7 +604,7 @@ def save_game(
     save_data["save_metadata"] = _metadata(
         save_data, slot, datetime.now().isoformat(timespec="seconds"), thumbnail
     )
-    _write_slot(path, save_data, screenshot_surface)
+    _write_slot(path, save_data, screenshot_surface, validate=validate)
 
 
 def repair_chapter2_progress(game, session):

@@ -117,6 +117,7 @@ class Chapter3Story:
         self.game.complete_event("chapter_3_completed")
         self.game.current_scene = "chapter_3_end"
         self.game.game_state = SUCCESS
+        self.story.mark_checkpoint("AS-08")
         return True
 
     def continue_to_chapter4(self):

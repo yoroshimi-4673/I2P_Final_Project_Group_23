@@ -19,6 +19,7 @@ LAB = "scene_22_a"
 GOOD_END = "good_end_01"
 COMPLETE = "chapter_4_a_complete"
 CHECKPOINT_SCENES = ("scene_21_a_echo_birthday", "scene_21_a_echo_hospital", "scene_21_a_echo_page")
+PARKOUR_CHECKPOINT_IDS = ("AS-A03", "AS-A04", "AS-A05")
 RUN_SCENES = {RUN_PENDING, RUN, LAB, GOOD_END, COMPLETE, *CHECKPOINT_SCENES}
 MEMORY_SCENES = {scene: key for key, (_, scene) in MEMORIES.items()}
 ROUTE_A_SCENES = {INTRO, DOORS, LINK, LEGACY_ENTRY, *MEMORY_SCENES, *RUN_SCENES}
@@ -375,6 +376,7 @@ class Chapter4Story:
         # 先切到區段結尾再保存檢查點
         self.game.complete_event(f"chapter4_a_anchor_{run.section + 1}")
         self._play(CHECKPOINT_SCENES[run.section], "chapter4_follow_checkpoint")
+        self.story.mark_checkpoint(PARKOUR_CHECKPOINT_IDS[run.section])
         return True
 
     def finish_dialogue(self, action):

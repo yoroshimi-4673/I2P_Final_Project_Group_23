@@ -885,6 +885,7 @@ ui_overlay = None  # 記錄Settings等覆蓋式介面
 show_interaction_markers = True  # 控制是否顯示可互動物件標記
 space_hud_buttons = {}
 save_controller = SaveController(
+    settings=settings_controller, formal_play=lambda: ui_screen == UI_GAME and not gm_trial_mode,
     game=game, player=player, hotbar_controller=hotbar_controller,
     dialogue_controller=dialogue_controller, story_manager=story_manager,
 )
@@ -2768,6 +2769,7 @@ while running:
                 screen,
                 mouse_pos,
                 settings_controller.volume,
+                autosave_enabled=settings_controller.autosave_enabled,
                 allow_save=(ui_screen == UI_GAME and not (gm_trial_mode or game.demo_mode or game.egg_save_locked)),
                 trial_mode=(ui_screen == UI_GAME and (gm_trial_mode or game.demo_mode)),
                 allow_load=(ui_screen == UI_GAME and not game.demo_mode and (

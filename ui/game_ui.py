@@ -2384,6 +2384,7 @@ class GameUI:
         allow_save=True,
         trial_mode=False,
         allow_load=False,
+        autosave_enabled=False,
     ):
         """繪製共用設定Overlay。"""
 
@@ -2415,7 +2416,7 @@ class GameUI:
 
         has_save_row = allow_save or trial_mode or allow_load
         modal_height = min(
-            320 if has_save_row else 262,
+            414 if has_save_row else 340,
             screen_height - 36
         )
 
@@ -2553,17 +2554,20 @@ class GameUI:
             buttons[key] = rect
             self.draw_button(screen, label, rect, rect.collidepoint(mouse_pos))
 
-        option("tutorial", "新手教學", left, 131)
-        option("codex", "結局圖鑑", right, 131)
         middle = modal_rect.centerx - width // 2
+        option("autosave", "自動存檔：開啟" if autosave_enabled else "自動存檔：關閉", middle, 128)
+        hint = self.font_small.render("開啟自動存檔後，將在特定章節事件自動存檔", True, (239, 219, 164))
+        screen.blit(hint, hint.get_rect(center=(modal_rect.centerx, modal_rect.top + 190)))
+        option("tutorial", "新手教學", left, 225)
+        option("codex", "結局圖鑑", right, 225)
         if allow_save:
-            option("save", "存檔", left if allow_load else middle, 186)
+            option("save", "存檔", left if allow_load else middle, 280)
         elif trial_mode:
             notice = self.font_small.render("試玩模式不支援正式存檔", True, (239, 219, 164))
             center = left + width // 2 if allow_load else modal_rect.centerx
-            screen.blit(notice, notice.get_rect(center=(center, modal_rect.top + 205)))
+            screen.blit(notice, notice.get_rect(center=(center, modal_rect.top + 299)))
         if allow_load:
-            option("load", "讀取存檔", right if allow_save or trial_mode else middle, 186)
+            option("load", "讀取存檔", right if allow_save or trial_mode else middle, 280)
 
         buttons["menu"] = pygame.Rect(left, modal_rect.bottom - 70, width, 38)
         buttons["close"] = pygame.Rect(right, modal_rect.bottom - 70, width, 38)

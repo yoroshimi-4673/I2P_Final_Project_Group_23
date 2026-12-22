@@ -200,6 +200,7 @@ class Chapter3FlowTests(unittest.TestCase):
             "screen": self.screen, "DIALOGUE": DIALOGUE, "SPACE": SPACE, "CHOICE": CHOICE,
             "scale_player_for_window": Mock(), "UI_GAME": "game",
         }
+        f.story.start_scene_14()
         f.story.finish_chapter2()
         f.story.start_chapter3()
         restore = flow.home_function("restore_loaded_session", state)
@@ -221,9 +222,19 @@ class Chapter3FlowTests(unittest.TestCase):
         controller = SaveController(game=self.game, dialogue_controller=f.dialogue, story_manager=f.story)
         save_manager.save_game(self.game, 2)
         unrelated = (root / "slot_2.json").read_bytes()
+        controller.settings = Mock(autosave_enabled=True)
+        f.story.start_scene_14()
         f.story.finish_chapter2()
         self.assertFalse(controller.autosave_active_slot((800, 600)))
         controller.active_save_slot = 1
+        controller.settings.autosave_enabled = False
+        f.story.start_scene_14()
+        f.story.finish_chapter2()
+        self.assertFalse(controller.autosave_active_slot((800, 600)))
+        self.assertFalse(save_manager.get_save_path(1).exists())
+        controller.settings.autosave_enabled = True
+        f.story.start_scene_14()
+        f.story.finish_chapter2()
         self.assertTrue(controller.autosave_active_slot((800, 600)))
         self.assertEqual((root / "slot_2.json").read_bytes(), unrelated)
         restored = GameManager()

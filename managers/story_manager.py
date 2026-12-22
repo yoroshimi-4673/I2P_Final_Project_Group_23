@@ -26,6 +26,7 @@ class StoryManager:
         dialogues
     ):
         self.water = None
+        self.autosave_event = None
         self.water_pending = False
         self.game = game
         self.dialogue_controller = dialogue_controller
@@ -96,12 +97,12 @@ class StoryManager:
             game.unlocked_endings = archive.unlocked()
         except (OSError, ValueError) as error:
             print(f"[Endings] {error}")
-        saves.autosave_active_slot(size)
 
     def reset_story_state(self):
         """清除上一局尚未完成的劇情暫存狀態。"""
         if (self.water or self.water_pending) and self.game.current_scene in (SCENE, END):
             self.game.egg_save_locked = self.game.chapter3_trial
+        self.autosave_event = None
         self.water_pending = False
         self.water = None
 
@@ -741,12 +742,19 @@ class StoryManager:
         self.game.current_space = None
         self.start_dialogue("scene_14", after_action="finish_chapter2")
 
+    def mark_checkpoint(self, checkpoint_id):
+        # 每次完成事件都有獨立身分，讀檔還原場景不會產生事件。
+        self.autosave_event = (checkpoint_id, object())
+
     def finish_chapter2(self):
+        if self.game.current_scene == "chapter_2_end" and self.game.game_state == SUCCESS:
+            return
         self.game.complete_chapter(2)
         self.game.complete_event("chapter_2_completed")
         self.game.current_scene = "demo_end" if self.game.demo_mode else "chapter_2_end"
         self.game.current_space = None
         self.game.game_state = SUCCESS
+        self.mark_checkpoint("AS-04")
 
     def start_chapter3(self):
         if self.game.current_scene != "chapter_2_end" or not self.game.has_event("chapter_2_completed"):
