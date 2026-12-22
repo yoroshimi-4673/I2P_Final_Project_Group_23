@@ -1496,6 +1496,22 @@ class GameUI:
         settings = self.get_settings_button_rect(screen)
         return pygame.Rect(settings.left - 142, settings.top, 134, settings.height)
 
+    def draw_autosave_notice(self, screen, lines, has_hud):
+        # 探索與錨點輸入時，放在頂欄音效鍵左側，避開下方目標及背包。
+        settings = self.get_settings_button_rect(screen)
+        rect = pygame.Rect(0, 0, 128, 42 if has_hud else 50)
+        if has_hud:
+            rect.topright = self.get_hud_sound_button_rect(screen).left - 8, 1
+        else:
+            rect.topright = screen.get_width() - 6, settings.bottom + 6
+        color = (159, 229, 209) if lines[0] == "自動存檔完成" else (255, 182, 153)
+        pygame.draw.rect(screen, (14, 29, 33), rect, border_radius=6)
+        pygame.draw.rect(screen, color, rect, width=1, border_radius=6)
+        for line, offset in zip(lines, (-10, 10)):
+            label = self.font_small.render(line, True, color if offset < 0 else (238, 238, 223))
+            screen.blit(label, label.get_rect(center=(rect.centerx, rect.centery + offset)))
+        return rect
+
     def draw_settings_button(self, screen, mouse_pos):
         """繪製非探索畫面（對話、選項）右上角的設定按鈕。"""
         rect = self.get_settings_button_rect(screen)

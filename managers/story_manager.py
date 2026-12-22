@@ -1,7 +1,7 @@
 from story.water_ending import SCENE, END, FILTER, WaterSequence
 from managers.interaction_target_manager import filter_revealed
 from story.chapter3_story import Chapter3Story
-from story.chapter4_story import Chapter4Story
+from story.chapter4_story import AFTER_DIALOGUE, Chapter4Story, checkpoint_ready
 from game_states import (
     DIALOGUE,
     CHOICE,
@@ -36,6 +36,7 @@ class StoryManager:
         choice_controller,
         dialogues
     ):
+        self.before_water = None
         self.water = None
         self.autosave_event = None
         self.water_pending = False
@@ -74,6 +75,9 @@ class StoryManager:
                 or not filter_revealed(game, ui.result.get("player"), ui.result.get("viewport"), ui.game_ui.ui_layout)
                 or game.egg_save_locked and not game.chapter3_trial):
             return False
+        if self.before_water and not (game.chapter3_trial or game.egg_save_locked):
+            self.mark_checkpoint("AS-W01")
+            self.before_water(ui.result["viewport"].get_size())
         ui.result["player"].cancel_mouse_movement()
         ui.close()
         self.water = WaterSequence()
@@ -965,7 +969,12 @@ class StoryManager:
 
         elif action in ("chapter4_b_dialogue", "chapter4_c_dialogue", "chapter4_echo_dialogue", "chapter4_final_dialogue", "chapter4_show_memories", "chapter4_finish_memory", "chapter4_finish_link",
                         "chapter4_follow_checkpoint", "chapter4_start_good_end", "chapter4_finish_good_end"):
-            return self.chapter4.finish_dialogue(action)
+            result = self.chapter4.finish_dialogue(action)
+            key = AFTER_DIALOGUE.get(completed)
+            if key and checkpoint_ready(self.game, key):
+                self.mark_checkpoint(key)
+                return "dialogue_checkpoint"
+            return result
 
         elif action == "start_scene_16":
             self.start_scene_16()

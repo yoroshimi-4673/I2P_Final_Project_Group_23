@@ -889,6 +889,9 @@ save_controller = SaveController(
     game=game, player=player, hotbar_controller=hotbar_controller,
     dialogue_controller=dialogue_controller, story_manager=story_manager,
 )
+story_manager.before_water = lambda size: save_controller.autosave_active_slot(
+    screen.get_size(), player_viewport_size=size
+)
 save_ui = SaveUI(game_ui)
 developer_controller = DeveloperController(
     game, story_manager, interaction_controller, enabled=DEVELOPER_MODE_ENABLED
@@ -1013,6 +1016,7 @@ def finish_dialogue_and_open_ready_puzzle():
 
 def reset_gameplay_ui():
     global parkour_jump
+    save_controller.reset_autosave_ui()
     effects.reset()
     parkour_keys.clear()
     parkour_jump = False
@@ -3044,7 +3048,9 @@ while running:
             elif game.game_state == DAY_BOARD:
                 for action, rect in day_buttons.items():
                     if rect.collidepoint(mouse_pos):
-                        story_manager.chapter4.board_action(action)
+                        if story_manager.chapter4.board_action(action) and game.day_cycle.complete:
+                            story_manager.mark_checkpoint("AS-B04")
+                            save_controller.autosave_active_slot(screen.get_size())
                         break
 
             elif game.game_state == MEMORY_DOORS:
@@ -3216,6 +3222,10 @@ while running:
     audio.update(dt)
     effects.walk(dt, audio_moved and audio.focused and can_navigate_scene())
     effects.flush(audio)
+    notice = save_controller.notice_lines()
+    if notice and ui_screen == UI_GAME and ui_overlay is None and not interaction_ui.notification:
+        has_hud = game.current_space is not None and (game.game_state in (SPACE, PASSWORD) or dialogue_has_hud)
+        game_ui.draw_autosave_notice(screen, notice, has_hud)
     pygame.display.flip()
 
 

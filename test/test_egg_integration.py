@@ -510,7 +510,6 @@ class MainLoopTests(unittest.TestCase):
         g, s, p = d["game"], d["story_manager"], d["player"]
         d["save_controller"].active_save_slot = 1
         save_manager.save_game(g, 1)
-        original = save_manager.get_save_path(1).read_bytes()
         d["settings_controller"].autosave_enabled = True
         for abort in (True, False):
             d["map_manager"].place_player(p, "D2", d["vp_surface"], entry_object_id=FILTER)
@@ -520,6 +519,9 @@ class MainLoopTests(unittest.TestCase):
             yield self.click(self.last["interaction_buttons"]["activate"])
             yield []
             self.assertTrue(s.water and g.egg_save_locked)
+            original = save_manager.get_save_path(1).read_bytes()
+            self.assertEqual(json.loads(original)["session"]["checkpoint_id"], "AS-W01")
+            self.assertEqual(json.loads(original)["current_space"], "D2")
             if abort:
                 d["open_game_save"](return_after_save=True)
                 yield []
@@ -552,6 +554,15 @@ class MainLoopTests(unittest.TestCase):
         self.assertEqual(d["ui_screen"], d["UI_GAME"])
         yield self.click(self.last["ending_buttons"]["menu"])
         yield []
+        self.assertEqual(d["ui_screen"], d["UI_MENU"])
+        d["handle_save_action"](("load", 1))
+        yield []
+        self.assertEqual((g.current_space, g.egg_save_locked), ("D2", False))
+        self.assertFalse(g.has_event("ending_water_world"))
+        yield self.key(pygame.K_e)
+        yield []
+        yield self.click(self.last["interaction_buttons"]["activate"])
+        self.assertTrue(s.water and g.egg_save_locked)
         d["start_new_game"]()
         yield []
         self.assertFalse(g.inventory or g.egg_save_locked or s.water or s.water_pending)

@@ -5,11 +5,14 @@ import pygame
 
 import managers.save_manager as save_manager
 from game_states import CHOICE, DIALOGUE, PASSWORD, SPACE, SUCCESS
-from story.chapter4_story import CHECKPOINT_SCENES, PARKOUR_CHECKPOINT_IDS
+from story.chapter4_story import CHECKPOINTS, CHECKPOINT_SCENES, PARKOUR_CHECKPOINT_IDS, checkpoint_ready
+from managers.interaction_target_manager import filter_available
 from managers.save_manager import VALID_SAVE_SLOTS, get_save_slot_info
 
 
-MAP_CHECKPOINTS = {"AS-02", "AS-03", "AS-05"}
+MAP_CHECKPOINTS = {"AS-02", "AS-03", "AS-05", "AS-W01"} | {
+    key for key, (_, _, _, space) in CHECKPOINTS.items() if space is not None
+}
 CHOICE_CHECKPOINTS = {"AS-01": "scene_04_choice", "AS-06": "scene_18_choice", "AS-07": "scene_19_choice"}
 
 
@@ -31,6 +34,7 @@ class SaveController:
         self.formal_play = formal_play
         self._pending_map_save = None
         self._last_attempt = None
+        self.notice = None
         self.last_autosave_result = AutosaveResult("inactive", None, None)
         self.game = game
         self.player = player
@@ -85,6 +89,21 @@ class SaveController:
             self.close()
             return operation
         return None
+
+    def reset_autosave_ui(self):
+        self.cancel_map_checkpoint()
+        self.notice = None
+
+    def notice_lines(self):
+        if self.notice is None:
+            return None
+        result, start = self.notice
+        if pygame.time.get_ticks() - start >= 2000:
+            self.notice = None
+            return None
+        if result.status == "saved":
+            return "自動存檔完成", f"存檔 {result.slot}"
+        return "自動存檔失敗", "請手動存檔"
 
     def dialogue_checkpoint(self, screen_size):
         event = self.story_manager.autosave_event
@@ -166,6 +185,17 @@ class SaveController:
 
     def _safe_checkpoint(self, checkpoint):
         game = self.game
+        if checkpoint == "AS-W01":
+            return self.player is not None and filter_available(game) and not game.has_event("ending_water_world")
+        if checkpoint in CHECKPOINTS:
+            if checkpoint in MAP_CHECKPOINTS and self.player is None:
+                return False
+            if checkpoint == "AS-B04":
+                dialogue = self.dialogue_controller
+                if (not dialogue or dialogue.finished or dialogue.dialogue_id != game.current_scene
+                        or dialogue.current_index != 0 or self.story_manager.dialogue_after_action != "chapter4_b_dialogue"):
+                    return False
+            return checkpoint_ready(game, checkpoint)
         if checkpoint in MAP_CHECKPOINTS:
             return self._safe_map_checkpoint(checkpoint)
         if game.current_space is not None:
@@ -197,6 +227,8 @@ class SaveController:
 
         def report(status):
             self.last_autosave_result = AutosaveResult(status, checkpoint, slot)
+            if status in ("saved", "failed"):
+                self.notice = self.last_autosave_result, pygame.time.get_ticks()
             return status == "saved"
 
         if event is None:
