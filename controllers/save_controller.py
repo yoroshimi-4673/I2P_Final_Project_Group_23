@@ -4,9 +4,13 @@ import logging
 import pygame
 
 import managers.save_manager as save_manager
-from game_states import DIALOGUE, SUCCESS
+from game_states import CHOICE, DIALOGUE, PASSWORD, SPACE, SUCCESS
 from story.chapter4_story import CHECKPOINT_SCENES, PARKOUR_CHECKPOINT_IDS
 from managers.save_manager import VALID_SAVE_SLOTS, get_save_slot_info
+
+
+MAP_CHECKPOINTS = {"AS-02", "AS-03", "AS-05"}
+CHOICE_CHECKPOINTS = {"AS-01": "scene_04_choice", "AS-06": "scene_18_choice", "AS-07": "scene_19_choice"}
 
 
 @dataclass(frozen=True)
@@ -25,6 +29,7 @@ class SaveController:
                  dialogue_controller=None, story_manager=None, settings=None, formal_play=None):
         self.settings = settings
         self.formal_play = formal_play
+        self._pending_map_save = None
         self._last_attempt = None
         self.last_autosave_result = AutosaveResult("inactive", None, None)
         self.game = game
@@ -42,6 +47,8 @@ class SaveController:
             return None
 
         operation, slot = action
+        if operation in ("new", "load", "menu"):
+            self.cancel_map_checkpoint()
         if operation in ("save", "reset") and getattr(self.game, "egg_save_locked", False):
             return None
         if operation in ("save", "load", "reset"):
@@ -79,12 +86,92 @@ class SaveController:
             return operation
         return None
 
+    def dialogue_checkpoint(self, screen_size):
+        event = self.story_manager.autosave_event
+        if not event or event[0] not in MAP_CHECKPOINTS:
+            return self.autosave_active_slot(screen_size)
+        # 地圖事件只交給下一次出生配置結算，不能補存到下一個房間或欄位。
+        if (self.settings is None or self.settings.autosave_enabled is not True
+                or not self._can_autosave() or event[1] is self._last_attempt):
+            return self.autosave_active_slot(screen_size)
+        self._pending_map_save = (event, self.active_save_slot)
+        return False
+
+    @property
+    def pending_checkpoint_id(self):
+        if self._pending_map_save:
+            event, _ = self._pending_map_save
+            return event[0]
+        return None
+
+    def cancel_map_checkpoint(self):
+        if self._pending_map_save:
+            event, slot = self._pending_map_save
+            self._pending_map_save = None
+            if event is self.story_manager.autosave_event:
+                self._last_attempt = event[1]
+                self.last_autosave_result = AutosaveResult("blocked", event[0], slot)
+
+    def finish_map_checkpoint(self, screen_size, viewport_size):
+        if not self._pending_map_save:
+            return False
+        event, slot = self._pending_map_save
+        if event is not self.story_manager.autosave_event or slot != self.active_save_slot:
+            self.cancel_map_checkpoint()
+            return False
+        self._pending_map_save = None
+        return self.autosave_active_slot(screen_size, player_viewport_size=viewport_size)
+
+    def _can_autosave(self):
+        slot = self.active_save_slot
+        game = self.game
+        return (type(slot) is int and slot in VALID_SAVE_SLOTS
+                and (self.formal_play is None or self.formal_play())
+                and not (game.demo_mode or game.chapter3_trial or game.egg_save_locked
+                         or self.story_manager.water or self.story_manager.water_pending))
+
+    def _safe_map_checkpoint(self, checkpoint):
+        game = self.game
+        expected = PASSWORD if checkpoint == "AS-03" else SPACE
+        if game.game_state != expected or self.player is None:
+            return False
+        if checkpoint == "AS-02":
+            return (game.current_scene == "scene_09_corridor" and game.chapter == 2
+                    and game.has_event("t0_unlocked") and self.story_manager.chapter2_entry_playing)
+        if checkpoint == "AS-03":
+            return (game.anchor_age_is_ready() and game.has_event("anchor_fragments_placed")
+                    and game.has_event("anchor_age_ui_opened")
+                    and "anchor_age_verification" not in game.puzzle_attempts
+                    and not game.is_puzzle_solved("anchor_age_verification")
+                    and not game.has_event("anchor_verified"))
+        return (game.current_scene == "exploration" and game.current_space == "D1"
+                and game.has_event("chapter_2_completed") and game.has_item("d_palm")
+                and game.collapse.remaining is not None)
+
+    def _safe_choice_checkpoint(self, checkpoint):
+        game = self.game
+        choice = self.story_manager.choice_controller
+        if (game.game_state != CHOICE or game.current_scene != CHOICE_CHECKPOINTS[checkpoint]
+                or choice.choice_id != game.current_scene or choice.finished
+                or {option["id"] for option in choice.options} != {"A", "B", "C"}
+                or self.story_manager.dialogue_after_action is not None):
+            return False
+        if checkpoint == "AS-01":
+            return game.chapter == 0
+        retry = game.chapter3_retry
+        if (not retry or retry["gm_trial"] or not game.has_event("d_white_door_opened")
+                or game.chapter4_route is not None):
+            return False
+        return checkpoint == "AS-06" or (game.counting is not None and game.counting.phase == "final")
+
     def _safe_checkpoint(self, checkpoint):
         game = self.game
-        if (game.demo_mode or game.chapter3_trial or game.egg_save_locked
-                or game.current_space is not None or self.story_manager.water
-                or self.story_manager.water_pending):
+        if checkpoint in MAP_CHECKPOINTS:
+            return self._safe_map_checkpoint(checkpoint)
+        if game.current_space is not None:
             return False
+        if checkpoint in CHOICE_CHECKPOINTS:
+            return self._safe_choice_checkpoint(checkpoint)
         if checkpoint in ("AS-04", "AS-08"):
             chapter = 2 if checkpoint == "AS-04" else 3
             return (game.game_state == SUCCESS and game.chapter == chapter
@@ -102,7 +189,7 @@ class SaveController:
                 and self.dialogue_controller is not None and not self.dialogue_controller.finished
                 and self.dialogue_controller.dialogue_id == game.current_scene)
 
-    def autosave_active_slot(self, screen_size):
+    def autosave_active_slot(self, screen_size, *, player_viewport_size=None):
         """同步處理一次事件。維持布林回傳，通知端可讀取 last_autosave_result。"""
         slot = self.active_save_slot
         event = getattr(self.story_manager, "autosave_event", None)
@@ -120,12 +207,13 @@ class SaveController:
         self._last_attempt = token
         if self.settings is None or self.settings.autosave_enabled is not True:
             return report("inactive")
-        if (type(slot) is not int or slot not in VALID_SAVE_SLOTS
-                or (self.formal_play is not None and not self.formal_play())
+        if (not self._can_autosave()
+                or (checkpoint in MAP_CHECKPOINTS and not player_viewport_size)
                 or not self._safe_checkpoint(checkpoint)):
             return report("blocked")
         try:
-            self._save(slot, screen_size, None, screenshot=None, autosave=True)
+            viewport = player_viewport_size if checkpoint in MAP_CHECKPOINTS else None
+            self._save(slot, screen_size, viewport, screenshot=None, autosave=True)
         except (OSError, TypeError, ValueError, pygame.error) as error:
             logging.warning("Autosave %s slot %s failed: %s", checkpoint, slot, error)
             return report("failed")
@@ -151,8 +239,10 @@ class SaveController:
             if getattr(dialogue, "page_start", 0):
                 session["dialogue"]["page_start"] = dialogue.page_start
         if autosave:
-            # 本批五個事件皆無探索角色，避免帶入上一個房間的位置。
-            save_manager.save_game(self.game, slot, None, self.hotbar_controller, None,
+            checkpoint = self.story_manager.autosave_event[0]
+            session["checkpoint_id"] = checkpoint
+            player = self.player if checkpoint in MAP_CHECKPOINTS else None
+            save_manager.save_game(self.game, slot, player, self.hotbar_controller, None,
                                    session=session, validate=True)
         else:
             save_manager.save_game(self.game, slot, self.player, self.hotbar_controller,

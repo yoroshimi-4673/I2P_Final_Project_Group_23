@@ -962,6 +962,8 @@ def finish_dialogue_and_open_ready_puzzle():
     global last_player_space
     pending_puzzle_id = story_manager.pending_puzzle_id
     action = story_manager.finish_dialogue_action()
+    if action == "dialogue_checkpoint":
+        save_controller.dialogue_checkpoint(screen.get_size())
     if action == "demo_end":
         background = pygame.Surface(screen.get_size())
         draw_dialogue_background(background, (-1, -1), draw_player=False)
@@ -1333,6 +1335,9 @@ def restore_loaded_session(session):
 
     ui_screen = UI_GAME
     ui_overlay = None
+    if (session.get("checkpoint_id") == "AS-03" and game.game_state == SPACE
+            and game.anchor_age_is_ready() and not game.is_puzzle_solved("anchor_age_verification")):
+        interaction_controller.open_anchor_age_verification()
     if game.current_scene == ZERO_SCENE and game.zero_investigation and game.zero_investigation.station:
         interaction_controller.open_zero_station(game.zero_investigation.station)
 
@@ -2321,6 +2326,15 @@ while running:
                 game.complete_event("tutorial_closed")
             last_player_space = game.current_space  # 記錄已放置角色的目前空間
 
+    if save_controller.pending_checkpoint_id:
+        ready = (ui_screen == UI_GAME and ui_overlay is None and last_player_space == game.current_space
+                 and not interaction_ui.notification and not interaction_controller.race
+                 and not basketball.match)
+        if save_controller.pending_checkpoint_id == "AS-03":
+            ready = (ready and interaction_ui.mode == "multi_input"
+                     and puzzle_manager.get_failure_stage("anchor_age_verification") == "far")
+        save_controller.finish_map_checkpoint(screen.get_size(), vp_surface.get_size() if ready else None)
+
     if ui_screen == UI_MENU:
         player.set_pixel_style(False)
 
@@ -2827,6 +2841,9 @@ while running:
                     mouse_pos
                 )
             )
+
+            if result == "toggle_autosave" and not settings_controller.autosave_enabled:
+                save_controller.cancel_map_checkpoint()
 
             if result == "open_codex":
 

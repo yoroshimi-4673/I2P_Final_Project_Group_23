@@ -15,6 +15,17 @@ from managers.interaction_manager import (
 from managers.game_manager import T3_ASH_ITEMS
 
 
+# 只由正式對話結算發送，讀檔和重試直接重建畫面，不經這張表。
+DIALOGUE_CHECKPOINTS = {
+    "start_first_choice": ("intro", "AS-01"),
+    "start_chapter2": ("chapter_1_end", "AS-02"),
+    "open_anchor_age_verification": ("scene_13_terminal", "AS-03"),
+    "enter_d1": ("scene_16", "AS-05"),
+    "chapter3_choice": ("scene_18", "AS-06"),
+    "chapter3_final_choice": ("scene_19", "AS-07"),
+}
+
+
 class StoryManager:
     """管理章節劇情流程與Dialogue完成後的後續動作。"""
 
@@ -865,8 +876,9 @@ class StoryManager:
         """依照Dialogue用途處理後續遊戲流程。"""
 
         action = self.dialogue_after_action
+        dialogue = self.dialogue_controller
+        completed = dialogue.dialogue_id if dialogue.finished else None
         if action == "water_world":
-            dialogue = self.dialogue_controller
             if (self.game.demo_mode or self.water is None or self.water.shot != "shout"
                     or self.game.current_scene != SCENE or dialogue.dialogue_id != SCENE
                     or not dialogue.finished or dialogue.current_index != 15):
@@ -1005,3 +1017,8 @@ class StoryManager:
             )
 
             self.game.game_state = SPACE
+
+        checkpoint = DIALOGUE_CHECKPOINTS.get(action)
+        if checkpoint and checkpoint[0] == completed:
+            self.mark_checkpoint(checkpoint[1])
+            return "dialogue_checkpoint"
