@@ -97,15 +97,15 @@ class Chapter2ProgressionTests(TestCase):
             f.click("t7_letter")
             self.assertEqual(f.ui.notification["item_id"], "t7_letter")
             f.click("ok")
-            f.click("close")
-            self.assertFalse(f.game.has_event("t7_letter_read"))
-        HotbarController(f.game, f.game_ui, f.ui, f.interaction).open_item("t7_letter")
-        f.expect_dialogue("scene_11_letter")
+        else:
+            HotbarController(f.game, f.game_ui, f.ui, f.interaction).open_item("t7_letter")
         self.assertEqual(f.ui.mode, "readable")
+        self.assertFalse(f.game.has_event("t7_letter_read"))
+        f.click("close")
+        f.expect_dialogue("scene_11_letter")
         f.read_current_dialogue()
         self.assertEqual(f.story.is_time_door_unlocked("T3"), unlocked)
         self.assertTrue(f.game.t7_letter_is_read())
-        f.click("close")
 
     def finish_unlock_dialogue(self):
         f = self.f
@@ -177,10 +177,8 @@ class Chapter2ProgressionTests(TestCase):
                     f.story.start_chapter2()
                 f.play_chapter2_to_t7()
                 if demo:
-                    f.open("t7_desk")
-                    f.click("t7_letter")
-                    f.click("ok")
-                    f.click("close")
+                    # Simulate a legacy save with a collected but unread letter.
+                    f.game.add_item("t7_letter")
                 self.drawer()
                 self.assertFalse(f.story.is_time_door_unlocked("T3"))
                 self.rub()

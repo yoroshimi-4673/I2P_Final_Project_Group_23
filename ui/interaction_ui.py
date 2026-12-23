@@ -959,17 +959,6 @@ class InteractionUI:
         palm = item == "d_palm"
         owned = self.game.has_item(item)
         root = "assets/素材庫/第三章/UI/"
-        if palm and owned:
-            path = root + "出示掌心.png"
-            art = self.game_ui.load_image(path)
-            if art is not None:
-                area = self.draw_modal_base(screen, width=700, height=200, show_panel=False)
-                bounds = self.game_ui.get_fitted_image_rect(art, area)
-                self.game_ui.draw_asset(screen, path, bounds)
-                # 完整掌心面板沿用圖中出示按鈕
-                sx, sy = bounds.width / art.get_width(), bounds.height / art.get_height()
-                return {"present": pygame.Rect(bounds.x + round(709 * sx), bounds.y + round(150 * sy),
-                                                round(139 * sx), round(46 * sy))}
         modal = self.draw_modal_base(screen, width=540, height=350)
         if not owned:
             self.draw_multiline_text(screen, "缺少必要證據，請讀取備有該道具的進度。",
@@ -977,8 +966,9 @@ class InteractionUI:
             return {}
 
         if palm:
+            self.game_ui.draw_asset(screen, self.objects[item]["ui_asset"], pygame.Rect(modal.x + 25, modal.y + 80, 110, 110))
             self.draw_multiline_text(screen, self.objects[item]["description"],
-                                     modal.x + 25, modal.y + 30, modal.width - 50)
+                                     modal.x + 150, modal.y + 80, modal.width - 175)
         else:
             asset_key = "ui_asset" if self.photo_side == "front" else "ui_back_asset"
             self.game_ui.draw_item_asset(screen, item, modal.inflate(-48, -86).move(0, -24), asset_key=asset_key)
@@ -1006,87 +996,67 @@ class InteractionUI:
         self.result = {"name": self.objects[object_id]["name"], "description": text,
                        "action": action, "full_panel": full_panel}
 
-    def draw_chapter_mechanism(self, screen, mouse_pos):
-        if self.result["full_panel"]:
-            buttons = self.draw_object_panel_asset(screen)
-            if buttons is not None:
-                return buttons
+    def draw_layered_object_content(self, screen, modal, title, description, *, icon_path=None, icon_crop=None, photo_back=False):
+        """分別繪製標題、物件圖與文字。"""
+        heading = self.game_ui.font_large.render(title, True, (255, 220, 140))
+        screen.blit(heading, (modal.x + 25, modal.y + 20))
+        preview = pygame.Rect(modal.x + 25, modal.y + 70, 110, 110)
+        if photo_back:
+            draw_photo_back(self.game_ui, screen, preview, dents=True)
+        elif icon_path and icon_crop:
+            image = self.game_ui.load_image(icon_path)
+            if image is not None:
+                crop = pygame.Rect(icon_crop).clip(image.get_rect())
+                if crop.width and crop.height:
+                    part = image.subsurface(crop)
+                    fitted = self.game_ui.scale_image_to_fit(part, preview)
+                    screen.blit(fitted, fitted.get_rect(center=preview.center))
+        elif icon_path:
+            self.game_ui.draw_asset(screen, icon_path, preview)
+        else:
+            pygame.draw.rect(screen, (70, 91, 99), preview, width=1, border_radius=4)
+        self.draw_multiline_text(screen, description, modal.x + 150, modal.y + 75, modal.width - 175)
 
-        modal = self.draw_modal_base(screen, width=520, height=290)
-        name = self.game_ui.font_large.render(self.result["name"], True, (255, 220, 140))
-        screen.blit(name, (modal.x + 25, modal.y + 20))
-        text_left = modal.x + 25
-        obj = self.objects[self.current_object_id]
-        panel = self.game_ui.load_image(obj.get("panel_asset"))
-        if panel is not None:
-            # 動態版本取用正式面板內的物件圖示
-            src_rect = pygame.Rect(130, 193, 158, 156).clip(panel.get_rect())
-            if src_rect.width > 0 and src_rect.height > 0:
-                icon = panel.subsurface(src_rect)
-            box = pygame.Rect(text_left, modal.y + 79, 98, 98)
-            fitted = self.game_ui.scale_image_to_fit(icon, box)
-            screen.blit(fitted, fitted.get_rect(center=box.center))
-            text_left = box.right + 15
-        self.draw_multiline_text(screen, self.result["description"], text_left, modal.y + 84,
-                                 modal.right - 25 - text_left)
-        back = pygame.Rect(modal.x + 25, modal.bottom - 60, 120, 38)
-        self.game_ui.draw_button(screen, "返回", back, back.collidepoint(mouse_pos))
-        buttons = {"back": back}
-        if action := self.result["action"]:
-            operate = pygame.Rect(modal.right - 185, back.y, 160, back.height)
-            if not (action == "打開排水輪" and self.game_ui.draw_asset(screen, obj.get("operate_asset"), operate)):
-                self.game_ui.draw_button(screen, action, operate, operate.collidepoint(mouse_pos))
-            buttons["operate"] = operate
+    def interaction_icon(self, object_id):
+        """Read the object image configured in data/objects.json."""
+        obj = self.objects.get(object_id, {})
+        if "ui_asset" in obj:
+            return obj["ui_asset"] or None, obj.get("ui_asset_crop")
+        if obj.get("panel_asset"):
+            return obj["panel_asset"], (130, 193, 157, 156)
+        return None, None
+
+    def draw_layered_object_panel(self, screen, mouse_pos):
+        modal = self.draw_modal_base(screen, width=590, height=330)
+        icon, crop = self.interaction_icon(self.current_object_id)
+        self.draw_layered_object_content(screen, modal, self.result["name"], self.result["description"],
+                                         icon_path=icon, icon_crop=crop)
+        buttons = {}
+        if self.mode == "rift":
+            available = self.result["status"] == "rift_available"
+            actions = (("cancel", "返回"), ("enter", "進入" + self.result["target_name"] if available else "無法進入"))
+        elif self.mode == "chapter_mechanism" and self.result.get("action"):
+            available = True
+            actions = (("back", "返回"), ("operate", self.result["action"]))
+        else:
+            available = True
+            actions = (("back", "返回"),)
+        for index, (key, label) in enumerate(actions):
+            area = pygame.Rect(0, modal.bottom - 60, 150, 38)
+            area.right = modal.right - 25 - (len(actions) - 1 - index) * 165
+            self.game_ui.draw_button(screen, label, area, area.collidepoint(mouse_pos),
+                                     enabled=available if key == "enter" else True)
+            buttons[key] = area
         return buttons
 
-    def draw_object_panel_asset(self, screen):
+    def draw_chapter_mechanism(self, screen, mouse_pos):
+        return self.draw_layered_object_panel(screen, mouse_pos)
+
+    def draw_object_panel_asset(self, screen, mouse_pos):
         obj = self.objects.get(self.current_object_id, {})
-        panel = self.game_ui.load_image(obj.get("panel_asset"))
-        if panel is None:
+        if not obj.get("panel_asset"):
             return None
-        # 完整面板直接疊在半透明遮罩上
-        modal = self.draw_modal_base(screen, width=590, height=440, show_panel=False)
-        fitted = self.game_ui.get_fitted_image_rect(panel, modal)
-        self.game_ui.draw_asset(screen, obj["panel_asset"], fitted)
-
-        def control_rect(bounds):
-            x, y, width, height = bounds
-            sx, sy = fitted.width / panel.get_width(), fitted.height / panel.get_height()
-            return pygame.Rect(fitted.x + round(x * sx), fitted.y + round(y * sy),
-                               round(width * sx), round(height * sy))
-
-        # 若為回聲門支線整張面板 PNG（右下角為「返回」與右側主操作鍵），優先以面板座標框出控制區
-        panel_path = obj.get("panel_asset") or ""
-        if "回聲門支線" in panel_path and "panel_back" not in obj:
-            ref_w, ref_h = panel.get_width(), panel.get_height()
-            # 依面板參考尺寸換算右上關閉鍵、右下「返回」鍵與右側主操作鍵
-            close = control_rect((round(ref_w * 0.78), round(ref_h * 0.22), round(ref_w * 0.045), round(ref_h * 0.055)))
-            back = control_rect((round(ref_w * 0.555), round(ref_h * 0.735), round(ref_w * 0.11), round(ref_h * 0.075)))
-            action_rect = control_rect((round(ref_w * 0.675), round(ref_h * 0.735), round(ref_w * 0.175), round(ref_h * 0.075)))
-            if self.mode == "rift":
-                if self.result.get("status") != "rift_available":
-                    self.game_ui.draw_button(screen, "尚未開放", action_rect, False, enabled=False)
-                return {"cancel": back, "enter": action_rect, "panel_close": close}
-            buttons = {"back": back, "panel_close": close}
-            if self.mode == "chapter_mechanism" and self.result.get("action"):
-                buttons["operate"] = action_rect
-            return buttons
-
-        if "panel_back" not in obj:
-            return None
-        close = control_rect((598, 119, 41, 40))
-        back = control_rect(obj["panel_back"])
-        if self.mode != "rift":
-            buttons = {"back": back, "panel_close": close}
-            if self.mode == "chapter_mechanism" and self.result["action"] and "panel_operate" in obj:
-                buttons["operate"] = control_rect(obj["panel_operate"])
-            return buttons
-        if "panel_enter" not in obj:
-            return None
-        enter = control_rect(obj["panel_enter"])
-        if self.result["status"] != "rift_available":
-            self.game_ui.draw_button(screen, "尚未開放", enter, False, enabled=False)
-        return {"cancel": back, "enter": enter, "panel_close": close}
+        return self.draw_layered_object_panel(screen, mouse_pos)
 
     def draw_inspectable(
         self,
@@ -1111,7 +1081,7 @@ class InteractionUI:
             drawn = self.game_ui.draw_button(screen, "返回", back, back.collidepoint(mouse_pos))
             return {"back": drawn or back}
 
-        buttons = self.draw_object_panel_asset(screen)
+        buttons = self.draw_object_panel_asset(screen, mouse_pos)
         if buttons is not None:
             return buttons
 
@@ -1178,7 +1148,10 @@ class InteractionUI:
         mouse_pos
     ):
         """繪製Rift確認Popup。"""
-        buttons = self.draw_object_panel_asset(screen)
+        if "ui_asset" in self.objects.get(self.current_object_id, {}):
+            return self.draw_layered_object_panel(screen, mouse_pos)
+
+        buttons = self.draw_object_panel_asset(screen, mouse_pos)
         if buttons is not None:
             return buttons
 

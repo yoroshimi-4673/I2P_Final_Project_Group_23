@@ -1174,6 +1174,9 @@ class InteractionController:
             return
         if self.interaction_ui.mode == "item_notification" and event.key in (pygame.K_ESCAPE, pygame.K_RETURN):
             notification = self.interaction_ui.notification or {}
+            if notification.get("item_id") == "t7_letter":
+                self.open_newly_collected_t7_letter()
+                return
             if notification.get("achievement"):
                 self.show_next_item_notification()
                 return
@@ -1295,8 +1298,7 @@ class InteractionController:
 
 
             if self.interaction_ui.mode == "readable":
-                self.interaction_ui.close()
-                self.finish_interaction_sequence()
+                self.close_readable()
 
             elif self.interaction_ui.mode == "password":
                 self.interaction_ui.close()
@@ -1309,13 +1311,16 @@ class InteractionController:
                 self.finish_interaction_sequence()
 
     def open_inventory_document(self, item_id, item_data):
-        """開啟背包文件，首次讀信時啟動原有劇情。"""
+        """開啟背包文件。"""
         self.interaction_ui.open_readable(item_id)
-        if (
-            item_data.get("knowledge_reward") == "future_age_14"
-            and not self.game.t7_letter_is_read()
-        ):
+
+    def close_readable(self):
+        """關閉文件後記錄首次閱讀並播放讀信劇情。"""
+        item_id = self.interaction_ui.current_object_id
+        self.interaction_ui.close()
+        if item_id == "t7_letter" and not self.game.t7_letter_is_read():
             self.story_manager.complete_t7_letter()
+        self.finish_interaction_sequence()
 
 
     def handle_click(
@@ -1926,8 +1931,7 @@ class InteractionController:
         elif mode == "readable":
 
             if buttons["close"].collidepoint(mouse_pos):
-                self.interaction_ui.close()
-                self.finish_interaction_sequence()
+                self.close_readable()
 
         elif mode == "item":
 
@@ -1955,7 +1959,9 @@ class InteractionController:
             ):
                 notification = self.interaction_ui.notification or {}
                 station = notification.get("echo_station")
-                if notification.get("achievement"):
+                if notification.get("item_id") == "t7_letter":
+                    self.open_newly_collected_t7_letter()
+                elif notification.get("achievement"):
                     self.show_next_item_notification()
                 elif notification.get("zero_photo"):
                     self.interaction_ui.close()
@@ -1992,6 +1998,11 @@ class InteractionController:
                 else:
                     self.return_from_interaction()
 
+
+    def open_newly_collected_t7_letter(self):
+        """確認取得信件後直接顯示內容，閱讀後才可繼續。"""
+        self.interaction_ui.close()
+        self.open_inventory_document("t7_letter", self.interaction_ui.objects["t7_letter"])
 
     def open_container_child(
         self,

@@ -510,6 +510,20 @@ class Chapter2FlowTests(unittest.TestCase):
             self.click("ok")
         self.assertFalse(self.ui.is_open())
 
+    def test_t7_letter_notification_keyboard_opens_reader(self):
+        for key in (pygame.K_RETURN, pygame.K_ESCAPE):
+            with self.subTest(key=key):
+                self.game.reset_game()
+                self.game.enter_space("T7")
+                self.open("t7_desk")
+                self.click("t7_letter")
+                self.interaction.handle_key(pygame.event.Event(pygame.KEYDOWN, key=key))
+                self.assertEqual(self.ui.mode, "readable")
+                self.assertFalse(self.game.has_event("t7_letter_read"))
+                self.interaction.handle_key(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
+                self.assertTrue(self.game.t7_letter_is_read())
+                self.expect_dialogue("scene_11_letter")
+
     def test_letter_reader_falls_back_to_thumbnail_and_discovered_letter_stays_hidden(self):
         self.game.enter_space("T7")
         letter = self.objects["t7_letter"]
@@ -713,19 +727,14 @@ class Chapter2FlowTests(unittest.TestCase):
         self.assertFalse(g.has_event("t7_letter_read"))
         self.assertFalse(g.has_knowledge("future_age_14"))
         self.click("ok")
-        self.assertEqual(
-            [child["object_id"] for child in self.ui.result["contents"]],
-            ["t7_desk_drawer"]
-        )
-        self.click("close")
-        hotbar = HotbarController(g, self.game_ui, self.ui, self.interaction)
-        hotbar.open_item("t7_letter")
         self.assertEqual(self.ui.mode, "readable")
-        self.expect_dialogue("scene_11_letter")
-        self.assertTrue(g.has_event("t7_letter_read"))
+        self.assertFalse(g.has_event("t7_letter_read"))
         self.assertEqual(self.ui.result["asset"], self.objects["t7_letter"]["reader_asset"])
         self.click("close")
+        self.expect_dialogue("scene_11_letter")
+        self.assertTrue(g.has_event("t7_letter_read"))
         self.finish()
+        hotbar = HotbarController(g, self.game_ui, self.ui, self.interaction)
         g = self.game
         self.assertTrue(g.has_knowledge("number_0347"))
         self.assertTrue(g.has_knowledge("future_age_14"))

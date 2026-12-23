@@ -2,12 +2,14 @@
     "tomorrow": {
         "tag": "GOOD END 01",
         "title": "明天見",
-        "description": "這一次，他說明天見。明天真的來了。"
+        "description": "這一次，他說明天見。明天真的來了。",
+        "art": "assets/素材庫/第四章/原始場景/三〇七病房_白天過場.png"
     },
     "first_day": {
         "tag": "NORMAL END",
         "title": "第一天",
-        "description": "你終於給了她所有的今天，卻再也無法給她一個明天。"
+        "description": "你終於給了她所有的今天，卻再也無法給她一個明天。",
+        "art": "assets/素材庫/第四章/原始場景/三〇七病房_白天過場.png"
     },
     "one_hundred_one": {
         "tag": "TRUE END",
