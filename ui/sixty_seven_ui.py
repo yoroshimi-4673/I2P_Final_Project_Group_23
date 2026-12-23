@@ -52,7 +52,7 @@ def draw_race(panel, screen, mouse):
         if phase == "rules":
             label("你想當67王嗎，先打敗我", 246, GOLD, 34)
             label("從 6 開始，交替按 6、7，共按對 67 下。", 297)
-            label("電腦 15 秒完成，按錯不計次，每次加罰 0.67 秒。", 334)
+            label("按錯不計次，每次加罰 0.67 秒。", 334)
             label("獲勝可得『67王』徽章。", 371, MINT)
             button("start", "開始比賽", 133, 410)
     else:

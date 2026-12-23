@@ -105,10 +105,6 @@
             {
                 "type": "item",
                 "value": "present_fragment"
-            },
-            {
-                "type": "item",
-                "value": "rubbing_paper"
             }
         ],
         "on_complete": {
@@ -127,13 +123,9 @@
         "rewards": [
             {
                 "type": "item",
-                "value": "future_fragment"
+                "value": "rubbing_paper"
             }
-        ],
-        "on_complete": {
-            "type": "story_event",
-            "event": "t7_fragment_confirmed"
-        }
+        ]
     },
     "t7_circuit": {
         "chapter": 2,
@@ -202,6 +194,10 @@
             {
                 "type": "item",
                 "value": "t3_note"
+            },
+            {
+                "type": "item",
+                "value": "seed_bag"
             }
         ],
         "on_complete": {

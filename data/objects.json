@@ -749,11 +749,78 @@
         "knowledge_reward": "future_age_14",
         "hide_after_discovered": "t7_letter"
     },
+    "t0_calendar": {
+        "name": "牆上的日曆",
+        "type": "readable",
+        "space": "T0",
+        "description": "日曆上留著照顧花朵的筆記。",
+        "reader_asset": "assets/素材庫/第二章/T+0/T+0_calendar_ui.png"
+    },
+    "t0_curtain": {
+        "name": "窗簾",
+        "type": "flower",
+        "space": "T0",
+        "description": "窗簾"
+    },
+    "t0_pot": {
+        "name": "盆栽",
+        "type": "flower",
+        "space": "T0",
+        "description": "盆栽"
+    },
+    "t3_calendar": {
+        "name": "牆上的日曆",
+        "type": "readable",
+        "space": "T3",
+        "description": "日曆上留著照顧花朵的筆記。",
+        "reader_asset": "assets/素材庫/第二章/T-3/T-3_calendar_ui.png"
+    },
+    "t3_curtain": {
+        "name": "窗簾",
+        "type": "flower",
+        "space": "T3",
+        "description": "窗簾"
+    },
+    "t3_pot": {
+        "name": "盆栽",
+        "type": "flower",
+        "space": "T3",
+        "description": "盆栽"
+    },
+    "t7_curtain": {
+        "name": "窗簾",
+        "type": "flower",
+        "space": "T7",
+        "description": "窗簾"
+    },
+    "t7_pot": {
+        "name": "盆栽",
+        "type": "flower",
+        "space": "T7",
+        "description": "盆栽"
+    },
+    "seed_bag": {
+        "name": "種子袋",
+        "type": "item",
+        "description": "時間膠囊裡的種子。把它種在過去的病房裡。",
+        "ui_asset": "assets/素材庫/第二章/plants/seed_bag.png",
+        "collectable": true
+    },
+    "watering_can": {
+        "name": "澆水壺",
+        "type": "item",
+        "description": "裝滿水的小壺，可以反覆用來澆花。",
+        "ui_asset": "assets/素材庫/第二章/plants/watering_can.png",
+        "collectable": true,
+        "space": "T3",
+        "consumable": false
+    },
     "t7_calendar": {
         "name": "牆上的日曆",
-        "type": "inspectable",
+        "type": "readable",
         "space": "T7",
-        "description": "日曆停在某一天，那一天被特別圈了起來。"
+        "description": "日曆停在某一天，那一天被特別圈了起來。",
+        "reader_asset": "assets/素材庫/第二章/T+7/T+7_calendar_ui.png"
     },
     "t7_desk_drawer": {
         "name": "書桌抽屜",

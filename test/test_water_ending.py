@@ -107,7 +107,7 @@ class WaterTests(unittest.TestCase):
 
     def test_boundary_and_main_room_navigation(self):
         base = pygame.Surface((1600, 1200))
-        for y, allowed in ((722, False), (721, True), (720, True), (722, False)):
+        for y, allowed in ((634, False), (633, True), (632, True), (634, False)):
             self.p.rect.center = 108, y
             self.assertEqual(filter_revealed(self.g, self.p, base, self.f.layout), allowed)
         for size in SIZES:
@@ -120,7 +120,7 @@ class WaterTests(unittest.TestCase):
                 self.assertFalse(self.c.open_object(FILTER, self.p, self.v))
                 for source in ("d1_cabinet", "d3_valve_rift"):
                     self.maps.place_player(self.p, "D2", self.v, entry_object_id=source)
-                    self.click_map(self.ui.base_to_viewport((88, 329), self.v))
+                    self.click_map(self.ui.base_to_viewport((72, 300), self.v))
                     for _ in range(600):
                         self.nav.update_player(1/60, set(), self.walls, self.poly, self.v, self.objects, self.areas)
                         self.assertTrue(self.p.is_footprint_walkable(self.p.rect.center, self.walls, self.poly))
@@ -251,8 +251,11 @@ class WaterTests(unittest.TestCase):
         self.archive.path.write_text('{"unlocked":["tomorrow"]}', encoding="utf8")
         save_manager.save_game(self.g, 3)
         self.save.active_save_slot = 1
+        save_manager.save_game(self.g, 1)
+        original = save_manager.get_save_path(1).read_bytes()
         self.finish()
         self.register()
+        self.assertEqual(save_manager.get_save_path(1).read_bytes(), original)
         self.assertFalse(self.g.egg_save_locked)
         self.assertTrue(self.g.has_event("ending_water_world"))
         self.assertEqual(self.archive.unlocked(), {"tomorrow", "water_world"})
@@ -262,7 +265,7 @@ class WaterTests(unittest.TestCase):
         with patch.object(self.save, "autosave_active_slot") as auto, patch.object(self.archive, "unlock") as unlock:
             for slot in (1, 2, 3):
                 self.assertTrue(save_manager.load_game(self.g, slot))
-                if slot == 3:
+                if slot in (1, 3):
                     self.assertEqual(self.g.current_space, "D2")
                 else:
                     self.assertEqual((self.g.game_state, self.g.current_scene, self.g.current_space), (SUCCESS, END, None))
@@ -278,19 +281,21 @@ class WaterTests(unittest.TestCase):
         path.write_text(json.dumps(data), encoding="utf8")
         self.assertFalse(save_manager.load_game(GameManager(), 2))
 
-    def test_save_failure_and_unbound_slot(self):
+    def test_water_unlock_without_any_slot_write(self):
         save_manager.save_game(self.g, 3)
         before = save_manager.get_save_path(3).read_bytes()
         self.finish()
         self.save.active_save_slot = 1
-        with patch.object(save_manager, "_write_slot", side_effect=OSError("test write error")):
+        with patch.object(self.save, "autosave_active_slot") as auto, patch.object(save_manager, "_write_slot") as write:
             self.register()
+            auto.assert_not_called()
+            write.assert_not_called()
         self.assertFalse(save_manager.get_save_path(1).exists())
         self.assertEqual(save_manager.get_save_path(3).read_bytes(), before)
         self.assertEqual(self.archive.unlocked(), {"water_world"})
 
     def test_ending_and_archive_layout(self):
-        self.assertEqual(len(ENDINGS), 5)
+        self.assertEqual(len(ENDINGS), 6)
         self.assertEqual(ENDINGS["water_world"]["art"], ROOT + "木筏出海與結局背景.png")
         for size in SIZES:
             screen = pygame.Surface(size)

@@ -43,6 +43,7 @@ class InteractionUI:
 
         self.notification = None
         self.dial_digit_images = {}
+        self.wall_transition = None
 
     # ========================================================
     # State
@@ -68,6 +69,7 @@ class InteractionUI:
         self.result = None
 
         self.puzzle_controller.close_puzzle()
+        self.wall_transition = None
 
         self.photo_id = None
 
@@ -188,18 +190,15 @@ class InteractionUI:
     ):
         """繪製置中的可閱讀文件。"""
 
+        calendar = self.current_object_id in ("t3_calendar", "t0_calendar", "t7_calendar")
         modal = self.draw_modal_base(
-            screen,
-            width=600,
-            height=500
+            screen, width=760 if calendar else 600, height=560 if calendar else 500,
+            show_panel=not calendar,
         )
-
-        image_rect = pygame.Rect(
-            modal.x + 60,
-            modal.y + 40,
-            modal.width - 120,
-            modal.height - 120
-        )
+        image_rect = pygame.Rect(modal.x + 60, modal.y + 40, modal.width - 120, modal.height - 120)
+        if calendar:
+            image_rect = pygame.Rect(modal.x + 20, modal.y + 12, modal.width - 40, modal.height - 116)
+            image_rect = self.game_ui.get_fitted_image_rect(self.game_ui.load_image(self.result["asset"]), image_rect)
 
         self.game_ui.draw_asset(
             screen,
@@ -712,6 +711,8 @@ class InteractionUI:
             "searchable": self.draw_searchable,
             "inspectable": self.draw_inspectable,
             "chapter_mechanism": self.draw_chapter_mechanism,
+            "flower": self.draw_chapter_mechanism,
+            "flower_confirm": self.draw_chapter_mechanism,
             "story_evidence": self.draw_story_evidence,
             "rift": self.draw_rift,
             "password": self.draw_password,
@@ -1029,13 +1030,21 @@ class InteractionUI:
     def draw_layered_object_panel(self, screen, mouse_pos):
         modal = self.draw_modal_base(screen, width=590, height=330)
         icon, crop = self.interaction_icon(self.current_object_id)
+        flower_icon = self.result.get("flower_icon")
+        if flower_icon:
+            icon, crop = flower_icon, None
         self.draw_layered_object_content(screen, modal, self.result["name"], self.result["description"],
                                          icon_path=icon, icon_crop=crop)
+        if flower_icon and self.current_object_id == "t7_pot" and self.game.flower_reward_ready():
+            preview = pygame.Rect(modal.x + 25, modal.y + 70, 110, 110)
+            gem = pygame.Rect(0, 0, 32, 32)
+            gem.center = preview.centerx, preview.y + 42
+            self.game_ui.draw_asset(screen, self.objects["future_fragment"]["ui_asset"], gem)
         buttons = {}
         if self.mode == "rift":
             available = self.result["status"] == "rift_available"
             actions = (("cancel", "返回"), ("enter", "進入" + self.result["target_name"] if available else "無法進入"))
-        elif self.mode == "chapter_mechanism" and self.result.get("action"):
+        elif self.mode in ("chapter_mechanism", "flower", "flower_confirm") and self.result.get("action"):
             available = True
             actions = (("back", "返回"), ("operate", self.result["action"]))
         else:
@@ -1044,8 +1053,12 @@ class InteractionUI:
         for index, (key, label) in enumerate(actions):
             area = pygame.Rect(0, modal.bottom - 60, 150, 38)
             area.right = modal.right - 25 - (len(actions) - 1 - index) * 165
-            self.game_ui.draw_button(screen, label, area, area.collidepoint(mouse_pos),
-                                     enabled=available if key == "enter" else True)
+            obj = self.objects.get(self.current_object_id, {})
+            drawn = key == "operate" and obj.get("operate_asset") and self.game_ui.draw_asset(
+                screen, obj["operate_asset"], area)
+            if not drawn:
+                self.game_ui.draw_button(screen, label, area, area.collidepoint(mouse_pos),
+                                         enabled=available if key == "enter" else True)
             buttons[key] = area
         return buttons
 
@@ -1384,13 +1397,22 @@ class InteractionUI:
         stage = self.puzzle_controller.puzzle_manager.get_failure_stage(
             "anchor_age_verification"
         )
-        ratio = config["stages"].get(stage, 0)
-        width = int(screen.get_width() * ratio)
-        if width > 0:
-            wall = pygame.Surface((width, screen.get_height()), pygame.SRCALPHA)
+        now = pygame.time.get_ticks()
+        target = config["stages"].get(stage, 0)
+        if self.wall_transition is None:
+            self.wall_transition = (now, 0, target)
+        start, initial, previous = self.wall_transition
+        t = min(1, max(0, (now - start) / 300))
+        ratio = initial + (previous - initial) * t * t * (3 - 2 * t)
+        if previous != target:
+            # 快速連續作答時從當下可見的位置接續。
+            self.wall_transition = (now, ratio, target)
+        height = round(screen.get_height() * ratio / 2)
+        if height:
+            wall = pygame.Surface((screen.get_width(), height), pygame.SRCALPHA)
             wall.fill((*config["color"], config["alpha"]))
-            screen.blit(wall, (screen.get_width() - width, 0))
-
+            screen.blit(wall, (0, 0))
+            screen.blit(wall, (0, screen.get_height() - height))
 
     def draw_multi_input(self, screen, mouse_pos):
         """分別顯示三個時間年齡及共用數字輸入。"""

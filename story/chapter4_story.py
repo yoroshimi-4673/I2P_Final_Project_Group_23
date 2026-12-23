@@ -1,8 +1,9 @@
-from game_states import DAY_BOARD, MEMORY_DOORS, PARKOUR, SPACE, SUCCESS, TIME_LINK, TIMING_CALIBRATION
+from game_states import COORDINATES, DIALOGUE, DAY_BOARD, MEMORY_DOORS, PARKOUR, SPACE, SUCCESS, TIME_LINK, TIMING_CALIBRATION
 from mechanisms.chapter4.time_link import ERAS, TimeLink
 from mechanisms.chapter4.timing_calibration import TimingCalibration
 from story.echo_story import ECHO_SCENES, EchoStory
-from story.final_story import FINAL_DIALOGUES, FINAL_SCENES, FinalStory
+from story.final_story import (C_COORDINATES, C_NINETY, D_WAKE, FINAL_DIALOGUES, FINAL_SCENES,
+                               ZERO_SCENE, ZERO_SPACE, FinalStory)
 from mechanisms.chapter4.day_cycle import ACTIVITIES, EXPLORE, WARD, DayCycle, ward_target_available
 from mechanisms.chapter4.lab_investigation import CROSSROADS, INVESTIGATIONS, LAB_SCENE, LAB_SPACE, PALM, LabInvestigation, lab_target_available
 from mechanisms.chapter4.parkour_manager import ParkourManager
@@ -19,6 +20,7 @@ LAB = "scene_22_a"
 GOOD_END = "good_end_01"
 COMPLETE = "chapter_4_a_complete"
 CHECKPOINT_SCENES = ("scene_21_a_echo_birthday", "scene_21_a_echo_hospital", "scene_21_a_echo_page")
+PARKOUR_CHECKPOINT_IDS = ("AS-A03", "AS-A04", "AS-A05")
 RUN_SCENES = {RUN_PENDING, RUN, LAB, GOOD_END, COMPLETE, *CHECKPOINT_SCENES}
 MEMORY_SCENES = {scene: key for key, (_, scene) in MEMORIES.items()}
 ROUTE_A_SCENES = {INTRO, DOORS, LINK, LEGACY_ENTRY, *MEMORY_SCENES, *RUN_SCENES}
@@ -61,6 +63,82 @@ TRANSFER_EVENT = "c4_transferred"
 REPLY_EVENT = "c4_reply_received"
 C_DIALOGUES |= FINAL_DIALOGUES
 ROUTE_C_SCENES = {C_PENDING, LAB_SCENE, C_TIME_PENDING, *C_DIALOGUES, *C_TIME_SCENES, *ECHO_SCENES, *FINAL_SCENES}
+
+
+# 對話來源、落點、遊戲狀態及探索空間。還原函式不發送抵達事件。
+CHECKPOINTS = {
+    "AS-A01": (INTRO, DOORS, MEMORY_DOORS, None),
+    "AS-A02": (LINK, RUN, PARKOUR, None),
+    "AS-B01": (B_INTRO, EXPLORE, SPACE, WARD),
+    "AS-B02": (B_WAKE, B_BOARD, DAY_BOARD, None),
+    "AS-B03": (B_LINK, B_BOARD, DAY_BOARD, None),
+    "AS-B04": (None, B_IMPRINTED, DIALOGUE, None),  # 最後一次正確壓印
+    "AS-C01": (C_FATHERS, LAB_SCENE, SPACE, LAB_SPACE),
+    "AS-C02": (C_MERGE, C_TIME_LINK, TIME_LINK, None),
+    "AS-C03": (C_TIMING_INTRO, C_TIMING, TIMING_CALIBRATION, None),
+    "AS-C04": (C_TIMING_CONFIRMED, C_TIMING, TIMING_CALIBRATION, None),
+    "AS-C05": (C_RECEIVED, CROSSROADS, SPACE, LAB_SPACE),
+    "AS-C06": (C_NINETY, C_COORDINATES, COORDINATES, None),
+    "AS-C07": (D_WAKE, ZERO_SCENE, SPACE, ZERO_SPACE),
+}
+AFTER_DIALOGUE = {source: key for key, (source, *_) in CHECKPOINTS.items() if source}
+
+
+def checkpoint_ready(game, key):
+    _, scene, mode, space = CHECKPOINTS[key]
+    route = key.removeprefix("AS-")[0]
+    if (game.current_scene != scene or game.game_state != mode or game.current_space != space
+            or game.chapter4_route != route or game.chapter != 3 or not game.has_event("chapter_3_completed")):
+        return False
+    if game.chapter4_route == "A":
+        doors, run = game.memory_doors, game.parkour
+        if key == "AS-A01":
+            return doors == MemoryDoors() and run is None
+        return (doors is not None and doors.link_completed and doors.viewed_memories == set(MEMORIES)
+                and run is not None and run.section == 0 and not run.completed and not any(run.failures)
+                and run.time == 0 and not run.jump_requested)
+    if game.chapter4_route == "B":
+        day = game.day_cycle
+        if not day or day.white_door:
+            return False
+        if key == "AS-B01":
+            return day == DayCycle()
+        if key == "AS-B02":
+            return day.loop == 1 and not day.activity and not day.verified and not day.mark_tool
+        if not (day.linked and day.verified and game.has_event("chapter4_b_mark_verified")):
+            return False
+        if key == "AS-B03":
+            return not day.prefix
+        return day.complete and game.is_puzzle_solved("chapter4_b_restore_day")
+
+    lab, link, timing = game.lab_investigation, game.time_link, game.timing_calibration
+    if key == "AS-C01":
+        return lab == LabInvestigation() and link is None
+    if not (lab and lab.palm_read and lab.seen.issuperset(INVESTIGATIONS) and link):
+        return False
+    if key == "AS-C02":
+        return link == TimeLink() and timing is None
+    if not (link.queued and timing and not timing.playing):
+        return False
+    if key == "AS-C03":
+        return not link.received and timing == TimingCalibration()
+    if not (timing.confirmed and timing.confirmation_dialogue_done and game.has_event(CALIBRATED_EVENT)):
+        return False
+    if key == "AS-C04":
+        return timing.can_transfer and not link.received and not game.has_item(LAST_RECORD)
+    if not (timing.transferred and link.received and game.has_event(REPLY_EVENT)
+            and game.has_event(TRANSFER_EVENT) and game.has_item(FUTURE_REPLY) and game.has_item(LAST_RECORD)):
+        return False
+    coords = game.world_coordinates
+    if key == "AS-C05":
+        return coords is None
+    if not coords or not coords.intro_completed:
+        return False
+    if key == "AS-C06":
+        return coords.can_return() and not coords.submitted_coordinate
+    zero = game.zero_investigation
+    return (coords.submitted_coordinate == "000" and zero is not None and not zero.seen and not zero.station
+            and zero.photo_phase == "unseen" and not zero.door_opened and not game.has_item("d_palm"))
 
 
 class Chapter4Story:
@@ -375,6 +453,7 @@ class Chapter4Story:
         # 先切到區段結尾再保存檢查點
         self.game.complete_event(f"chapter4_a_anchor_{run.section + 1}")
         self._play(CHECKPOINT_SCENES[run.section], "chapter4_follow_checkpoint")
+        self.story.mark_checkpoint(PARKOUR_CHECKPOINT_IDS[run.section])
         return True
 
     def finish_dialogue(self, action):

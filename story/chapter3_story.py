@@ -10,9 +10,8 @@ EVIDENCE = {
     "scene_17_evidence_photo": ("photo_1", "scene_17_photo", "chapter3_require_palm"),
     "scene_17_evidence_palm": ("d_palm", "scene_17_truth", "chapter3_arrival"),
 }
-HANDOFFS = {
-    "chapter_3_bad_end_pending": "BAD END 01《數完了》待續",
-}
+# 沿用舊存檔與音訊路由的場景識別碼。
+BAD_END = "chapter_3_bad_end_pending"
 SNAPSHOT_LISTS = ("inventory", "discovered_items", "knowledge", "solved_puzzles",
                   "story_events", "inspected_objects", "unlocked_objects")
 SNAPSHOT_DICTS = ("puzzle_attempts", "scene13_anchor_slots")
@@ -74,6 +73,12 @@ class Chapter3Story:
         self.play("scene_18_" + key.lower(), "chapter3_bad_end" if key == "C" else "chapter3_count")
         return True
 
+    def show_bad_end(self):
+        if self.game.chapter3_retry is None:  # 舊版 pending 可能未附快照
+            self.show_choice()
+        self.set_node(BAD_END)
+        self.game.game_state = SUCCESS
+
     def start_counting(self):
         self.set_node("chapter_3_count")
         self.game.game_state = COUNTING
@@ -117,6 +122,7 @@ class Chapter3Story:
         self.game.complete_event("chapter_3_completed")
         self.game.current_scene = "chapter_3_end"
         self.game.game_state = SUCCESS
+        self.story.mark_checkpoint("AS-08")
         return True
 
     def continue_to_chapter4(self):
@@ -147,6 +153,7 @@ class Chapter3Story:
         self.game.chapter4_route = None
         self.game.chapter3_trial = snapshot["gm_trial"]
         self.story.dialogue_after_action = None
+        self.story.dialogue_controller.start(None, [])
         self.show_choice(capture=False)
         return True
 

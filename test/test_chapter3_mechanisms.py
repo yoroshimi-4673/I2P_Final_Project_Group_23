@@ -211,7 +211,7 @@ class Chapter3MechanismTests(unittest.TestCase):
         developer.open()
         developer.select_category("Chapter 3")
         expected = ["chapter3_bridge", "chapter3_d1_free", "chapter3_d2_initial",
-                    "chapter3_d3_initial", "chapter3_choices", "chapter3_count_start",
+                    "chapter3_d3_initial", "chapter3_choices", "chapter3_c", "chapter3_count_start",
                     "chapter3_final_choice", "chapter3_d3_ready"]
         screen = pygame.Surface((640, 480))
         gm = self.f.game_ui.draw_gm_skip_screen(screen, (-1, -1), selected_chapter=3)

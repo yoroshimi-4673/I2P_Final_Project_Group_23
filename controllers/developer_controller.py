@@ -1,3 +1,4 @@
+from mechanisms.chapter2_time import DIARY_PAGES
 from mechanisms.chapter3.counting_game import STEP_SECONDS
 from mechanisms.chapter4.day_cycle import ACTIVITIES, EMBLEMS
 from mechanisms.chapter4.lab_investigation import INVESTIGATIONS, PALM
@@ -28,6 +29,12 @@ DEV_PRESETS = {
         ("chapter2_scene13_age", "Scene 13 · 年齡驗證"),
         ("chapter2_scene13_completed", "Scene 13 · 空間 D 已解鎖"),
         ("chapter2_scene14", "Scene 14 · 結尾對話"),
+        ("chapter2_flower_empty", "T+0 · 空盆"),
+        ("chapter2_flower_seed", "T-3 · 種植前"),
+        ("chapter2_flower_bud", "T+0 · 健康花苞"),
+        ("chapter2_flower_wilted", "T+7 · 枯萎花苞"),
+        ("chapter2_flower_bloomed", "T+7 · 盛開未領"),
+        ("chapter2_flower_done", "T+7 · 已領碎片"),
     ),
     "彩蛋": (
         ("chapter2_nailong", "T+0 · 我才是奶龍（未取得）"),
@@ -61,6 +68,7 @@ DEV_PRESETS = {
         ("chapter3_d2_initial", "D2 · 機房"),
         ("chapter3_d3_initial", "D3 · 走廊"),
         ("chapter3_choices", "病床前的選擇"),
+        ("chapter3_c", "BAD END 01《數完了》"),
         ("chapter3_count_start", "共同數數"),
         ("chapter3_final_choice", "最後一個數字"),
         ("chapter3_d3_ready", "D3 · 白門可開啟"),
@@ -237,7 +245,7 @@ class DeveloperController:
         return None
 
     def apply_preset(self, preset_id, *, gm=False):
-        if self.game.demo_mode and preset_id.startswith(("egg_basketball_", "egg_retro_", "egg_67_", "egg_water_")):
+        if self.game.demo_mode:  # 與 F8 入口一致，避免漏掉非 egg_ 前綴的彩蛋
             return False
         if not (self.enabled or gm) or preset_id not in {
             key for presets in DEV_PRESETS.values() for key, _ in presets
@@ -271,6 +279,8 @@ class DeveloperController:
                 self.interaction.race_preset = preset_id
             elif preset_id.startswith("egg_retro_"):
                 self._retro_checkpoint(preset_id)
+            elif preset_id.startswith("chapter2_flower_"):
+                self._flower_checkpoint(preset_id.split("_")[-1])
             elif preset_id.startswith("chapter4_b_"):
                 self._chapter4_b_checkpoint(preset_id)
             elif preset_id.startswith("chapter4_c_"):
@@ -359,10 +369,11 @@ class DeveloperController:
         self._chapter1_complete()
         self._progress(
             events=("t0_unlocked", "t0_completed", "t7_unlocked"),
-            items=("pencil", "t0_fixed_diary", "present_fragment", "rubbing_paper"),
+            items=("pencil", "t0_fixed_diary", "present_fragment"),
             puzzles=("t0_bedside_drawer", "t0_diary_restore", "t0_child_safe"),
-            discovered=("t0_diary_page_2", "t0_diary_page_4", "t0_diary_page_5"),
+            discovered=DIARY_PAGES,
         )
+        self.game.chapter2_time.consumed.update(DIARY_PAGES)
 
     def _power_on(self):
         self._progress(events=("t7_circuit_completed",), puzzles=("t7_circuit",))
@@ -384,8 +395,8 @@ class DeveloperController:
         self._t0_complete()
         self._power_on()
         self._progress(
-            events=("t7_rubbing_completed", "t7_letter_read", "t7_fragment_confirmed", "t7_completed", "t3_unlocked"),
-            items=("t7_letter", "future_fragment"),
+            events=("t7_rubbing_completed", "t7_letter_read", "t7_completed", "t3_unlocked"),
+            items=("t7_letter", "rubbing_paper"),
             knowledge=("number_0347", "future_age_14"),
             puzzles=("t7_desk_drawer",),
         )
@@ -400,13 +411,36 @@ class DeveloperController:
         self._chapter2_t3_capsule_found()
         self._progress(
             events=("t3_capsule_opened",),
-            items=("past_fragment", "t3_note", "t3_knife"),
+            items=("past_fragment", "t3_note", "seed_bag", "t3_knife"),
             puzzles=("t3_time_capsule",),
         )
 
-    def _chapter2_scene13_start(self):
+    def _flower_checkpoint(self, stage):
+        if stage == "empty":
+            self._chapter2_t0()
+            self.story.finish_dialogue_action()
+            return
         self._chapter2_t3_before_carving()
-        self._progress(events=("t3_0347_carved", "t3_completed"))
+        self._progress(events=("t3_0347_carved", "t3_completed", "scene_10_entered_once", "scene_11_entered_once"))
+        if stage == "seed":
+            return
+        self.game.add_item("watering_can")
+        t = self.game.chapter2_time
+        t.set_curtain("T3", True)
+        self.game.plant_seed()
+        t.water("T3")
+        self.story.enter_t0()
+        if stage == "bud":
+            return
+        if stage != "wilted":
+            t.water("T0")
+            t.set_curtain("T0", False)
+        self.story.enter_t7()
+        if stage == "done":
+            self.game.add_item("future_fragment")
+
+    def _chapter2_scene13_start(self):
+        self._flower_checkpoint("done")
         self.story.return_to_chapter2_corridor()
 
     def _chapter2_scene13_fragments(self):

@@ -41,7 +41,7 @@ class DeveloperUI:
             buttons[preset_id] = rect
             self._row(screen, rect, label, index == controller.focused_index, mouse_pos)
 
-        self._text(screen, "← → 切換章節    ↑ ↓ 選擇    Enter 跳轉    Esc / F8 關閉", 28, 558)
+        self._text(screen, "方向鍵選擇    Enter 確認    Esc / F8 關閉", 28, 558)
         return buttons
 
     def _rect(self, screen, x, y, width, height):

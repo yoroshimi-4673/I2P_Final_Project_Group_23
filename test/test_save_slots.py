@@ -21,7 +21,8 @@ import managers.save_manager as saves
 from ui.dialogue_ui import DialogueController
 from ui.game_ui import GameUI
 from ui.save_ui import SaveUI
-from test.test_chapter2_flow import home_function
+from test.test_chapter2_flow import home_function, load_data
+from managers.map_manager import MapManager
 
 
 class SaveSlotTests(unittest.TestCase):
@@ -91,7 +92,7 @@ class SaveSlotTests(unittest.TestCase):
                 self.assertFalse(saves.get_save_path(1).exists())
                 self.assertFalse(saves.get_thumbnail_path(1).exists())
                 self.assertIsNone(controller.active_save_slot)
-                self.assertEqual(controller.confirmation()[0], "SLOT 1 已刪除。")
+                self.assertEqual(controller.confirmation()[0], "存檔 1 已刪除。")
                 controller.handle_navigation("enter")
                 self.assertEqual(controller.slots[1]["status"], "NO DATA")
                 self.assertEqual({path: path.read_bytes() for path in second}, second)
@@ -156,7 +157,8 @@ class SaveSlotTests(unittest.TestCase):
         pygame.font.init()
         self.addCleanup(pygame.quit)
         screen = pygame.display.set_mode((800, 600))
-        game_ui = GameUI({"base_resolution": {"width": 800, "height": 600}}, {}, {})
+        game_ui = GameUI(load_data("ui_layout"), load_data("levels"), load_data("objects"))
+        maps = MapManager(game_ui.ui_layout, game_ui, self.game)
         player = Player(120, 200)
         hotbar = SimpleNamespace(selected_slot=0, offset=0, selected_item=None)
         dialogue = DialogueController()
@@ -172,20 +174,20 @@ class SaveSlotTests(unittest.TestCase):
             "reset_gameplay_ui": Mock(), "DIALOGUE": DIALOGUE, "SPACE": SPACE, "CHOICE": "choice",
             "UI_GAME": "game", "ui_screen": "menu", "ui_overlay": "save",
         }
-        home_function("get_4_3_window_size", state)
+        state.update(map_manager=maps, PASSWORD=PASSWORD)
         home_function("scale_player_for_window", state)
         restore = home_function("restore_loaded_session", state)
-        for size, expected_size, game_state, saved_viewport, source_size in (
-            ((1024, 768), (1024, 768), DIALOGUE, (672, 504), (672, 504)),
-            ((1024, 768), (1024, 768), SPACE, None, (672, 613)),
-            ((1000, 600), (1000, 750), SPACE, None, (655, 472)),
+        for size, game_state, saved_viewport, source_size in (
+            ((1024, 768), DIALOGUE, (672, 504), (672, 504)),
+            ((1024, 768), SPACE, None, (672, 613)),
+            ((1000, 600), SPACE, None, (655, 472)),
         ):
             with self.subTest(size=size):
                 self.game.game_state = game_state
                 dialogue.start("scene_04_choice_result", [{"text": "First"}, {"text": "Second"}])
                 dialogue.current_index = 1
                 dialogue.visible_characters = 3
-                original = pygame.Rect(120, 200, 40, 40)
+                original = pygame.Rect(300, 300, 40, 40)  # T7 三種來源畫布均可行走
                 player.rect = original.copy()
                 player.direction = 3
                 controller.open_ingame(None)
@@ -206,7 +208,8 @@ class SaveSlotTests(unittest.TestCase):
                 controller.execute_action(controller.activate("yes"), restore_loaded_session=restore)
                 self.assertFalse(state["gm_trial_mode"])
                 self.assertEqual((state["ui_screen"], state["ui_overlay"]), ("game", None))
-                self.assertEqual(state["screen"].get_size(), expected_size)
+                self.assertEqual(state["screen"].get_size(), (800, 600))
+                self.assertEqual(self.game.current_space, "T7")
                 self.assertEqual(state["last_player_space"], "T7")
                 self.assertEqual(player.direction, 3)
                 self.assertEqual(self.game.game_state, game_state)
@@ -216,7 +219,7 @@ class SaveSlotTests(unittest.TestCase):
                 self.assertEqual(player.rect.center, tuple(round(v * r) for v, r in zip(original.center, ratios)))
                 self.assertEqual(player.rect.size, tuple(round(v * r) for v, r in zip(original.size, ratios)))
                 if game_state == DIALOGUE:
-                    self.assertEqual(player.rect, original)
+                    self.assertEqual(player.rect, pygame.Rect(235, 235, 31, 31))
                     self.assertEqual(
                         (dialogue.dialogue_id, dialogue.current_index, dialogue.visible_characters),
                         ("scene_04_choice_result", 1, 3),
@@ -406,7 +409,7 @@ class SaveSlotTests(unittest.TestCase):
         screen = pygame.display.set_mode((800, 600))
         gui = GameUI({"base_resolution": {"width": 800, "height": 600}}, {}, {})
         buttons = gui.draw_settings_overlay(screen, (0, 0), 50)
-        self.assertEqual(set(buttons), {"save", "tutorial", "slider", "800", "1024", "codex", "menu", "close"})
+        self.assertEqual(set(buttons), {"save", "tutorial", "autosave", "slider", "codex", "menu", "close"})
         settings = SettingsController()
         self.assertEqual(settings.handle_click(buttons, buttons["save"].center), "open_save")
         self.assertEqual(settings.handle_click(buttons, buttons["menu"].center), "go_menu")
@@ -418,7 +421,7 @@ class SaveSlotTests(unittest.TestCase):
         view = SaveUI(gui)
         self.assertEqual(set(view.draw(screen, (0, 0), controller)), {"back", "load", "new"})
         controller.activate("load")
-        self.assertEqual(set(view.draw(screen, (0, 0), controller)), {1, 2, 3, "back"})
+        self.assertEqual(set(view.draw(screen, (0, 0), controller)), {1, 2, 3, "back", "reset"})
         self.assertTrue(controller.slots[2]["exists"])
 
     def test_keyboard_wraps_start_and_slot_focus_and_activates_the_same_actions(self):

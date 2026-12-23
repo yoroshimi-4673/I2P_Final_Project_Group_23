@@ -16,6 +16,7 @@ class BasketballController:
     def __init__(self, game, ui, story):
         self.game, self.ui, self.story = game, ui, story
         self.match = self.preset = None
+        self.audio_sink = None
         self.keys = set()
         self.clear()
 
@@ -89,6 +90,8 @@ class BasketballController:
             self.ui.mode = "item_notification"
         if m.events:
             self.ui.result["sound_events"] = tuple(m.events)
+            if self.audio_sink:
+                self.audio_sink(m, m.events)
             m.events.clear()
 
     def event(self, event, buttons):

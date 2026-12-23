@@ -1,7 +1,7 @@
 from story.water_ending import SCENE, END, FILTER, WaterSequence
 from managers.interaction_target_manager import filter_revealed
 from story.chapter3_story import Chapter3Story
-from story.chapter4_story import Chapter4Story
+from story.chapter4_story import AFTER_DIALOGUE, Chapter4Story, checkpoint_ready
 from game_states import (
     DIALOGUE,
     CHOICE,
@@ -12,7 +12,17 @@ from game_states import (
 from managers.interaction_manager import (
     finish_photo_story_dialogue
 )
-from managers.game_manager import T3_ASH_ITEMS
+
+
+# 只由正式對話結算發送，讀檔和重試直接重建畫面，不經這張表。
+DIALOGUE_CHECKPOINTS = {
+    "start_first_choice": ("intro", "AS-01"),
+    "start_chapter2": ("chapter_1_end", "AS-02"),
+    "open_anchor_age_verification": ("scene_13_terminal", "AS-03"),
+    "enter_d1": ("scene_16", "AS-05"),
+    "chapter3_choice": ("scene_18", "AS-06"),
+    "chapter3_final_choice": ("scene_19", "AS-07"),
+}
 
 
 class StoryManager:
@@ -25,7 +35,9 @@ class StoryManager:
         choice_controller,
         dialogues
     ):
+        self.before_water = None
         self.water = None
+        self.autosave_event = None
         self.water_pending = False
         self.game = game
         self.dialogue_controller = dialogue_controller
@@ -62,6 +74,9 @@ class StoryManager:
                 or not filter_revealed(game, ui.result.get("player"), ui.result.get("viewport"), ui.game_ui.ui_layout)
                 or game.egg_save_locked and not game.chapter3_trial):
             return False
+        if self.before_water and not (game.chapter3_trial or game.egg_save_locked):
+            self.mark_checkpoint("AS-W01")
+            self.before_water(ui.result["viewport"].get_size())
         ui.result["player"].cancel_mouse_movement()
         ui.close()
         self.water = WaterSequence()
@@ -96,12 +111,12 @@ class StoryManager:
             game.unlocked_endings = archive.unlocked()
         except (OSError, ValueError) as error:
             print(f"[Endings] {error}")
-        saves.autosave_active_slot(size)
 
     def reset_story_state(self):
         """清除上一局尚未完成的劇情暫存狀態。"""
         if (self.water or self.water_pending) and self.game.current_scene in (SCENE, END):
             self.game.egg_save_locked = self.game.chapter3_trial
+        self.autosave_event = None
         self.water_pending = False
         self.water = None
 
@@ -420,10 +435,6 @@ class StoryManager:
 
             self.complete_t0()
 
-        elif event_id == "t7_fragment_confirmed":
-
-            self.complete_t7()
-
         elif event_id == "t7_circuit_completed":
 
             self.complete_t7_circuit()
@@ -474,12 +485,6 @@ class StoryManager:
             "T7"
         )
 
-        # 已拾取的信在 T−3 化灰後不再出現在書桌，回到未來時補回未讀信。
-        if (self.game.has_event("t3_items_turned_to_ash")
-                and self.game.has_discovered_item("t7_letter")
-                and not self.game.t7_letter_is_read()):
-            self.game.add_item("t7_letter")
-
         if not self.game.has_event("t7_circuit_completed"):
             self.start_dialogue("scene_11_circuit_intro", after_action="open_t7_circuit")
         elif not self.game.has_event("scene_11_entered_once"):
@@ -525,9 +530,6 @@ class StoryManager:
             "scene_11_letter",
             after_action="return_to_space"
         )
-
-    def complete_t7(self):
-        self.game.complete_event("t7_fragment_confirmed")  # 獎勵確認只記錄未來碎片取得
 
     def check_t7_completion(self):
         if (
@@ -575,8 +577,6 @@ class StoryManager:
         first_entry = not self.game.has_event("scene_12_entered_once")
         already_burned = self.game.has_event("t3_items_turned_to_ash")
         if repaired or (first_entry and not already_burned):
-            for item_id in T3_ASH_ITEMS:
-                self.game.remove_item(item_id)
             self.game.complete_event("t3_items_turned_to_ash")
         if repaired:
             self.game.story_events.remove("t3_ash_repair_pending")  # 補做化灰後結束修復狀態
@@ -668,12 +668,7 @@ class StoryManager:
             "CH2_CORRIDOR"
         )
 
-        if (
-            previous_space == "T3"
-            and self.game.has_event(
-                "t3_completed"
-            )
-        ):
+        if self.game.ready_for_anchor():
             self.game.current_scene = (
                 "scene_13_anchor_terminal"
             )
@@ -741,12 +736,19 @@ class StoryManager:
         self.game.current_space = None
         self.start_dialogue("scene_14", after_action="finish_chapter2")
 
+    def mark_checkpoint(self, checkpoint_id):
+        # 每次完成事件都有獨立身分，讀檔還原場景不會產生事件。
+        self.autosave_event = (checkpoint_id, object())
+
     def finish_chapter2(self):
+        if self.game.current_scene == "chapter_2_end" and self.game.game_state == SUCCESS:
+            return
         self.game.complete_chapter(2)
         self.game.complete_event("chapter_2_completed")
         self.game.current_scene = "demo_end" if self.game.demo_mode else "chapter_2_end"
         self.game.current_space = None
         self.game.game_state = SUCCESS
+        self.mark_checkpoint("AS-04")
 
     def start_chapter3(self):
         if self.game.current_scene != "chapter_2_end" or not self.game.has_event("chapter_2_completed"):
@@ -857,8 +859,14 @@ class StoryManager:
         """依照Dialogue用途處理後續遊戲流程。"""
 
         action = self.dialogue_after_action
+        dialogue = self.dialogue_controller
+        completed = dialogue.dialogue_id if dialogue.finished else None
+        if action == "chapter3_bad_end" and (
+            completed != "scene_18_c" or self.game.current_scene != completed
+            or dialogue.current_index != len(self.dialogues[completed])
+        ):
+            return
         if action == "water_world":
-            dialogue = self.dialogue_controller
             if (self.game.demo_mode or self.water is None or self.water.shot != "shout"
                     or self.game.current_scene != SCENE or dialogue.dialogue_id != SCENE
                     or not dialogue.finished or dialogue.current_index != 15):
@@ -934,7 +942,8 @@ class StoryManager:
             self.chapter3.start_counting()
 
         elif action == "chapter3_bad_end":
-            self.chapter3.set_node("chapter_3_bad_end_pending")
+            self.chapter3.show_bad_end()
+            return "bad_end_01"
 
         elif action == "chapter3_final_choice":
             self.chapter3.show_final_choice()
@@ -945,7 +954,12 @@ class StoryManager:
 
         elif action in ("chapter4_b_dialogue", "chapter4_c_dialogue", "chapter4_echo_dialogue", "chapter4_final_dialogue", "chapter4_show_memories", "chapter4_finish_memory", "chapter4_finish_link",
                         "chapter4_follow_checkpoint", "chapter4_start_good_end", "chapter4_finish_good_end"):
-            return self.chapter4.finish_dialogue(action)
+            result = self.chapter4.finish_dialogue(action)
+            key = AFTER_DIALOGUE.get(completed)
+            if key and checkpoint_ready(self.game, key):
+                self.mark_checkpoint(key)
+                return "dialogue_checkpoint"
+            return result
 
         elif action == "start_scene_16":
             self.start_scene_16()
@@ -997,3 +1011,8 @@ class StoryManager:
             )
 
             self.game.game_state = SPACE
+
+        checkpoint = DIALOGUE_CHECKPOINTS.get(action)
+        if checkpoint and checkpoint[0] == completed:
+            self.mark_checkpoint(checkpoint[1])
+            return "dialogue_checkpoint"

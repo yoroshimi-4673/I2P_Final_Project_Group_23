@@ -162,7 +162,7 @@ class CornerTests(unittest.TestCase):
 
     def test_reveal_and_context(self):
         base = pygame.Surface((1600, 1200))
-        for x, allowed in ((1340, False), (1341, True), (1342, True)):
+        for x, allowed in ((1446, False), (1447, True), (1448, True)):
             self.p.rect.center = (x, 912)
             self.assertEqual(corner_revealed(self.g, self.p, base, self.f.layout), allowed)
         self.near()
@@ -296,7 +296,8 @@ class CornerTests(unittest.TestCase):
                 self.f.ui.draw(self.f.screen, (0, 0))
                 texts = [call.args[0] for call in font.render.call_args_list]
                 self.assertIn("從 6 開始，交替按 6、7，共按對 67 下。", texts)
-                self.assertIn("電腦 15 秒完成，按錯不計次，每次加罰 0.67 秒。", texts)
+                self.assertIn("按錯不計次，每次加罰 0.67 秒。", texts)
+                self.assertNotIn("電腦 15 秒完成，按錯不計次，每次加罰 0.67 秒。", texts)
             self.f.click("start")
             for ms in (2999, 1):
                 self.tick(ms)
