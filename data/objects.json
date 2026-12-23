@@ -436,6 +436,7 @@
         "target_scene": "chapter_1_end"
     },
     "ch2_terminal": {
+        "terminal_ui_asset": "assets/素材庫/UI/終端機ui.png",
         "name": "時間終端機",
         "type": "inspectable",
         "space": "CH2_CORRIDOR",

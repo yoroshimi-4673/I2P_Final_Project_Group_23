@@ -1328,8 +1328,102 @@ class InteractionUI:
                     rect.bottom + self.game_ui.scale_y(screen, 25))))
 
 
+    def draw_chapter2_terminal_art(self, screen):
+        """Draw the corridor terminal and return its image bounds."""
+        asset = self.objects.get("ch2_terminal", {}).get("terminal_ui_asset")
+        image = self.game_ui.load_image(asset) if asset else None
+        if image is None:
+            return None
+        overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+        overlay.fill((20, 20, 25, 210))
+        screen.blit(overlay, (0, 0))
+        area = screen.get_rect().inflate(-16, -16)
+        bounds = self.game_ui.get_fitted_image_rect(image, area)
+        cache_key = (asset, bounds.size)
+        if getattr(self, "_terminal_art_key", None) != cache_key:
+            self._terminal_art_image = pygame.transform.smoothscale(image, bounds.size)
+            self._terminal_art_key = cache_key
+        screen.blit(self._terminal_art_image, bounds)
+        return bounds
+
+    @staticmethod
+    def terminal_art_rect(bounds, x, y, width, height):
+        """Map coordinates on the 1536 by 1024 terminal artwork to the screen."""
+        return pygame.Rect(bounds.x + round(x * bounds.width / 1536),
+                           bounds.y + round(y * bounds.height / 1024),
+                           max(1, round(width * bounds.width / 1536)),
+                           max(1, round(height * bounds.height / 1024)))
+
+    def draw_terminal_fragments(self, screen, mouse_pos, bounds):
+        layout = self.game_ui.ui_layout["puzzle_layouts"]["anchor_fragment_slots"]
+        slots = self.puzzle_controller.anchor_slots
+        completed = self.game.anchor_verification_complete()
+        buttons = {}
+        for index, (slot_id, data) in enumerate(layout["slots"].items()):
+            rect = self.terminal_art_rect(bounds, (204, 646, 1086)[index], 364, 246, 244)
+            label = self.game_ui.font_ui.render(data["label"], True, (168, 246, 218))
+            screen.blit(label, label.get_rect(midtop=(rect.centerx, rect.top + 3)))
+            item = slots.get(slot_id)
+            if item:
+                icon = rect.inflate(-rect.width // 3, -rect.height // 3)
+                icon.top += 8
+                self.game_ui.draw_item_asset(screen, item, icon)
+            if not completed:
+                buttons["slot:" + slot_id] = rect
+        for index, item in enumerate(("past_fragment", "present_fragment", "future_fragment")):
+            if completed or not self.game.has_item(item) or item in slots.values():
+                continue
+            rect = self.terminal_art_rect(bounds, 190 + index * 440, 740, 260, 90)
+            position = self.puzzle_controller.anchor_fragment_positions.get(item)
+            if position is not None:
+                rect.topleft = position
+            if not self.game_ui.draw_item_asset(screen, item, rect):
+                self.game_ui.draw_button(screen, self.objects[item]["name"], rect, rect.collidepoint(mouse_pos))
+            buttons["fragment:" + item] = rect
+        close = self.terminal_art_rect(bounds, 1240, 880, 200, 65)
+        self.game_ui.draw_button(screen, "返回" if completed else "關閉", close, close.collidepoint(mouse_pos))
+        buttons["close"] = close
+        message = (self.result or {}).get("message", "")
+        if completed:
+            message = "錨點驗證通過。"
+            if self.game.has_event("space_d_unlocked"):
+                message += " D 空間已解鎖。"
+        area = self.terminal_art_rect(bounds, 100, 900, 1080, 80)
+        self.draw_multiline_text(screen, message, area.x, area.y, area.width, font=self.game_ui.font_small)
+        return buttons
+
+    def draw_terminal_age_fields(self, screen, mouse_pos, bounds):
+        layout = self.game_ui.ui_layout["puzzle_layouts"]["anchor_age_verification"]
+        buttons = {}
+        for index, (field_id, data) in enumerate(layout["fields"].items()):
+            panel = self.terminal_art_rect(bounds, (204, 646, 1086)[index], 364, 246, 244)
+            label = self.game_ui.font_ui.render(data["label"], True, (168, 246, 218))
+            screen.blit(label, label.get_rect(midtop=(panel.centerx, panel.top + 3)))
+            rect = panel.inflate(-max(2, panel.width // 5), -max(2, panel.height // 3))
+            rect.centery += panel.height // 8
+            active = self.puzzle_controller.active_field_id == field_id
+            pygame.draw.rect(screen, (168, 246, 218) if active else (85, 125, 120), rect, 2, border_radius=4)
+            value = self.game_ui.font_large.render(self.puzzle_controller.multi_input.get(field_id, ""), True, (245, 245, 245))
+            screen.blit(value, value.get_rect(center=rect.center))
+            buttons["field:" + field_id] = panel
+        for digit in range(10):
+            rect = self.terminal_art_rect(bounds, 220 + digit * 110, 708, 95, 65)
+            self.game_ui.draw_button(screen, str(digit), rect, rect.collidepoint(mouse_pos))
+            buttons[str(digit)] = rect
+        for index, (key, label) in enumerate((("clear", "清除此欄"), ("submit", layout["submit"]["label"]), ("back", "返回"))):
+            rect = self.terminal_art_rect(bounds, 260 + index * 350, 802, 260, 65)
+            self.game_ui.draw_button(screen, label, rect, rect.collidepoint(mouse_pos))
+            buttons[key] = rect
+        area = self.terminal_art_rect(bounds, 200, 885, 1080, 90)
+        self.draw_multiline_text(screen, (self.result or {}).get("message", ""), area.x, area.y, area.width, font=self.game_ui.font_small)
+        return buttons
+
     def draw_anchor_fragments(self, screen, mouse_pos):
         """繪製持續保存狀態的三枚錨點凹槽。"""
+
+        bounds = self.draw_chapter2_terminal_art(screen)
+        if bounds is not None:
+            return self.draw_terminal_fragments(screen, mouse_pos, bounds)
 
         overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
         overlay.fill((20, 20, 25, 210))
@@ -1430,6 +1524,13 @@ class InteractionUI:
             rect = self.game_ui.scale_rect(screen, {"x": 320, "y": 380, "width": 160, "height": 60})
             self.game_ui.draw_button(screen, "確定", rect, rect.collidepoint(mouse_pos))
             return {"ack_failure": rect}
+        if self.puzzle_controller.current_puzzle_id == "anchor_age_verification":
+            bounds = self.draw_chapter2_terminal_art(screen)
+            if bounds is not None:
+                buttons = self.draw_terminal_age_fields(screen, mouse_pos, bounds)
+                self.draw_white_wall(screen)
+                return buttons
+
         overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
         overlay.fill((20, 20, 25, 150))
         screen.blit(overlay, (0, 0))
