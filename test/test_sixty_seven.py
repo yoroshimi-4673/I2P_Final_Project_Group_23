@@ -162,7 +162,7 @@ class CornerTests(unittest.TestCase):
 
     def test_reveal_and_context(self):
         base = pygame.Surface((1600, 1200))
-        for x, allowed in ((1340, False), (1341, True), (1342, True)):
+        for x, allowed in ((1446, False), (1447, True), (1448, True)):
             self.p.rect.center = (x, 912)
             self.assertEqual(corner_revealed(self.g, self.p, base, self.f.layout), allowed)
         self.near()

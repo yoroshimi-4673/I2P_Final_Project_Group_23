@@ -67,9 +67,17 @@ class IntegrationTests(unittest.TestCase):
             self.f.click(action)
         self.check_rewards(REWARDS[:2])
 
+    def open_corridor_door(self, door):
+        if door == "ch2_retro_door":
+            self.maps.place_player(self.p, self.g.current_space, self.v, entry_object_id=door)
+            self.c.open_object(door, self.p, self.v)
+            self.assertTrue(self.f.ui.is_open())
+        else:
+            self.open(door)
+
     def retro(self):
         for door in ("ch2_retro_door", "ch2_retro_gate", "ch2_retro_credits_exit", "ch2_retro_exit"):
-            self.open(door)
+            self.open_corridor_door(door)
             self.f.click("enter")
             self.spawn()
             if door == "ch2_retro_door":
@@ -212,7 +220,8 @@ class IntegrationTests(unittest.TestCase):
             self.f.click("leave")
             self.assertFalse(self.b.match or self.g.egg_save_locked or self.g.has_item(BADGE))
         for door in ("ch2_retro_door", "ch2_retro_exit"):
-            self.r.interact(door, "enter")
+            self.open_corridor_door(door)
+            self.f.click("enter")
             self.spawn()
         self.assertFalse(self.g.has_event("retro_pixel_found"))
         self.retro()

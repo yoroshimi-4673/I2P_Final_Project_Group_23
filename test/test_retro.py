@@ -79,7 +79,7 @@ class RetroTests(unittest.TestCase):
         self.fail(key)
 
     def enter(self, key, room, center, direction):
-        self.mouse(key)
+        self.approach_door() if key == DOOR else self.mouse(key)
         self.f.click("enter")
         self.assertEqual(self.g.current_space, room)
         self.spawn()
@@ -103,6 +103,11 @@ class RetroTests(unittest.TestCase):
             codex.draw(screen, self.g, (-1, -1))
         if os.getenv("RETRO_SCREENSHOTS") and screen.get_width() == 1200:
             pygame.image.save(screen, Path(os.environ["RETRO_SCREENSHOTS"]) / (name + ".png"))
+
+    def approach_door(self):
+        self.maps.place_player(self.p, HALL, self.v, entry_object_id=DOOR)
+        self.mouse(DOOR)
+        self.assertTrue(self.f.ui.is_open())
 
     def approach(self, distance=32):
         self.p.rect.center = self.ui.base_to_viewport((199 + distance, 113), self.v)
@@ -180,7 +185,7 @@ class RetroTests(unittest.TestCase):
                 self.capture("09-return")
 
     def test_keyboard_reveal_and_animation(self):
-        self.f.open(DOOR)
+        self.approach_door()
         self.f.click("enter")
         self.spawn()
         for direction, key in enumerate((pygame.K_s, pygame.K_d, pygame.K_w, pygame.K_a)):
@@ -199,7 +204,7 @@ class RetroTests(unittest.TestCase):
         self.assertEqual(self.ui.get_space_objective_text(self.g), "訊號已接通。去看看右上方的訊號門。")
 
     def test_demo_and_trials(self):
-        self.f.open(DOOR)
+        self.approach_door()
         self.f.click("enter")
         self.spawn()
         self.f.open(GATE)
@@ -248,7 +253,7 @@ class RetroTests(unittest.TestCase):
                     self.approach()
                     self.mouse(PIXEL)
                 else:
-                    f.open(key)
+                    self.approach_door() if key == DOOR else f.open(key)
                     f.click("enter")
                     self.spawn()
                     if f.ui.is_open():
@@ -279,7 +284,7 @@ class RetroTests(unittest.TestCase):
                     f.click(action)
             if key == "door_t7" and g.has_event("t0_completed"):
                 for door in (DOOR, GATE, "ch2_retro_credits_exit", "ch2_retro_exit"):
-                    original(door)
+                    self.approach_door() if door == DOOR else original(door)
                     f.click("enter")
                     self.spawn()
                     if door == DOOR:

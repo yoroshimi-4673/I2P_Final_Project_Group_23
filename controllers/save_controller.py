@@ -94,6 +94,12 @@ class SaveController:
         self.cancel_map_checkpoint()
         self.notice = None
 
+    def notice_alpha(self):
+        if self.notice is None:
+            return 0
+        elapsed = pygame.time.get_ticks() - self.notice[1]
+        return round(255 * max(0, min(1, elapsed / 150, (2000 - elapsed) / 250)))
+
     def notice_lines(self):
         if self.notice is None:
             return None

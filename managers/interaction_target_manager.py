@@ -13,9 +13,12 @@ def court_available(game):
             and game.game_state == SPACE and not game.demo_mode)
 
 
-def court_revealed(game, player, viewport, layout):
+RETRO_DOOR = "ch2_retro_door"
+
+
+def court_revealed(game, player, viewport, layout, object_id=COURT):
     return (court_available(game) and player is not None and viewport is not None
-            and _within_radius(player, viewport, layout["spaces"]["CH2_CORRIDOR"]["objects"][COURT]))
+            and _within_radius(player, viewport, layout["spaces"]["CH2_CORRIDOR"]["objects"][object_id]))
 
 
 def filter_available(game):
@@ -69,8 +72,8 @@ class InteractionTargetManager:
         self, player, space_id, object_id, interaction_rect, screen, *, player_rect=None
     ):
         """先檢查矩形，再精確判斷非矩形互動區域。"""
-        if object_id == COURT:
-            return court_revealed(self.game, player, screen, self.ui_layout)
+        if object_id in (COURT, RETRO_DOOR):
+            return court_revealed(self.game, player, screen, self.ui_layout, object_id)
         if object_id == FILTER:
             return filter_revealed(self.game, player, screen, self.ui_layout)
         if object_id == "d67_corner":
@@ -99,7 +102,7 @@ class InteractionTargetManager:
         )
 
     def get_available_target(self, space_id, object_id, object_rects, interaction_rects):
-        if object_id == COURT and (space_id != "CH2_CORRIDOR" or not court_available(self.game)):
+        if object_id in (COURT, RETRO_DOOR) and (space_id != "CH2_CORRIDOR" or not court_available(self.game)):
             return None
         if object_id == FILTER and (space_id != "D2" or not filter_available(self.game)):
             return None

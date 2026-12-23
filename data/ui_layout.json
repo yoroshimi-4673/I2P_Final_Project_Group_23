@@ -2495,7 +2495,7 @@
                     "height": 39,
                     "asset": "assets/素材庫/彩蛋素材庫/04_瘋狂水世界啟動/海水過濾器.png",
                     "interaction_label": "牆角的藍光",
-                    "reveal_radius": 64
+                    "reveal_radius": 20
                 },
                 "d_tank": {
                     "x": 170,
@@ -2619,7 +2619,7 @@
                 ]
             ],
             "entry_spawns": {
-                "d_seawater_filter": {"center": [88, 329], "direction": 3},
+                "d_seawater_filter": {"center": [72, 300], "direction": 3},
                 "d1_cabinet": {
                     "center": [
                         692,
@@ -2667,7 +2667,7 @@
                     "width": 29,
                     "height": 28,
                     "render_mode": "background",
-                    "reveal_radius": 73
+                    "reveal_radius": 20
                 },
                 "d_valve": {
                     "x": 142,
@@ -2790,7 +2790,7 @@
                 ]
             ],
             "entry_spawns": {
-                "d67_corner": {"center": [704, 456], "direction": 1},
+                "d67_corner": {"center": [730, 456], "direction": 1},
                 "d1_bed": {
                     "center": [
                         665,
@@ -3418,43 +3418,6 @@
                 "asset": "assets/素材庫/第二章/白色通道/the_hall.png",
                 "label": "第二章／白色通道"
             },
-            "guide_arrows": {
-                "door_t0": {
-                    "x": 200,
-                    "y": 257,
-                    "width": 80,
-                    "height": 40,
-                    "asset": "assets/素材庫/第二章/白色通道/guide_arrow.png",
-                    "required_event": "t0_unlocked",
-                    "hidden_after_event": "scene_13_started"
-                },
-                "door_t7": {
-                    "x": 200,
-                    "y": 453,
-                    "width": 80,
-                    "height": 40,
-                    "asset": "assets/素材庫/第二章/白色通道/guide_arrow.png",
-                    "required_event": "t7_unlocked",
-                    "hidden_after_event": "scene_13_started"
-                },
-                "door_t3": {
-                    "x": 200,
-                    "y": 90,
-                    "width": 80,
-                    "height": 40,
-                    "asset": "assets/素材庫/第二章/白色通道/guide_arrow.png",
-                    "required_event": "t3_unlocked",
-                    "hidden_after_event": "scene_13_started"
-                },
-                "door_d": {
-                    "x": 520,
-                    "y": 257,
-                    "width": 80,
-                    "height": 40,
-                    "asset": "assets/素材庫/第二章/白色通道/guide_arrow_d.png",
-                    "required_event": "space_d_unlocked"
-                }
-            },
             "player": {
                 "x": 240,
                 "y": 250,
@@ -3583,7 +3546,7 @@
                     "width": 28,
                     "height": 28,
                     "label": "籃球場入口",
-                    "reveal_radius": 84,
+                    "reveal_radius": 20,
                     "asset": "assets/素材庫/彩蛋素材庫/05_籃球天才/走廊入口籃球.png"
                 },
                 "ch2_retro_door": {
@@ -3592,6 +3555,7 @@
                     "width": 44,
                     "height": 52,
                     "label": "無編號的門",
+                    "reveal_radius": 20,
                     "asset": "assets/素材庫/彩蛋素材庫/01_第一顆彩蛋/無編號的門.png"
                 },
                 "door_t3": {
@@ -3649,7 +3613,8 @@
                 }
             },
             "entry_spawns": {
-                "ch2_basketball_court": {"center": [546, 459], "direction": 1},
+                "ch2_retro_door": {"center": [606, 94], "direction": 0},
+                "ch2_basketball_court": {"center": [590, 476], "direction": 1},
                 "ch2_retro_exit": {
                     "center": [
                         555,

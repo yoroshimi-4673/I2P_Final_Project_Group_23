@@ -43,6 +43,7 @@ class InteractionUI:
 
         self.notification = None
         self.dial_digit_images = {}
+        self.wall_transition = None
 
     # ========================================================
     # State
@@ -68,6 +69,7 @@ class InteractionUI:
         self.result = None
 
         self.puzzle_controller.close_puzzle()
+        self.wall_transition = None
 
         self.photo_id = None
 
@@ -1411,13 +1413,22 @@ class InteractionUI:
         stage = self.puzzle_controller.puzzle_manager.get_failure_stage(
             "anchor_age_verification"
         )
-        ratio = config["stages"].get(stage, 0)
-        width = int(screen.get_width() * ratio)
-        if width > 0:
-            wall = pygame.Surface((width, screen.get_height()), pygame.SRCALPHA)
+        now = pygame.time.get_ticks()
+        target = config["stages"].get(stage, 0)
+        if self.wall_transition is None:
+            self.wall_transition = (now, 0, target)
+        start, initial, previous = self.wall_transition
+        t = min(1, max(0, (now - start) / 300))
+        ratio = initial + (previous - initial) * t * t * (3 - 2 * t)
+        if previous != target:
+            # 快速連續作答時從當下可見的位置接續。
+            self.wall_transition = (now, ratio, target)
+        height = round(screen.get_height() * ratio / 2)
+        if height:
+            wall = pygame.Surface((screen.get_width(), height), pygame.SRCALPHA)
             wall.fill((*config["color"], config["alpha"]))
-            screen.blit(wall, (screen.get_width() - width, 0))
-
+            screen.blit(wall, (0, 0))
+            screen.blit(wall, (0, screen.get_height() - height))
 
     def draw_multi_input(self, screen, mouse_pos):
         """分別顯示三個時間年齡及共用數字輸入。"""

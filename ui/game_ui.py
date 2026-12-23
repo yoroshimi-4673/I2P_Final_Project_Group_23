@@ -21,7 +21,7 @@ from controllers.developer_controller import DEV_PRESETS
 from controllers.frame_sequence import BRIDGE_BACKGROUND
 
 import pygame
-from managers.interaction_target_manager import court_available, court_revealed, filter_available, filter_revealed, corner_available, corner_revealed, pixel_revealed
+from managers.interaction_target_manager import court_revealed, filter_available, filter_revealed, corner_available, corner_revealed, pixel_revealed
 
 
 MEMORY_SCENE_ROOMS = {MEMORIES[key][1]: room for key, room in
@@ -1496,20 +1496,27 @@ class GameUI:
         settings = self.get_settings_button_rect(screen)
         return pygame.Rect(settings.left - 142, settings.top, 134, settings.height)
 
-    def draw_autosave_notice(self, screen, lines, has_hud):
-        # 探索與錨點輸入時，放在頂欄音效鍵左側，避開下方目標及背包。
-        settings = self.get_settings_button_rect(screen)
-        rect = pygame.Rect(0, 0, 128, 42 if has_hud else 50)
+    def draw_autosave_notice(self, screen, lines, has_hud, alpha=255):
+        success = lines[0] == "自動存檔完成"
+        color = "#A1F3D4" if success else "#FFC9A2"
+        font = self.story_dialogue_box.font(14)
+        label = font.render((" · " if success else "／").join(lines), True, color)
+        icon = self.load_image("assets/素材庫/UI/UI圖示/時間.png")
+        size = 16
+        rect = pygame.Rect(0, 0, 24 + size + 8 + label.get_width(), 14 + max(size, label.get_height()))
         if has_hud:
-            rect.topright = self.get_hud_sound_button_rect(screen).left - 8, 1
+            rect.midright = self.get_hud_sound_button_rect(screen).left - 8, 22
         else:
-            rect.topright = screen.get_width() - 6, settings.bottom + 6
-        color = (159, 229, 209) if lines[0] == "自動存檔完成" else (255, 182, 153)
-        pygame.draw.rect(screen, (14, 29, 33), rect, border_radius=6)
-        pygame.draw.rect(screen, color, rect, width=1, border_radius=6)
-        for line, offset in zip(lines, (-10, 10)):
-            label = self.font_small.render(line, True, color if offset < 0 else (238, 238, 223))
-            screen.blit(label, label.get_rect(center=(rect.centerx, rect.centery + offset)))
+            rect.topright = screen.get_width() - 6, self.get_settings_button_rect(screen).bottom + 6
+        panel = pygame.Surface(rect.size, pygame.SRCALPHA)
+        pygame.draw.rect(panel, "#0C1725E8", panel.get_rect(), border_radius=6)
+        pygame.draw.rect(panel, "#415E67", panel.get_rect(), 1, border_radius=6)
+        if icon:
+            image = self.scale_image_to_fit(icon, pygame.Rect(0, 0, size, size))
+            panel.blit(image, image.get_rect(center=(12 + size // 2, rect.height // 2)))
+        panel.blit(label, label.get_rect(midleft=(12 + size + 8, rect.height // 2)))
+        panel.set_alpha(alpha)
+        screen.blit(panel, rect)
         return rect
 
     def draw_settings_button(self, screen, mouse_pos):
@@ -1745,7 +1752,8 @@ class GameUI:
                 continue
             if obj_id == "d_seawater_filter" and not filter_revealed(game, player, viewport_surface, self.ui_layout):
                 continue
-            if obj_id == "ch2_basketball_court" and not court_revealed(game, player, viewport_surface, self.ui_layout):
+            if obj_id in ("ch2_basketball_court", "ch2_retro_door") and not court_revealed(
+                    game, player, viewport_surface, self.ui_layout, obj_id):
                 continue
             if obj_id == "d67_corner" and not corner_revealed(game, player, viewport_surface, self.ui_layout):
                 continue
@@ -1758,8 +1766,8 @@ class GameUI:
             if req_event and not game.has_event(req_event):
                 continue
 
-            # 籃球提示與按鍵共用精確的 84 像素半徑。
-            if not show_all and obj_id != "ch2_basketball_court":
+            # 走廊隱藏入口已經通過精確半徑判定。
+            if not show_all and obj_id not in ("ch2_basketball_court", "ch2_retro_door"):
                 if player is None:
                     continue
                 inter_rect = (interaction_rects or {}).get(obj_id, rect)
@@ -1995,23 +2003,6 @@ class GameUI:
     # Exploration
     # ========================================================
 
-    def draw_chapter2_guide_arrows(self, screen, game):
-        if game.current_space != "CH2_CORRIDOR":
-            return
-
-        corridor = self.ui_layout["spaces"]["CH2_CORRIDOR"]
-        for object_id, arrow in corridor.get("guide_arrows", {}).items():
-            hidden_event = arrow.get("hidden_after_event")
-            if hidden_event and game.has_event(hidden_event):  # 依各房門設定檢查隱藏事件
-                continue
-            door = self.objects[object_id]
-            if door.get("type") == "time_door":
-                unlocked = game.is_time_door_unlocked(door["target_space"])
-            else:
-                unlocked = game.has_event(arrow["required_event"])
-            if unlocked:  # 箭頭與門鎖共用實際通行判定
-                self.draw_asset(screen, arrow["asset"], self.scale_rect(screen, arrow))
-
     def get_space_background_asset(self, game, background):
         conditions = (game.chapter3_mechanisms.background_conditions(game)
                       if game.current_space in ROOMS and hasattr(game, "chapter3_mechanisms") else {})
@@ -2035,7 +2026,7 @@ class GameUI:
         game,
         mouse_pos,
         *,
-        projection_space=None,
+        player=None, projection_space=None,
     ):
         """繪製目前探索空間與正式圖片素材。"""
 
@@ -2113,11 +2104,10 @@ class GameUI:
                 continue  # 掌心讀取標示隨探索進度開放
             if object_id == "d_seawater_filter" and not filter_available(game):
                 continue
-            if object_id == "ch2_basketball_court" and not court_available(game):
+            if object_id in ("ch2_basketball_court", "ch2_retro_door") and not court_revealed(
+                    game, player, screen, self.ui_layout, object_id):
                 continue
             if object_id == "d67_corner" and not corner_available(game):
-                continue
-            if object_id == "ch2_retro_door" and game.demo_mode:
                 continue
             if object_id == "ch2_retro_pixel" and game.has_event("retro_pixel_found"):
                 continue
@@ -2134,7 +2124,7 @@ class GameUI:
             )
 
             interactive = object_layout.get("interactive", True) and projection_space is None
-            hovered = interactive and object_id not in ("ch2_retro_pixel", "ch2_basketball_court", "d67_corner", "d_seawater_filter") and rect.collidepoint(mouse_pos)
+            hovered = interactive and object_id not in ("ch2_retro_pixel", "ch2_retro_door", "ch2_basketball_court", "d67_corner", "d_seawater_filter") and rect.collidepoint(mouse_pos)
 
             render_mode = object_layout.get(
                 "render_mode",
@@ -2235,8 +2225,6 @@ class GameUI:
 
             self.draw_decoration(screen, decoration, rect)
 
-        if projection_space is None:
-            self.draw_chapter2_guide_arrows(screen, game)
         return object_rects
 
 
