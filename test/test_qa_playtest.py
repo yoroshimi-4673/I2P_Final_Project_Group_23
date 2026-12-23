@@ -94,7 +94,14 @@ class PlaytestRegression(unittest.TestCase):
             self.assertTrue(dev.apply_preset("chapter4_echo_" + preset, gm=True))
             config = f.layout["spaces"][room]
             source = f.layout["spaces"][ROOM_SOURCES[room]]
-            furniture = set(source["objects"])
+            # FLOWER objects belong only to the time rooms, outside the original echo layout.
+            new_objects = {
+                "E2_PAST": {"t3_calendar", "t3_curtain", "t3_pot", "watering_can"},
+                "E2_NOW": {"t0_calendar", "t0_curtain", "t0_pot"},
+                "E2_FUTURE": {"t7_curtain", "t7_pot"},
+            }.get(room, set())
+            self.assertTrue(new_objects.isdisjoint(config["objects"]))
+            furniture = set(source["objects"]) - new_objects
             self.assertTrue(all(config["objects"][obj]["interactive"] is False for obj in furniture))
             sample = next(iter(furniture))
             items, puzzles = self.game.inventory[:], self.game.solved_puzzles[:]

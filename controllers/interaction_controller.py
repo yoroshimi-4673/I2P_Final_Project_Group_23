@@ -7,9 +7,12 @@ from mechanisms.chapter4.echo_branch import ASCII_DIGITS, ITEMS as ECHO_ITEMS, R
 from mechanisms.chapter4.zero_investigation import PHOTO, ZERO_SPACE
 
 import pygame
+from mechanisms.chapter2_time import curtain_blocks
+from controllers.flower_controller import open_flower, operate_flower
+from controllers.button_focus import neighbor, rectangles
 from controllers.basketball_controller import BasketballController
 from managers.sixty_seven_manager import Race, BGM, COUNTDOWN_MS, INTRO_MS, TARGET, now_ms
-from managers.interaction_target_manager import corner_revealed, corner_available, filter_revealed
+from managers.interaction_target_manager import court_revealed, corner_revealed, corner_available, filter_revealed
 from story.water_ending import FILTER
 
 DIGITS = {getattr(pygame, f"K_{prefix}{i}"): i for prefix in ("", "KP") for i in range(10)}
@@ -195,6 +198,8 @@ class InteractionController:
             self.reset_interaction_focus()
 
     def open_object(self, object_id, player=None, viewport=None):
+        if curtain_blocks(self.game, object_id):
+            return False
         if object_id == "ch2_basketball_court":
             self.reset_interaction_focus()
             return self.basketball.open(player, viewport)
@@ -212,6 +217,9 @@ class InteractionController:
         if object_id == "d67_corner":
             return self._open_race(player, viewport)
         if self.race is not None:
+            return False
+        if object_id == "ch2_retro_door" and not court_revealed(
+                self.game, player, viewport, self.interaction_ui.game_ui.ui_layout, object_id):
             return False
         if object_id.startswith("ch2_retro_"):
             obj = self.interaction_ui.objects[object_id]
@@ -247,6 +255,15 @@ class InteractionController:
             self.game.inspect_object(object_id)  # 保留既有物件調查進度紀錄
             self.reset_interaction_focus()
             self.interaction_ui.open_chapter_mechanism(object_id)
+            return
+
+        if (current_object["type"] == "flower" or object_id == "watering_can"
+                or object_id == "t3_time_capsule" and self.game.has_event("t3_capsule_opened")):
+            self.reset_interaction_focus()
+            open_flower(self.interaction_ui, self.game, object_id)
+            return
+
+        if self.recover_time_items(current_object.get("puzzle_id")):
             return
 
         if (
@@ -923,6 +940,51 @@ class InteractionController:
         )
         return False
 
+    def focus_targets(self, buttons):
+        targets = rectangles(buttons)
+        mode = self.interaction_ui.mode
+        pc = self.puzzle_controller
+        if mode == "rift" and self.interaction_ui.result.get("status") != "rift_available":
+            targets.pop("enter", None)
+        if mode == "circuit":
+            for pos, tile in pc.circuit_tiles.items():
+                if not tile["rotatable"] or pc.puzzle_manager.is_solved(pc.current_puzzle_id):
+                    targets.pop(("_tiles", pos), None)
+        if mode == "echo_station" and "confirm" in targets:
+            targets.pop("submit", None)  # 同一個確認區的相容別名
+        if mode == "sixty_seven" and self.race.phase != "race":
+            targets.pop("6", None)
+            targets.pop("7", None)
+        if mode == "diary_drag":
+            if not pc.diary_spread_index:
+                targets.pop("diary_prev_page", None)
+            if pc.diary_spread_index >= len(pc.diary_spreads) - 1:
+                targets.pop("diary_next_page", None)
+        if mode in ("anchor_fragments", "diary_drag"):
+            dragging = pc.anchor_dragging_fragment if mode == "anchor_fragments" else pc.diary_dragging_page
+            slots = ("slot:", "diary_slot:")
+            if dragging:
+                return {k: r for k, r in targets.items() if k.startswith(slots)}
+            return {k: r for k, r in targets.items() if not k.startswith(slots)}
+        return targets
+
+    def activate_drag_focus(self, key, targets):
+        """Enter picks up a piece, then places it using the normal drop checks."""
+        if not isinstance(key, str):
+            return False
+        pos = targets[key].center
+        if key.startswith("fragment:"):
+            self.start_anchor_drag(targets, pos)
+        elif key.startswith("slot:"):
+            self.finish_anchor_drag(targets, pos)
+        elif key.startswith("diary_page:"):
+            self.start_diary_drag(key.split(":", 1)[1], targets[key], pos)
+        elif key.startswith("diary_slot:"):
+            self.finish_diary_drag(targets, pos)
+        else:
+            return False
+        return True
+
     def reset_interaction_focus(self):
         """重新開啟Interaction時清除上一個鍵盤焦點。"""
 
@@ -977,11 +1039,7 @@ class InteractionController:
             buttons
         )
 
-        if (
-            self.interaction_ui.mode == "password"
-            and self.puzzle_controller.current_puzzle_id == "chapter1_password"
-            and not mouse_moved
-        ):
+        if not mouse_moved:
             return
 
         for control_id, rect in (
@@ -997,140 +1055,12 @@ class InteractionController:
                 break
 
 
-    def move_interaction_focus(
-        self,
-        direction_key,
-        buttons
-        ):
-        """依照方向鍵移動Interaction UI目前焦點。"""
+    def move_interaction_focus(self, direction_key, buttons):
+        self.ensure_interaction_focus(buttons)
+        targets = self.get_interaction_rect_buttons(buttons)
+        if self.focus_id in targets:
+            self.focus_id = neighbor(targets, self.focus_id, direction_key)
 
-        self.ensure_interaction_focus(
-            buttons
-        )
-
-        rect_buttons = self.get_interaction_rect_buttons(
-            buttons
-        )
-
-        if (
-            not rect_buttons
-            or self.focus_id
-            not in rect_buttons
-        ):
-            return
-
-        current_rect = rect_buttons[
-            self.focus_id
-        ]
-
-        current_center = pygame.Vector2(
-            current_rect.center
-        )
-
-        candidates = []
-
-        for control_id, rect in rect_buttons.items():
-
-            if control_id == self.focus_id:
-                continue
-
-            center = pygame.Vector2(
-                rect.center
-            )
-
-            delta = center - current_center
-
-            valid = (
-                direction_key == pygame.K_LEFT
-                and delta.x < 0
-            ) or (
-                direction_key == pygame.K_RIGHT
-                and delta.x > 0
-            ) or (
-                direction_key == pygame.K_UP
-                and delta.y < 0
-            ) or (
-                direction_key == pygame.K_DOWN
-                and delta.y > 0
-            )
-
-            if not valid:
-                continue
-
-            # 主方向距離優先，垂直偏差作為次要成本
-            if direction_key in (
-                pygame.K_LEFT,
-                pygame.K_RIGHT
-            ):
-                score = (
-                    abs(delta.x)
-                    + abs(delta.y) * 1.5
-                )
-
-            else:
-                score = (
-                    abs(delta.y)
-                    + abs(delta.x) * 1.5
-                )
-
-            candidates.append(
-                (
-                    score,
-                    control_id
-                )
-            )
-
-        if candidates:
-            candidates.sort(
-                key=lambda item: item[0]
-            )
-
-            self.focus_id = (
-                candidates[0][1]
-            )
-
-            return
-
-        # 指定方向沒有控制項時從另一側循環
-        if direction_key == pygame.K_LEFT:
-            self.focus_id = max(
-                rect_buttons,
-                key=lambda control_id: (
-                    rect_buttons[
-                        control_id
-                    ].centerx
-                )
-            )
-
-        elif direction_key == pygame.K_RIGHT:
-            self.focus_id = min(
-                rect_buttons,
-                key=lambda control_id: (
-                    rect_buttons[
-                        control_id
-                    ].centerx
-                )
-            )
-
-        elif direction_key == pygame.K_UP:
-            self.focus_id = max(
-                rect_buttons,
-                key=lambda control_id: (
-                    rect_buttons[
-                        control_id
-                    ].centery
-                )
-            )
-
-        elif direction_key == pygame.K_DOWN:
-            self.focus_id = min(
-                rect_buttons,
-                key=lambda control_id: (
-                    rect_buttons[
-                        control_id
-                    ].centery
-                )
-            )
     def activate_interaction_focus(self, buttons):
         """用Enter執行目前Interaction焦點控制項。"""
 
@@ -1159,9 +1089,21 @@ class InteractionController:
         self.interaction_ui.close()
         self.reset_interaction_focus()
 
+    def _dismiss_covered_object(self):
+        ui = self.interaction_ui
+        if not curtain_blocks(self.game, ui.current_object_id):
+            return False
+        if self.puzzle_controller.current_puzzle_id == "t3_time_capsule":
+            self.puzzle_controller.close_puzzle()
+        ui.close()
+        self.reset_interaction_focus()
+        return True
+
     def handle_key(self, event):
 
         """處理所有Interaction UI共用鍵盤操作。"""
+        if self.interaction_ui.is_open() and self._dismiss_covered_object():
+            return
         if self.basketball.match:
             return self.basketball.event(event, self.last_buttons)
         if self.race is not None:
@@ -1327,6 +1269,8 @@ class InteractionController:
         mouse_pos
         ):
         """處理所有Interaction Popup滑鼠操作。"""
+        if self.interaction_ui.is_open() and self._dismiss_covered_object():
+            return
         if self.basketball.match:
             return self.basketball.click(buttons, mouse_pos)
         if self.race is not None:
@@ -1337,6 +1281,13 @@ class InteractionController:
             return
 
         mode = self.interaction_ui.mode
+        if mode in ("flower", "flower_confirm"):
+            if buttons.get("operate") and buttons["operate"].collidepoint(mouse_pos):
+                operate_flower(self.interaction_ui, self.game)
+            elif buttons.get("back") and buttons["back"].collidepoint(mouse_pos):
+                self.interaction_ui.close()
+            self.reset_interaction_focus()
+            return
         if mode == "water_filter":
             if buttons.get("back") and buttons["back"].collidepoint(mouse_pos):
                 self.interaction_ui.close()
@@ -2018,11 +1969,11 @@ class InteractionController:
             return
 
         hide_item_id = child.get("hide_after_discovered")
-        if hide_item_id is not None and self.game.has_discovered_item(hide_item_id):
+        if hide_item_id is not None and not self.game.source_available(hide_item_id):
             return
 
         if child["type"] == "item" and child.get("collectable"):
-            if self.game.has_discovered_item(child_id):
+            if not self.game.source_available(child_id):
                 return
 
             result = collect_item(self.game, child_id, self.interaction_ui.objects)
@@ -2047,7 +1998,7 @@ class InteractionController:
 
             if (
                 item_id is not None
-                and self.game.has_discovered_item(
+                and not self.game.source_available(
                     item_id
                 )
             ):
@@ -2200,6 +2151,26 @@ class InteractionController:
 
         self.puzzle_controller.finish_diary_drag(None)
 
+
+    def recover_time_items(self, puzzle_id):
+        """已解鎖的來源只補回化灰物品，不再結算謎題或劇情。"""
+        if puzzle_id not in ("t0_bedside_drawer", "t7_desk_drawer", "t0_diary_restore"):
+            return False
+        if not self.game.is_puzzle_solved(puzzle_id):
+            return False
+        rewards = self.puzzle_controller.puzzle_manager.puzzles[puzzle_id]["rewards"]
+        recovered = []
+        for reward in rewards:
+            item = reward.get("value")
+            if (reward["type"] == "item" and item in self.game.chapter2_time.ashed
+                    and self.game.source_available(item)):
+                recovered.append(collect_item(self.game, item, self.interaction_ui.objects))
+        if not recovered:
+            return False
+        self.item_notification_queue = recovered
+        self.puzzle_completion_stage = "notifications"
+        self.show_next_item_notification()
+        return True
 
     def open_fixed_diary(self):
         """開啟完成後的陪伴日記閱讀器。"""

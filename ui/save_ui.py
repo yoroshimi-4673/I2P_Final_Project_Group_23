@@ -12,6 +12,7 @@ from mechanisms.chapter3.chapter3_mechanisms import Chapter3Mechanisms
 from story import chapter4_story as ch4, final_story, water_ending
 from story.echo_story import ECHO_BACKGROUNDS
 from ui.dialogue_ui import wrap_text
+from story.chapter3_story import BAD_END
 from ui.frame_renderer import FrameRenderer
 
 
@@ -19,6 +20,7 @@ ENDING_SCENES = {
     ch4.GOOD_END: "tomorrow", ch4.COMPLETE: "tomorrow",
     ch4.B_END: "first_day", ch4.B_COMPLETE: "first_day",
     final_story.C_TRUE_END: "one_hundred_one", final_story.D_HIDDEN_END: "world_zero",
+    BAD_END: "bad_end_01",
     **final_story.ENDINGS_BY_SCENE, water_ending.END: "water_world",
 }
 CHAPTER_FOUR = ch4.ROUTE_A_SCENES | ch4.ROUTE_B_SCENES | ch4.ROUTE_C_SCENES
@@ -212,10 +214,17 @@ class SaveUI:
                 scaled = self.game_ui.scale_image_to_fit(icon, inner)
                 screen.blit(scaled, scaled.get_rect(center=inner.center))
             return
-        key = path, inner.size
+        room = info.get("current_space")
+        bg = self.game_ui.ui_layout["spaces"].get(room, {}).get("background", {})
+        curtains = (info.get("chapter2_time") or {}).get("curtains", {})
+        closed = bool(bg.get("curtain_asset") and bg.get("asset") == path and curtains.get(room) is False)
+        key = (path, inner.size, bg["curtain_asset"]) if closed else (path, inner.size)
         if key not in self.thumbnails:
             if len(self.thumbnails) >= 48:
                 self.thumbnails.pop(next(iter(self.thumbnails)))
+            if closed:
+                image = image.copy()
+                self.game_ui.draw_curtain(image, bg)
             crop = inner.fit(image.get_rect())
             crop.center = image.get_rect().center
             self.thumbnails[key] = pygame.transform.smoothscale(image.subsurface(crop), inner.size)
@@ -226,7 +235,7 @@ class SaveUI:
                     focus=focused, hover=rect.collidepoint(mouse))
         self._text(screen, label, rect.inflate(-18, 0), 18, self.GOLD if danger else self.INK)
 
-    def draw(self, screen, mouse, controller):
+    def draw(self, screen, mouse, controller, *, external_focus=False):
         shade = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
         shade.fill((3, 10, 15, 184))
         screen.blit(shade, (0, 0))
@@ -248,11 +257,14 @@ class SaveUI:
         self._text(screen, "存檔管理", self._rect(screen, 380, top + 26, 82, 24), 16, self.GOLD, "midleft")
         self._text(screen, title, self._rect(screen, 200, top + 51, 400, 40), 27)
         if slots:
-            return self.draw_slots(screen, mouse, controller)
+            return self.draw_slots(screen, mouse, controller, external_focus=external_focus)
         if start:
             choices = controller.action_choices()
         else:
             message, choices = controller.confirmation()
+            if mode == "return" and getattr(controller.settings, "autosave_enabled", False) is True:
+                hint = "自動存檔僅於指定章節事件觸發，尚未儲存的進度可能遺失。"
+                self._text(screen, hint, self._rect(screen, 136, 304, 528, 24), 16, self.GOLD)
             font = self._font(screen, 19)
             lines = wrap_text(message, font, self.game_ui.scale_x(screen, 520))
             for i, line in enumerate(lines):
@@ -265,7 +277,7 @@ class SaveUI:
             danger = key in ("delete", "discard") or (key == "yes" and (
                 mode == "overwrite" or (mode == "confirm" and controller.operation == "new"
                                         and controller.slots[controller.selected_slot]["status"] != "NO DATA")))
-            self._button(screen, mouse, rect, label, key == controller.focused_action, danger)
+            self._button(screen, mouse, rect, label, not external_focus and key == controller.focused_action, danger)
             buttons[key] = rect
         hint = "↑ ↓ 選擇    Enter 確認    Esc 返回" if start else "← → 選擇    Enter 確認    Esc 返回"
         if len(choices) == 1:
@@ -273,12 +285,12 @@ class SaveUI:
         self._text(screen, hint, self._rect(screen, 200, top + height - 51, 400, 24), 14, self.SOFT)
         return buttons
 
-    def draw_slots(self, screen, mouse, controller):
+    def draw_slots(self, screen, mouse, controller, *, external_focus=False):
         buttons = {}
         for slot, info in controller.slots.items():
             y = 150 + 98 * (slot - 1)
             row = self._rect(screen, 111, y, 578, 86)
-            self._frame(screen, row, "button", .36, 10, focus=slot == controller.focused_slot,
+            self._frame(screen, row, "button", .36, 10, focus=not external_focus and slot == controller.focused_slot,
                         hover=row.collidepoint(mouse))
             path = None
             damaged = info["status"] == "CORRUPTED"

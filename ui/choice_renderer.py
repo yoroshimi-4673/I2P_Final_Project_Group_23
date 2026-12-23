@@ -72,8 +72,6 @@ def draw_story_choices(screen, controller, box, mouse_pos, *, area=None, pressed
             state = "disabled"
         elif rect.collidepoint(mouse_pos):
             state = "pressed" if pressed else "hovered"
-        elif controller.selected_index == index:
-            state = "keyboard_focus"
         else:
             state = "normal"
         hit = button.draw(screen, rect, text, shortcut=option["id"], state=state, font=font)

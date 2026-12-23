@@ -117,6 +117,35 @@ class GameUIAssetTests(unittest.TestCase):
         item_controller.open_item.assert_called_once_with("t7_letter")
         self.assertIsNone(self.ui.draw_hotbar(self.screen, self.game, 1, 0, (0, 0))["inspect"])
 
+    def test_time_room_marker_clicks(self):
+        from managers.game_manager import GameManager
+        self.game = GameManager()
+        viewport = self.ui.get_space_viewport_surface(self.screen)
+        nav = Mock()
+        click = home_function("handle_exploration_click", dict(
+            game_ui=self.ui, navigation_controller=nav, space_hud_buttons={},
+            can_navigate_scene=lambda: True, handle_hotbar_click=lambda *_: False))
+        for room in ("T3", "T0", "T7"):
+            self.game.current_space = room
+            expected = {"curtain": (327, 174), "pot": (460, 198)}
+            if room != "T7":
+                expected["windowsill"] = (402, 168)
+            for canvas in (self.screen, viewport):
+                rects = self.ui.draw_space(canvas, self.game, (-1, -1))
+                self.ui.draw_interaction_markers(canvas, self.game, rects)
+                for suffix, point in expected.items():
+                    key = room.lower() + "_" + suffix
+                    center = self.ui.visible_offset_markers[key].center
+                    self.assertEqual(center, self.ui.base_to_viewport(point, canvas))
+                    if canvas is viewport:
+                        click(self.ui.viewport_to_screen(center, self.screen), self.screen,
+                              [], [], rects, {}, None, False)
+                        self.assertEqual(nav.navigate_to_click.call_args.args[0], rects[key].center)
+            self.game.chapter2_time.set_curtain(room, False)
+            self.ui.draw_interaction_markers(viewport, self.game, rects)
+            self.assertIn(room.lower() + "_pot", self.ui.visible_offset_markers)
+            self.game.chapter2_time.set_curtain(room, True)
+
     def test_scene_labels_and_hud_render_for_both_chapters(self):
         labels = {
             "A": "空間A", "B": "空間B", "C": "空間C", "CH2_CORRIDOR": "白色通道",

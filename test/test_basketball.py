@@ -363,12 +363,12 @@ class CourtTests(unittest.TestCase):
 
     def test_b02_boundary(self):
         self.v = pygame.Surface((800, 600))
-        for x in (521,522,690,691):
+        for x in (585,586,626,627):
             self.p.rect.center = x, 476
-            self.assertEqual(self.reveal(), 522 <= x <= 690)
+            self.assertEqual(self.reveal(), 586 <= x <= 626)
             with patch.object(self.ui, "draw_shared_ui_asset", return_value=True) as draw:
                 self.ui.draw_interaction_markers(self.v, self.g, {COURT: pygame.Rect(592, 462, 28, 28)}, self.p, {}, show_all=False)
-                self.assertEqual(draw.called, 522 <= x <= 690)
+                self.assertEqual(draw.called, 586 <= x <= 626)
 
     def test_b03_far(self):
         self.maps.place_player(self.p, ROOM, self.v)
@@ -618,7 +618,7 @@ class CourtTests(unittest.TestCase):
         self.b.close()
         self.assertEqual(self.g.inventory, before + [BADGE])
         self.assertTrue(self.g.has_event("ending_water_world"))
-        self.assertEqual(len(flow.load_data("endings")), 5)
+        self.assertEqual(len(flow.load_data("endings")), 6)
 
     def test_b60_routes(self):
         # 與完整套件共用正式路線案例，獨立執行本檔時也能檢查七條路線。

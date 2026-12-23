@@ -1,4 +1,5 @@
 import pygame
+from mechanisms.chapter2_time import curtain_blocks
 from mechanisms.chapter4.day_cycle import WARD, ward_target_available
 from mechanisms.chapter4.lab_investigation import LAB_SPACE, lab_target_available
 from mechanisms.chapter4.echo_branch import ROOMS as ECHO_ROOMS
@@ -13,9 +14,12 @@ def court_available(game):
             and game.game_state == SPACE and not game.demo_mode)
 
 
-def court_revealed(game, player, viewport, layout):
+RETRO_DOOR = "ch2_retro_door"
+
+
+def court_revealed(game, player, viewport, layout, object_id=COURT):
     return (court_available(game) and player is not None and viewport is not None
-            and _within_radius(player, viewport, layout["spaces"]["CH2_CORRIDOR"]["objects"][COURT]))
+            and _within_radius(player, viewport, layout["spaces"]["CH2_CORRIDOR"]["objects"][object_id]))
 
 
 def filter_available(game):
@@ -69,8 +73,8 @@ class InteractionTargetManager:
         self, player, space_id, object_id, interaction_rect, screen, *, player_rect=None
     ):
         """先檢查矩形，再精確判斷非矩形互動區域。"""
-        if object_id == COURT:
-            return court_revealed(self.game, player, screen, self.ui_layout)
+        if object_id in (COURT, RETRO_DOOR):
+            return court_revealed(self.game, player, screen, self.ui_layout, object_id)
         if object_id == FILTER:
             return filter_revealed(self.game, player, screen, self.ui_layout)
         if object_id == "d67_corner":
@@ -83,6 +87,11 @@ class InteractionTargetManager:
             return False
 
         layout = self.ui_layout.get("spaces", {}).get(space_id, {}).get("objects", {}).get(object_id, {})
+        if band := layout.get("interaction_center_x"):
+            # Use the same half-open horizontal band for E and candidate path stops.
+            left, right = band
+            if not self.game_ui.scale_x(screen, left) <= player_rect.centerx < self.game_ui.scale_x(screen, right):
+                return False
         points = layout.get("interaction_polygon", [])
         if len(points) < 3:
             return True
@@ -99,7 +108,7 @@ class InteractionTargetManager:
         )
 
     def get_available_target(self, space_id, object_id, object_rects, interaction_rects):
-        if object_id == COURT and (space_id != "CH2_CORRIDOR" or not court_available(self.game)):
+        if object_id in (COURT, RETRO_DOOR) and (space_id != "CH2_CORRIDOR" or not court_available(self.game)):
             return None
         if object_id == FILTER and (space_id != "D2" or not filter_available(self.game)):
             return None
@@ -113,6 +122,8 @@ class InteractionTargetManager:
             return None  # 尚未開放的物件無法成為目標
         if space_id == LAB_SPACE and not lab_target_available(self.game, object_id):
             return None  # 前置調查完成後才允許讀取
+        if curtain_blocks(self.game, object_id):
+            return None
         object_rect = object_rects.get(object_id)
         interaction_rect = interaction_rects.get(object_id)
         if object_rect is None or interaction_rect is None:

@@ -224,6 +224,7 @@ class DemoChapter2Tests(unittest.TestCase):
         self.assert_d_locked()
         self.game.enter_space("T3")
         self.game.complete_event("t3_completed")
+        self.game.complete_event("t3_0347_carved")
         f.story.return_to_chapter2_corridor()
         f.read_current_dialogue()
         self.assertTrue(self.game.anchor_fragments_are_placed())

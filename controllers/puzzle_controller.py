@@ -845,7 +845,8 @@ class PuzzleController:
         game = self.puzzle_manager.game
         if not game.is_puzzle_solved("t0_diary_restore"):
             for page_id in DIARY_PAGE_IDS:
-                if game.has_discovered_item(page_id) and not game.has_item(page_id):
+                if (game.has_discovered_item(page_id) and not game.has_item(page_id)
+                        and page_id not in game.chapter2_time.ashed and page_id not in game.chapter2_time.consumed):
                     game.add_item(page_id)
         self.reset_diary_drag_state()
 

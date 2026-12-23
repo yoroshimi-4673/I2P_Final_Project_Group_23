@@ -5,6 +5,7 @@ import pygame
 
 import managers.save_manager as save_manager
 from game_states import CHOICE, DIALOGUE, PASSWORD, SPACE, SUCCESS
+from story.chapter3_story import BAD_END
 from story.chapter4_story import CHECKPOINTS, CHECKPOINT_SCENES, PARKOUR_CHECKPOINT_IDS, checkpoint_ready
 from managers.interaction_target_manager import filter_available
 from managers.save_manager import VALID_SAVE_SLOTS, get_save_slot_info
@@ -93,6 +94,12 @@ class SaveController:
     def reset_autosave_ui(self):
         self.cancel_map_checkpoint()
         self.notice = None
+
+    def notice_alpha(self):
+        if self.notice is None:
+            return 0
+        elapsed = pygame.time.get_ticks() - self.notice[1]
+        return round(255 * max(0, min(1, elapsed / 150, (2000 - elapsed) / 250)))
 
     def notice_lines(self):
         if self.notice is None:
@@ -427,6 +434,9 @@ class SaveController:
         return None
 
     def back(self):
+        if (self.return_after_save and self.mode in ("return", "slots")
+                and getattr(self.game, "current_scene", None) == BAD_END):
+            return "game", None
         if self.mode == "delete_confirm_2":
             self.show("delete_confirm_1")
         elif self.mode == "delete_confirm_1":

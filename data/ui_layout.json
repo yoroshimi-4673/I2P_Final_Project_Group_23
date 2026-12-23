@@ -879,7 +879,7 @@
                 "t3_desk_body": {
                     "interaction_object": "t3_desk",
                     "x": 138,
-                    "y": 237,
+                    "y": 264,
                     "width": 109,
                     "height": 69,
                     "kind": "furniture"
@@ -887,7 +887,7 @@
                 "t3_safe_body": {
                     "interaction_object": "t3_safe",
                     "x": 300,
-                    "y": 209,
+                    "y": 236,
                     "width": 69,
                     "height": 50,
                     "kind": "furniture"
@@ -895,7 +895,7 @@
                 "t3_bed_body": {
                     "interaction_object": "t3_bed",
                     "x": 407,
-                    "y": 205,
+                    "y": 232,
                     "width": 79,
                     "height": 113,
                     "kind": "furniture"
@@ -903,7 +903,7 @@
                 "t3_bedside_table_body": {
                     "interaction_object": "t3_bedside_table",
                     "x": 510,
-                    "y": 221,
+                    "y": 248,
                     "width": 55,
                     "height": 76,
                     "kind": "furniture"
@@ -911,7 +911,7 @@
                 "t3_wardrobe_body": {
                     "interaction_object": "t3_wardrobe",
                     "x": 604,
-                    "y": 157,
+                    "y": 204,
                     "width": 95,
                     "height": 132,
                     "kind": "furniture"
@@ -934,7 +934,7 @@
             "objects": {
                 "t3_wardrobe": {
                     "x": 598,
-                    "y": 108,
+                    "y": 155,
                     "width": 108,
                     "height": 203,
                     "asset": "assets/素材庫/第二章/T-3/closet.png",
@@ -952,7 +952,7 @@
                 },
                 "t3_bed": {
                     "x": 398,
-                    "y": 172,
+                    "y": 199,
                     "width": 96,
                     "height": 180,
                     "asset": "assets/素材庫/第二章/T-3/bed.png",
@@ -962,7 +962,7 @@
                 },
                 "t3_desk": {
                     "x": 121,
-                    "y": 176,
+                    "y": 203,
                     "width": 147,
                     "height": 172,
                     "asset": "assets/素材庫/第二章/T+7/desk.png",
@@ -1002,7 +1002,7 @@
                 },
                 "t3_safe": {
                     "x": 291,
-                    "y": 196,
+                    "y": 223,
                     "width": 84,
                     "height": 81,
                     "asset": "assets/素材庫/第二章/T+0/locker.png",
@@ -1011,7 +1011,7 @@
                 },
                 "t3_bedside_table": {
                     "x": 507,
-                    "y": 176,
+                    "y": 203,
                     "width": 61,
                     "height": 121,
                     "asset": "assets/素材庫/第二章/T+0/drawer.png",
@@ -1160,7 +1160,7 @@
                 "t0_desk_body": {
                     "interaction_object": "t0_desk",
                     "x": 553,
-                    "y": 237,
+                    "y": 264,
                     "width": 109,
                     "height": 69,
                     "kind": "furniture"
@@ -1168,7 +1168,7 @@
                 "t0_safe_body": {
                     "interaction_object": "t0_child_safe",
                     "x": 431,
-                    "y": 209,
+                    "y": 236,
                     "width": 69,
                     "height": 50,
                     "kind": "furniture"
@@ -1176,7 +1176,7 @@
                 "t0_bed_body": {
                     "interaction_object": "t0_bed",
                     "x": 314,
-                    "y": 205,
+                    "y": 232,
                     "width": 79,
                     "height": 113,
                     "kind": "furniture"
@@ -1184,7 +1184,7 @@
                 "t0_bedside_table_body": {
                     "interaction_object": "t0_bedside_drawer",
                     "x": 235,
-                    "y": 221,
+                    "y": 248,
                     "width": 55,
                     "height": 76,
                     "kind": "furniture"
@@ -1192,7 +1192,7 @@
                 "t0_wardrobe_body": {
                     "interaction_object": "t0_wardrobe",
                     "x": 101,
-                    "y": 157,
+                    "y": 204,
                     "width": 95,
                     "height": 132,
                     "kind": "furniture"
@@ -1214,7 +1214,7 @@
             "objects": {
                 "t0_desk": {
                     "x": 532,
-                    "y": 176,
+                    "y": 203,
                     "width": 147,
                     "height": 172,
                     "asset": "assets/素材庫/第二章/T+7/desk.png",
@@ -1224,7 +1224,7 @@
                 },
                 "t0_bed": {
                     "x": 306,
-                    "y": 172,
+                    "y": 199,
                     "width": 96,
                     "height": 180,
                     "asset": "assets/素材庫/第二章/T+0/bed.png",
@@ -1234,7 +1234,7 @@
                 },
                 "t0_bedside_drawer": {
                     "x": 232,
-                    "y": 176,
+                    "y": 203,
                     "width": 61,
                     "height": 121,
                     "asset": "assets/素材庫/第二章/T+0/drawer.png",
@@ -1244,7 +1244,7 @@
                 },
                 "t0_child_safe": {
                     "x": 425,
-                    "y": 196,
+                    "y": 223,
                     "width": 84,
                     "height": 81,
                     "asset": "assets/素材庫/第二章/T+0/locker.png",
@@ -1284,7 +1284,7 @@
                 },
                 "t0_wardrobe": {
                     "x": 94,
-                    "y": 108,
+                    "y": 155,
                     "width": 108,
                     "height": 203,
                     "asset": "assets/素材庫/第二章/T-3/closet.png",
@@ -1433,7 +1433,7 @@
                 "t7_desk_body": {
                     "interaction_object": "t7_desk",
                     "x": 138,
-                    "y": 237,
+                    "y": 264,
                     "width": 109,
                     "height": 69,
                     "kind": "furniture"
@@ -1441,7 +1441,7 @@
                 "t7_safe_body": {
                     "interaction_object": "t7_safe",
                     "x": 300,
-                    "y": 209,
+                    "y": 236,
                     "width": 69,
                     "height": 50,
                     "kind": "furniture"
@@ -1449,7 +1449,7 @@
                 "t7_bed_body": {
                     "interaction_object": "t7_broken_bed",
                     "x": 407,
-                    "y": 205,
+                    "y": 232,
                     "width": 79,
                     "height": 113,
                     "kind": "furniture"
@@ -1457,7 +1457,7 @@
                 "t7_bedside_table_body": {
                     "interaction_object": "t7_bedside_table",
                     "x": 510,
-                    "y": 221,
+                    "y": 248,
                     "width": 55,
                     "height": 76,
                     "kind": "furniture"
@@ -1465,7 +1465,7 @@
                 "t7_wardrobe_body": {
                     "interaction_object": "t7_wardrobe",
                     "x": 604,
-                    "y": 157,
+                    "y": 204,
                     "width": 95,
                     "height": 132,
                     "kind": "furniture"
@@ -1487,7 +1487,7 @@
             "objects": {
                 "t7_desk": {
                     "x": 121,
-                    "y": 176,
+                    "y": 203,
                     "width": 147,
                     "height": 172,
                     "asset": "assets/素材庫/第二章/T+7/desk.png",
@@ -1496,7 +1496,7 @@
                 },
                 "t7_broken_bed": {
                     "x": 398,
-                    "y": 172,
+                    "y": 199,
                     "width": 96,
                     "height": 180,
                     "asset": "assets/素材庫/第二章/T+7/bed.png",
@@ -1534,7 +1534,7 @@
                 },
                 "t7_safe": {
                     "x": 291,
-                    "y": 196,
+                    "y": 223,
                     "width": 84,
                     "height": 81,
                     "asset": "assets/素材庫/第二章/T+0/locker.png",
@@ -1543,7 +1543,7 @@
                 },
                 "t7_bedside_table": {
                     "x": 507,
-                    "y": 176,
+                    "y": 203,
                     "width": 61,
                     "height": 121,
                     "asset": "assets/素材庫/第二章/T+0/drawer.png",
@@ -1552,7 +1552,7 @@
                 },
                 "t7_wardrobe": {
                     "x": 598,
-                    "y": 108,
+                    "y": 155,
                     "width": 108,
                     "height": 203,
                     "asset": "assets/素材庫/第二章/T-3/closet.png",
@@ -2495,7 +2495,7 @@
                     "height": 39,
                     "asset": "assets/素材庫/彩蛋素材庫/04_瘋狂水世界啟動/海水過濾器.png",
                     "interaction_label": "牆角的藍光",
-                    "reveal_radius": 64
+                    "reveal_radius": 20
                 },
                 "d_tank": {
                     "x": 170,
@@ -2619,7 +2619,7 @@
                 ]
             ],
             "entry_spawns": {
-                "d_seawater_filter": {"center": [88, 329], "direction": 3},
+                "d_seawater_filter": {"center": [72, 300], "direction": 3},
                 "d1_cabinet": {
                     "center": [
                         692,
@@ -2667,7 +2667,7 @@
                     "width": 29,
                     "height": 28,
                     "render_mode": "background",
-                    "reveal_radius": 73
+                    "reveal_radius": 20
                 },
                 "d_valve": {
                     "x": 142,
@@ -2790,7 +2790,7 @@
                 ]
             ],
             "entry_spawns": {
-                "d67_corner": {"center": [704, 456], "direction": 1},
+                "d67_corner": {"center": [730, 456], "direction": 1},
                 "d1_bed": {
                     "center": [
                         665,
@@ -3418,43 +3418,6 @@
                 "asset": "assets/素材庫/第二章/白色通道/the_hall.png",
                 "label": "第二章／白色通道"
             },
-            "guide_arrows": {
-                "door_t0": {
-                    "x": 200,
-                    "y": 257,
-                    "width": 80,
-                    "height": 40,
-                    "asset": "assets/素材庫/第二章/白色通道/guide_arrow.png",
-                    "required_event": "t0_unlocked",
-                    "hidden_after_event": "scene_13_started"
-                },
-                "door_t7": {
-                    "x": 200,
-                    "y": 453,
-                    "width": 80,
-                    "height": 40,
-                    "asset": "assets/素材庫/第二章/白色通道/guide_arrow.png",
-                    "required_event": "t7_unlocked",
-                    "hidden_after_event": "scene_13_started"
-                },
-                "door_t3": {
-                    "x": 200,
-                    "y": 90,
-                    "width": 80,
-                    "height": 40,
-                    "asset": "assets/素材庫/第二章/白色通道/guide_arrow.png",
-                    "required_event": "t3_unlocked",
-                    "hidden_after_event": "scene_13_started"
-                },
-                "door_d": {
-                    "x": 520,
-                    "y": 257,
-                    "width": 80,
-                    "height": 40,
-                    "asset": "assets/素材庫/第二章/白色通道/guide_arrow_d.png",
-                    "required_event": "space_d_unlocked"
-                }
-            },
             "player": {
                 "x": 240,
                 "y": 250,
@@ -3583,7 +3546,7 @@
                     "width": 28,
                     "height": 28,
                     "label": "籃球場入口",
-                    "reveal_radius": 84,
+                    "reveal_radius": 20,
                     "asset": "assets/素材庫/彩蛋素材庫/05_籃球天才/走廊入口籃球.png"
                 },
                 "ch2_retro_door": {
@@ -3592,6 +3555,7 @@
                     "width": 44,
                     "height": 52,
                     "label": "無編號的門",
+                    "reveal_radius": 20,
                     "asset": "assets/素材庫/彩蛋素材庫/01_第一顆彩蛋/無編號的門.png"
                 },
                 "door_t3": {
@@ -3649,7 +3613,8 @@
                 }
             },
             "entry_spawns": {
-                "ch2_basketball_court": {"center": [546, 459], "direction": 1},
+                "ch2_retro_door": {"center": [606, 94], "direction": 0},
+                "ch2_basketball_court": {"center": [590, 476], "direction": 1},
                 "ch2_retro_exit": {
                     "center": [
                         555,
@@ -3685,6 +3650,8 @@
         "T0": {
             "hud": {"chapter": "第二章", "name": "T+0 ・ 現在", "room_title": "307 病房"},
             "background": {
+                "curtain_asset": "assets/素材庫/第二章/T+0/curtain_T3_T0.png",
+                "curtain_rect": [537, 63, 468, 264],
                 "asset": "assets/素材庫/第二章/T+0/background_withblack.png",
                 "label": "T+0／307病房"
             },
@@ -3795,9 +3762,47 @@
                 ]
             ],
             "objects": {
+                "t0_calendar": {
+                    "x": 172,
+                    "y": 86,
+                    "width": 63,
+                    "height": 85,
+                    "asset": "assets/素材庫/第二章/T+0/T+0_calendar_scene.png",
+                    "label": "牆上的日曆"
+                },
+                "t0_curtain": {
+                    "marker_center": [327, 174],
+                    "x": 282,
+                    "y": 45,
+                    "width": 124,
+                    "height": 97,
+                    "asset": null,
+                    "label": "窗簾",
+                    "interaction_center_x": [263, 360],
+                    "interaction_bounds": {"x": 263, "y": 105, "width": 97, "height": 77},
+                    "render_mode": "background"
+                },
+                "t0_pot": {
+                    "marker_center": [460, 198],
+                    "x": 431,
+                    "y": 88,
+                    "width": 64,
+                    "height": 140,
+                    "stand": {
+                        "asset": "assets/素材庫/第二章/plants/放花矮櫃.png",
+                        "x": 431, "y": 168, "width": 64, "height": 60,
+                        "polygon": [[434, 171], [434, 226], [492, 226], [492, 170]]
+                    },
+                    "draw_rect": {"x": 416, "y": 85, "width": 94, "height": 94},
+                    "memory_draw_rect": {"x": 413, "y": 68, "width": 94, "height": 94},
+                    "interaction_center_x": [405, 544],
+                    "interaction_bounds": {"x": 405, "y": 116, "width": 139, "height": 112},
+                    "asset": "assets/素材庫/第二章/plants/pot_empty.png",
+                    "label": "盆栽"
+                },
                 "t0_desk": {
                     "x": 121,
-                    "y": 176,
+                    "y": 203,
                     "width": 147,
                     "height": 172,
                     "asset": "assets/素材庫/第二章/T+7/desk.png",
@@ -3806,7 +3811,7 @@
                 },
                 "t0_bed": {
                     "x": 398,
-                    "y": 172,
+                    "y": 199,
                     "width": 96,
                     "height": 180,
                     "asset": "assets/素材庫/第二章/T+0/bed.png",
@@ -3815,7 +3820,7 @@
                 },
                 "t0_bedside_drawer": {
                     "x": 507,
-                    "y": 176,
+                    "y": 203,
                     "width": 61,
                     "height": 121,
                     "asset": "assets/素材庫/第二章/T+0/drawer.png",
@@ -3824,7 +3829,7 @@
                 },
                 "t0_child_safe": {
                     "x": 291,
-                    "y": 196,
+                    "y": 223,
                     "width": 84,
                     "height": 81,
                     "asset": "assets/素材庫/第二章/T+0/locker.png",
@@ -3882,6 +3887,9 @@
                     "interaction_padding": 0
                 },
                 "t0_windowsill": {
+                    "marker_center": [402, 168],
+                    "interaction_center_x": [360, 405],
+                    "interaction_bounds": {"x": 360, "y": 150, "width": 45, "height": 47},
                     "x": 293,
                     "y": 150,
                     "width": 201,
@@ -3924,7 +3932,7 @@
                 },
                 "t0_wardrobe": {
                     "x": 598,
-                    "y": 108,
+                    "y": 155,
                     "width": 108,
                     "height": 203,
                     "asset": "assets/素材庫/第二章/T-3/closet.png",
@@ -3937,7 +3945,7 @@
                 "t0_desk_body": {
                     "interaction_object": "t0_desk",
                     "x": 138,
-                    "y": 237,
+                    "y": 264,
                     "width": 109,
                     "height": 69,
                     "kind": "furniture"
@@ -3945,7 +3953,7 @@
                 "t0_safe_body": {
                     "interaction_object": "t0_child_safe",
                     "x": 300,
-                    "y": 209,
+                    "y": 236,
                     "width": 69,
                     "height": 50,
                     "kind": "furniture"
@@ -3953,7 +3961,7 @@
                 "t0_bed_body": {
                     "interaction_object": "t0_bed",
                     "x": 407,
-                    "y": 205,
+                    "y": 232,
                     "width": 79,
                     "height": 113,
                     "kind": "furniture"
@@ -3961,7 +3969,7 @@
                 "t0_bedside_table_body": {
                     "interaction_object": "t0_bedside_drawer",
                     "x": 510,
-                    "y": 221,
+                    "y": 248,
                     "width": 55,
                     "height": 76,
                     "kind": "furniture"
@@ -3969,7 +3977,7 @@
                 "t0_wardrobe_body": {
                     "interaction_object": "t0_wardrobe",
                     "x": 604,
-                    "y": 157,
+                    "y": 204,
                     "width": 95,
                     "height": 132,
                     "kind": "furniture"
@@ -3992,6 +4000,8 @@
         "T7": {
             "hud": {"chapter": "第二章", "name": "T+7 ・ 未來", "room_title": "307 病房"},
             "background": {
+                "curtain_asset": "assets/素材庫/第二章/T+7/curtain_T7.png",
+                "curtain_rect": [524, 60, 490, 265],
                 "asset": "assets/素材庫/第二章/T+7/background_withblack.png",
                 "label": "T+7／307病房"
             },
@@ -4102,9 +4112,39 @@
                 ]
             ],
             "objects": {
+                "t7_curtain": {
+                    "marker_center": [327, 174],
+                    "x": 282,
+                    "y": 45,
+                    "width": 124,
+                    "height": 97,
+                    "asset": null,
+                    "label": "窗簾",
+                    "interaction_center_x": [263, 360],
+                    "interaction_bounds": {"x": 263, "y": 105, "width": 97, "height": 77},
+                    "render_mode": "background"
+                },
+                "t7_pot": {
+                    "marker_center": [460, 198],
+                    "x": 431,
+                    "y": 88,
+                    "width": 64,
+                    "height": 140,
+                    "stand": {
+                        "asset": "assets/素材庫/第二章/plants/放花矮櫃.png",
+                        "x": 431, "y": 168, "width": 64, "height": 60,
+                        "polygon": [[434, 171], [434, 226], [492, 226], [492, 170]]
+                    },
+                    "draw_rect": {"x": 416, "y": 85, "width": 94, "height": 94},
+                    "memory_draw_rect": {"x": 413, "y": 68, "width": 94, "height": 94},
+                    "interaction_center_x": [405, 544],
+                    "interaction_bounds": {"x": 405, "y": 116, "width": 139, "height": 112},
+                    "asset": "assets/素材庫/第二章/plants/pot_empty.png",
+                    "label": "盆栽"
+                },
                 "t7_desk": {
                     "x": 121,
-                    "y": 176,
+                    "y": 203,
                     "width": 147,
                     "height": 172,
                     "asset": "assets/素材庫/第二章/T+7/desk.png",
@@ -4113,7 +4153,7 @@
                 },
                 "t7_broken_bed": {
                     "x": 398,
-                    "y": 172,
+                    "y": 199,
                     "width": 96,
                     "height": 180,
                     "asset": "assets/素材庫/第二章/T+7/bed.png",
@@ -4181,7 +4221,7 @@
                 },
                 "t7_safe": {
                     "x": 291,
-                    "y": 196,
+                    "y": 223,
                     "width": 84,
                     "height": 81,
                     "asset": "assets/素材庫/第二章/T+0/locker.png",
@@ -4190,7 +4230,7 @@
                 },
                 "t7_bedside_table": {
                     "x": 507,
-                    "y": 176,
+                    "y": 203,
                     "width": 61,
                     "height": 121,
                     "asset": "assets/素材庫/第二章/T+0/drawer.png",
@@ -4199,7 +4239,7 @@
                 },
                 "t7_wardrobe": {
                     "x": 598,
-                    "y": 108,
+                    "y": 155,
                     "width": 108,
                     "height": 203,
                     "asset": "assets/素材庫/第二章/T-3/closet.png",
@@ -4212,7 +4252,7 @@
                 "t7_desk_body": {
                     "interaction_object": "t7_desk",
                     "x": 138,
-                    "y": 237,
+                    "y": 264,
                     "width": 109,
                     "height": 69,
                     "kind": "furniture"
@@ -4220,7 +4260,7 @@
                 "t7_safe_body": {
                     "interaction_object": "t7_safe",
                     "x": 300,
-                    "y": 209,
+                    "y": 236,
                     "width": 69,
                     "height": 50,
                     "kind": "furniture"
@@ -4228,7 +4268,7 @@
                 "t7_bed_body": {
                     "interaction_object": "t7_broken_bed",
                     "x": 407,
-                    "y": 205,
+                    "y": 232,
                     "width": 79,
                     "height": 113,
                     "kind": "furniture"
@@ -4236,7 +4276,7 @@
                 "t7_bedside_table_body": {
                     "interaction_object": "t7_bedside_table",
                     "x": 510,
-                    "y": 221,
+                    "y": 248,
                     "width": 55,
                     "height": 76,
                     "kind": "furniture"
@@ -4244,7 +4284,7 @@
                 "t7_wardrobe_body": {
                     "interaction_object": "t7_wardrobe",
                     "x": 604,
-                    "y": 157,
+                    "y": 204,
                     "width": 95,
                     "height": 132,
                     "kind": "furniture"
@@ -4255,6 +4295,8 @@
         "T3": {
             "hud": {"chapter": "第二章", "name": "T-3 ・ 過去", "room_title": "307 病房"},
             "background": {
+                "curtain_asset": "assets/素材庫/第二章/T-3/curtain_T3_T0.png",
+                "curtain_rect": [537, 63, 468, 264],
                 "asset": "assets/素材庫/第二章/T-3/background_withblack.png",
                 "label": "T-3／307病房"
             },
@@ -4365,9 +4407,55 @@
                 ]
             ],
             "objects": {
+                "t3_calendar": {
+                    "x": 172,
+                    "y": 86,
+                    "width": 63,
+                    "height": 85,
+                    "asset": "assets/素材庫/第二章/T-3/T-3_calendar_scene.png",
+                    "label": "牆上的日曆"
+                },
+                "t3_curtain": {
+                    "marker_center": [327, 174],
+                    "x": 282,
+                    "y": 45,
+                    "width": 124,
+                    "height": 97,
+                    "asset": null,
+                    "label": "窗簾",
+                    "interaction_center_x": [263, 360],
+                    "interaction_bounds": {"x": 263, "y": 105, "width": 56, "height": 77},
+                    "render_mode": "background"
+                },
+                "t3_pot": {
+                    "marker_center": [460, 198],
+                    "x": 431,
+                    "y": 88,
+                    "width": 64,
+                    "height": 140,
+                    "stand": {
+                        "asset": "assets/素材庫/第二章/plants/放花矮櫃.png",
+                        "x": 431, "y": 168, "width": 64, "height": 60,
+                        "polygon": [[434, 171], [434, 226], [492, 226], [492, 170]]
+                    },
+                    "draw_rect": {"x": 416, "y": 85, "width": 94, "height": 94},
+                    "memory_draw_rect": {"x": 413, "y": 68, "width": 94, "height": 94},
+                    "interaction_center_x": [405, 544],
+                    "interaction_bounds": {"x": 405, "y": 116, "width": 139, "height": 112},
+                    "asset": "assets/素材庫/第二章/plants/pot_empty.png",
+                    "label": "盆栽"
+                },
+                "watering_can": {
+                    "x": 517,
+                    "y": 331,
+                    "width": 72,
+                    "height": 72,
+                    "asset": "assets/素材庫/第二章/plants/watering_can.png",
+                    "label": "澆水壺"
+                },
                 "t3_wardrobe": {
                     "x": 598,
-                    "y": 108,
+                    "y": 155,
                     "width": 108,
                     "height": 203,
                     "asset": "assets/素材庫/第二章/T-3/closet.png",
@@ -4386,7 +4474,7 @@
                 },
                 "t3_bed": {
                     "x": 398,
-                    "y": 172,
+                    "y": 199,
                     "width": 96,
                     "height": 180,
                     "asset": "assets/素材庫/第二章/T-3/bed.png",
@@ -4396,7 +4484,7 @@
                 },
                 "t3_desk": {
                     "x": 121,
-                    "y": 176,
+                    "y": 203,
                     "width": 147,
                     "height": 172,
                     "asset": "assets/素材庫/第二章/T+7/desk.png",
@@ -4415,6 +4503,9 @@
                     "interaction_padding": 0
                 },
                 "t3_windowsill": {
+                    "marker_center": [402, 168],
+                    "interaction_center_x": [360, 405],
+                    "interaction_bounds": {"x": 360, "y": 150, "width": 45, "height": 47},
                     "x": 293,
                     "y": 150,
                     "width": 201,
@@ -4497,7 +4588,7 @@
                 },
                 "t3_safe": {
                     "x": 291,
-                    "y": 196,
+                    "y": 223,
                     "width": 84,
                     "height": 81,
                     "asset": "assets/素材庫/第二章/T+0/locker.png",
@@ -4506,7 +4597,7 @@
                 },
                 "t3_bedside_table": {
                     "x": 507,
-                    "y": 176,
+                    "y": 203,
                     "width": 61,
                     "height": 121,
                     "asset": "assets/素材庫/第二章/T+0/drawer.png",
@@ -4518,7 +4609,7 @@
                 "young_li_nian": {
                     "solid": true,
                     "x": 445,
-                    "y": 253,
+                    "y": 280,
                     "width": 83,
                     "height": 113,
                     "asset": "assets/素材庫/角色/daughter.png",
@@ -4536,7 +4627,7 @@
                 "t3_desk_body": {
                     "interaction_object": "t3_desk",
                     "x": 138,
-                    "y": 237,
+                    "y": 264,
                     "width": 109,
                     "height": 69,
                     "kind": "furniture"
@@ -4544,7 +4635,7 @@
                 "t3_safe_body": {
                     "interaction_object": "t3_safe",
                     "x": 300,
-                    "y": 209,
+                    "y": 236,
                     "width": 69,
                     "height": 50,
                     "kind": "furniture"
@@ -4552,7 +4643,7 @@
                 "t3_bed_body": {
                     "interaction_object": "t3_bed",
                     "x": 407,
-                    "y": 205,
+                    "y": 232,
                     "width": 79,
                     "height": 113,
                     "kind": "furniture"
@@ -4560,7 +4651,7 @@
                 "t3_bedside_table_body": {
                     "interaction_object": "t3_bedside_table",
                     "x": 510,
-                    "y": 221,
+                    "y": 248,
                     "width": 55,
                     "height": 76,
                     "kind": "furniture"
@@ -4568,7 +4659,7 @@
                 "t3_wardrobe_body": {
                     "interaction_object": "t3_wardrobe",
                     "x": 604,
-                    "y": 157,
+                    "y": 204,
                     "width": 95,
                     "height": 132,
                     "kind": "furniture"

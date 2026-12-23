@@ -107,7 +107,7 @@ class WaterTests(unittest.TestCase):
 
     def test_boundary_and_main_room_navigation(self):
         base = pygame.Surface((1600, 1200))
-        for y, allowed in ((722, False), (721, True), (720, True), (722, False)):
+        for y, allowed in ((634, False), (633, True), (632, True), (634, False)):
             self.p.rect.center = 108, y
             self.assertEqual(filter_revealed(self.g, self.p, base, self.f.layout), allowed)
         for size in SIZES:
@@ -120,7 +120,7 @@ class WaterTests(unittest.TestCase):
                 self.assertFalse(self.c.open_object(FILTER, self.p, self.v))
                 for source in ("d1_cabinet", "d3_valve_rift"):
                     self.maps.place_player(self.p, "D2", self.v, entry_object_id=source)
-                    self.click_map(self.ui.base_to_viewport((88, 329), self.v))
+                    self.click_map(self.ui.base_to_viewport((72, 300), self.v))
                     for _ in range(600):
                         self.nav.update_player(1/60, set(), self.walls, self.poly, self.v, self.objects, self.areas)
                         self.assertTrue(self.p.is_footprint_walkable(self.p.rect.center, self.walls, self.poly))
@@ -295,7 +295,7 @@ class WaterTests(unittest.TestCase):
         self.assertEqual(self.archive.unlocked(), {"water_world"})
 
     def test_ending_and_archive_layout(self):
-        self.assertEqual(len(ENDINGS), 5)
+        self.assertEqual(len(ENDINGS), 6)
         self.assertEqual(ENDINGS["water_world"]["art"], ROOT + "木筏出海與結局背景.png")
         for size in SIZES:
             screen = pygame.Surface(size)

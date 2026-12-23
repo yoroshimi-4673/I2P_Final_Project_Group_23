@@ -3,10 +3,11 @@ import sys
 from pathlib import Path
 
 import pygame
+from controllers.button_focus import ARROWS, ENTER, ButtonFocus, rectangles
 
 from ui.codex_ui import CodexUI
 from mechanisms.chapter3.chapter3_mechanisms import ROOMS
-from story.chapter3_story import EVIDENCE, HANDOFFS
+from story.chapter3_story import EVIDENCE, BAD_END
 from story.chapter4_story import (
     B_COMPLETE, B_DIALOGUES, C_DIALOGUES, C_TIME_RETURN, C_TIME_REPLY, C_RECEIVED, COMPLETE, GOOD_END,
     ROUTE_A_SCENES, ROUTE_B_SCENES, ROUTE_C_SCENES,
@@ -443,6 +444,11 @@ def handle_exploration_click(
     if vp_position is None:
         return
     vp_surface = game_ui.get_space_viewport_surface(surface)
+    # 偏移的標記可能疊在另一個物件上，點擊時沿用原物件的尋路與距離判定。
+    for key, box in game_ui.visible_offset_markers.items():
+        if key in object_rects and box.collidepoint(vp_position):
+            vp_position = object_rects[key].center
+            break
     navigation_controller.navigate_to_click(
         vp_position, vp_surface, obstacles, walkable_polygon, object_rects, interaction_rects
     )
@@ -552,7 +558,7 @@ def draw_dialogue_background(
         game_ui.draw_memory_scene(surface, game, dialogue_id)
         return
 
-    if dialogue_id and (dialogue_id.startswith(("scene_17", "scene_18", "scene_19")) or dialogue_id in HANDOFFS):
+    if dialogue_id and dialogue_id.startswith(("scene_17", "scene_18", "scene_19")):
         line = dialogue_controller.get_current_line() or {}
         game_ui.draw_chapter3_cinematic(surface, dialogue_id, flicker_elapsed)
         if line.get("blackout"):
@@ -936,7 +942,7 @@ def advance_current_dialogue():
 
 def skip_current_dialogue():
     """直接跳過目前整段對話，保留該段最後的道具提示並銜接後續劇情或謎題。"""
-    if dialogue_controller.dialogue_id in ("scene_09_terminal", "c3_water_ending"):
+    if dialogue_controller.dialogue_id in ("scene_09_terminal", "c3_water_ending", "scene_18_c"):
         return  # 首次規則禁止整段略過
     if dialogue_controller.dialogue_id == "scene_14" and game.demo_mode:
         return  # 試玩結尾須完整播完四句
@@ -982,7 +988,7 @@ def finish_dialogue_and_open_ready_puzzle():
     if action == "chapter4_zero_photo":
         interaction_controller.show_dialogue_item_notification(ZERO_PHOTO)
         interaction_controller.interaction_ui.notification["zero_photo"] = True
-    ending = {"chapter4_good_end": "tomorrow", "chapter4_normal_end": "first_day",
+    ending = {"bad_end_01": "bad_end_01", "chapter4_good_end": "tomorrow", "chapter4_normal_end": "first_day",
               "one_hundred_one": "one_hundred_one", "world_zero": "world_zero"}.get(action)
     if ending and not (gm_trial_mode or game.chapter3_trial or game.demo_mode or game.egg_save_locked):
         # 正式結局只在最後一句播完後解鎖
@@ -1136,6 +1142,8 @@ def jump_to_gm_stage(stage_id):
     gm_trial_mode = True
     game.chapter3_trial = True  # 早期章節試玩也沿用重試限制
 
+    stage_id = {"ch2_corridor": "chapter2_corridor", "ch2_t0": "chapter2_t0",
+                "ch2_t7": "chapter2_t7_power_off", "ch2_t3": "chapter2_t3"}.get(stage_id, stage_id)
     if stage_id.startswith(("egg_basketball_", "egg_water_", "egg_67_", "egg_retro_", "chapter2_", "chapter3_", "chapter4_")):
         # 選單與開發工具共用章節前置狀態
         developer_controller.apply_preset(stage_id, gm=True)
@@ -1155,60 +1163,16 @@ def jump_to_gm_stage(stage_id):
         "ch1_space_a": "A",
         "ch1_space_b": "B",
         "ch1_space_c": "C",
-        "ch2_corridor": "CH2_CORRIDOR",
-        "ch2_t0": "T0",
-        "ch2_t7": "T7",
-        "ch2_t3": "T3",
     }
     target_space = space_map.get(stage_id, "A")
     game.current_space = target_space
 
     # 進入空間 C 試玩時，自動補上兩塊密碼碎片
     if stage_id == "ch1_space_c":
-        for item_id, item_data in objects.items():
-            if "fragment" in item_id or "碎片" in item_data.get("name", ""):
-                if item_id not in game.inventory:
-                    game.inventory.append(item_id)
+        for item_id in ("fragment_1", "fragment_2"):
+            game.add_item(item_id)
         game.complete_event("tutorial_closed")
 
-    # 進入第二章關卡時，自動從 objects.json 讀取並解鎖所有房門與終端機前置事件
-    if target_space in ("CH2_CORRIDOR", "T0", "T7", "T3"):
-        game.complete_event("tutorial_closed")
-        game.complete_event("chapter_1_completed")
-        game.complete_event("ch2_started")
-        if hasattr(game, "chapter"):
-            game.chapter = 2
-
-        # 補齊第一章關鍵道具（碎片1、碎片2、照片）
-        for item_id, item_data in objects.items():
-            name = item_data.get("name", "")
-            if any(k in item_id or k in name for k in ("fragment", "碎片", "photo", "照片")):
-                if item_id not in game.inventory:
-                    game.inventory.append(item_id)
-
-        # 自動解鎖白色通道與各時間房門的前置事件條件
-        corridor_objs = ui_layout.get("spaces", {}).get("CH2_CORRIDOR", {}).get("objects", {})
-        for obj_id in corridor_objs:
-            obj_info = objects.get(obj_id, {})
-            for key in ("required_event", "unlock_event", "visible_after_event"):
-                ev = obj_info.get(key) or corridor_objs[obj_id].get(key)
-                if isinstance(ev, str) and ev:
-                    game.complete_event(ev)
-            for ev in obj_info.get("required_events", []):
-                if isinstance(ev, str) and ev:
-                    game.complete_event(ev)
-
-        # 若直接跳進 T0 / T7 / T3，額外解鎖該房間內物件條件並將角色定位在房門前
-        if target_space in ("T0", "T7", "T3"):
-            room_objs = ui_layout.get("spaces", {}).get(target_space, {}).get("objects", {})
-            for obj_id, layout_info in room_objs.items():
-                obj_info = objects.get(obj_id, {})
-                for key in ("required_event", "unlock_event", "visible_after_event"):
-                    ev = obj_info.get(key) or layout_info.get(key)
-                    if isinstance(ev, str) and ev:
-                        game.complete_event(ev)
-                if obj_info.get("type") == "time_exit" or "door" in obj_id or "exit" in obj_id:
-                    interaction_controller.pending_entry_object = obj_id
 
 def open_game_save(return_after_save=False):
     global ui_overlay
@@ -1294,11 +1258,11 @@ def restore_loaded_session(session):
 
     if game.current_scene in ROUTE_A_SCENES | ROUTE_B_SCENES | ROUTE_C_SCENES and story_manager.chapter4.restore(session.get("dialogue")):
         pass
-    elif game.current_scene in ("scene_17_evidence_photo", "scene_17_evidence_palm",
-                               "chapter_3_bad_end_pending"):
+    elif game.current_scene == BAD_END:
+        story_manager.chapter3.show_bad_end()
+    elif game.current_scene in EVIDENCE:
         story_manager.chapter3.set_node(game.current_scene)
-        if game.current_scene.startswith("scene_17_evidence_"):
-            interaction_controller.sync_chapter3_evidence()
+        interaction_controller.sync_chapter3_evidence()
     elif game.current_scene == "chapter_3_count_pending" or (game.game_state == COUNTING and game.counting is None):
         story_manager.chapter3.start_counting()
     elif game.current_scene == "chapter_3_front_room_pending":
@@ -1608,8 +1572,7 @@ def story_dialogue_page_end(line, dialogue_id, start):
     # 以繪製所用的探索視窗計算分頁
     full_screen = (
         dialogue_id in ECHO_BACKGROUNDS or dialogue_id in C_DIALOGUES
-        or dialogue_id in HANDOFFS or dialogue_id in (GOOD_END, "intro", "scene_14", "scene_15",
-                                                     "scene_04_choice_result", "chapter_1_end")
+        or dialogue_id in (GOOD_END, "intro", "scene_14", "scene_15", "scene_04_choice_result", "chapter_1_end")
         or (dialogue_id or "").startswith(("scene_17", "scene_18", "scene_19",
                                            "scene_20_a", "scene_21_a", "scene_22_a"))
         or (dialogue_id in B_DIALOGUES and (line.get("blackout") or line.get("background")))
@@ -1646,6 +1609,125 @@ def observe_audio(interactive):
                     board_error=story_manager.chapter4.board_error)
 
 
+def focus_controls():
+    """Only the topmost input layer contributes targets."""
+    if ui_overlay == "save":
+        mode = save_controller.mode
+        default = save_controller.focused_action or save_controller.focused_slot
+        buttons = rectangles(save_buttons)
+        if mode == "delete_select":
+            for slot, info in save_controller.slots.items():
+                if info["status"] == "NO DATA":
+                    buttons.pop(slot, None)
+        return ("save", mode, save_controller.operation), buttons, default
+    if ui_overlay == "settings":
+        controls = tutorial_guide_buttons if tutorial_guide_open else settings_buttons
+        buttons = rectangles(controls)
+        buttons.pop("slider", None)  # continuous drag, not a button
+        return ("settings", tutorial_guide_open), buttons, "close" if tutorial_guide_open else "autosave"
+    if ui_screen == UI_MENU:
+        return ui_screen, rectangles(menu_buttons), "start"
+    if ui_screen == UI_CODEX:
+        buttons = rectangles(codex_buttons.get("modal") or codex_buttons)
+        buttons.pop("scrollbar", None)
+        return (ui_screen, codex_ui.selected_item), buttons, None
+    if ui_screen == UI_GM_SKIP:
+        return ui_screen, rectangles(gm_skip_buttons), None
+    if ui_screen == UI_ENDING_CODEX:
+        return (ui_screen, ending_codex_selection), rectangles(ending_codex_buttons), None
+    if interaction_ui.is_open():
+        mode = interaction_ui.mode
+        buttons = interaction_controller.focus_targets(interaction_buttons)
+        if mode in ("story_evidence", "echo_station") and settings_button_rect:
+            buttons["settings"] = settings_button_rect
+        default = "start" if mode == "sixty_seven" else "next" if mode == "basketball" else None
+        phase = getattr(interaction_controller.race or basketball.match, "phase", None)
+        return (mode, interaction_ui.current_object_id, phase), buttons, default
+
+    state = game.game_state
+    default = None
+    if state == DIALOGUE or story_manager.chapter2_entry_playing:
+        buttons = rectangles(dialogue_buttons)
+        default = "continue"
+    elif state == CHOICE:
+        buttons = {option["id"]: rect for rect, option in choice_rects if option.get("enabled", True)}
+        if choice_controller.options:
+            default = choice_controller.options[choice_controller.selected_index]["id"]
+    elif state == SPACE:
+        buttons = rectangles(space_hud_buttons)
+        if hotbar_data and not hide_player_this_frame:
+            buttons.update(rectangles(hotbar_data))
+            for i, rect in enumerate(hotbar_data["slots"][:len(hotbar_data["visible_items"])]):
+                buttons[("slot", i)] = rect
+            default = "inspect"
+    else:
+        groups = {GAME_OVER: game_over_buttons, SUCCESS: ending_buttons, DAY_BOARD: day_buttons,
+                  MEMORY_DOORS: memory_buttons, TIME_LINK: time_link_buttons, COORDINATES: coordinate_buttons,
+                  TIMING_CALIBRATION: timing_buttons, COUNTING: counting_buttons}
+        buttons = rectangles(groups.get(state, {}))
+    if settings_button_rect:
+        buttons["settings"] = settings_button_rect
+    return (state, game.current_scene), buttons, default
+
+
+def route_focus_key(event):
+    if event.type != pygame.KEYDOWN or event.key not in ARROWS + ENTER:
+        return False
+    if not (preview.active or developer_controller.is_open or ui_overlay) and ui_screen == UI_GAME:
+        if polygon_editor_controller.active:
+            return False
+        if basketball.match and basketball.match.phase in ("play", "flight"):
+            # Preserve continuous movement. Shift+arrows navigate the on-screen controls.
+            if event.key in ARROWS and not getattr(event, "mod", 0) & pygame.KMOD_SHIFT:
+                return False
+            if event.key in ENTER and not (focus.explicit or focus.moves):
+                return False
+        if not interaction_ui.is_open():
+            if game.game_state == PARKOUR:
+                if event.key in ARROWS and not getattr(event, "mod", 0) & pygame.KMOD_SHIFT:
+                    return False
+                if event.key in ENTER and not (focus.explicit or focus.moves):
+                    return False
+            # Keep ordinary dialogue advance and direct inventory shortcuts until
+            # the player navigates to a specific control.
+            if game.game_state in (SPACE, DIALOGUE) and not focus.moves:
+                if focus.scope != (game.game_state, game.current_scene) or not focus.explicit:
+                    if event.key in ENTER or (game.game_state == SPACE and event.key in (pygame.K_LEFT, pygame.K_RIGHT)):
+                        return False
+    focus.press(event)
+    return True
+
+
+def focused_click():
+    scope, buttons, default = focus_controls()
+    action = focus.resolve(screen, scope, buttons, default)
+    key = focus.key
+    if ui_overlay == "save":
+        if isinstance(key, int):
+            if save_controller.focused_slot != key:
+                save_controller.delete_click_slot = None
+            save_controller.focused_slot = key
+        elif save_controller.action_choices():
+            save_controller.focused_action = key
+        if action is not None and save_controller.mode == "delete_select":
+            handle_save_action(save_controller.activate(action))
+            return None
+    elif ui_screen == UI_GAME and ui_overlay is None:
+        if interaction_ui.is_open():
+            interaction_controller.focus_id = key
+            if basketball.match and action in ("up", "down", "left", "right"):
+                basketball.click(buttons, buttons[action].center)
+                basketball.held = False
+                return None
+            if action is not None and interaction_controller.activate_drag_focus(action, buttons):
+                return None
+        elif game.game_state == CHOICE:
+            for i, option in enumerate(choice_controller.options):
+                if option["id"] == key:
+                    choice_controller.selected_index = i
+    return buttons[action].center if action is not None else None
+
+
 def preview_allowed():
     return (DEVELOPER_MODE_ENABLED and not game.demo_mode and not interaction_controller.race
             and not interaction_controller.basketball.match and not story_manager.water
@@ -1655,6 +1737,16 @@ def preview_allowed():
 def preview_entry(buttons, rect):
     buttons["audio_preview"] = rect
     game_ui.draw_button(screen, "音訊測試", rect, hovered=rect.collidepoint(mouse_pos))
+
+
+def draw_preview():
+    preview.draw(screen, (-1, -1) if focus.keyboard else mouse_pos)
+    selected = focus.resolve(screen, ("preview", preview.tab, preview.page), rectangles(preview.buttons))
+    if selected is not None:
+        preview.action(selected)
+        if not preview.active:
+            effects.reset()
+    pygame.display.flip()
 
 
 def open_preview():
@@ -1671,6 +1763,7 @@ preview = AudioPreview(audio, game_ui)
 preview_allowed_on_open = False
 audio_focused = True
 audio_minimized = False
+focus = ButtonFocus()
 
 while running:
 
@@ -1713,7 +1806,6 @@ while running:
 
     skip_dialogue_button_rect = None
     dialogue_buttons = {}
-    chapter3_retry_rect = None
     counting_buttons = {}
     memory_buttons = {}
     day_buttons = {}
@@ -1758,6 +1850,11 @@ while running:
             if event.type not in (pygame.WINDOWMAXIMIZED, pygame.WINDOWRESTORED):
                 continue
 
+        if event.type == pygame.KEYDOWN and event.key in ENTER and getattr(event, "repeat", False):
+            continue
+        focus.point(event)
+        if route_focus_key(event):
+            continue
         if event.type == OBSERVATION_MENU_CUE:
             menu_voice_event = True
             continue
@@ -1802,17 +1899,6 @@ while running:
             elif event.type == pygame.WINDOWFOCUSLOST:
                 interaction_controller.race.held.clear()
             continue
-
-        if (
-            event.type == pygame.MOUSEMOTION
-            and ui_screen == UI_GAME
-            and ui_overlay is None
-            and interaction_ui.mode == "password"
-            and puzzle_controller.current_puzzle_id == "chapter1_password"
-        ):
-            interaction_controller.update_interaction_hover_focus(
-                interaction_controller.last_buttons, event.pos
-            )
 
         if event.type == pygame.QUIT:
 
@@ -2226,8 +2312,7 @@ while running:
     # ========================================================
     if preview.active:
         audio.update(dt)
-        preview.draw(screen, mouse_pos)
-        pygame.display.flip()
+        draw_preview()
         continue
     observe_audio(audio_input)
 
@@ -2339,6 +2424,10 @@ while running:
                      and puzzle_manager.get_failure_stage("anchor_age_verification") == "far")
         save_controller.finish_map_checkpoint(screen.get_size(), vp_surface.get_size() if ready else None)
 
+    if focus.keyboard and not settings_controller.dragging_volume:
+        mouse_pos = (-1, -1)
+    elif focus.hover is not None:
+        mouse_pos = focus.hover
     if ui_screen == UI_MENU:
         player.set_pixel_style(False)
 
@@ -2405,8 +2494,6 @@ while running:
                 screen, mouse_pos, draw_player=not hide_player_this_frame,
                 flicker_elapsed=flicker_elapsed,
             )
-            if label := HANDOFFS.get(game.current_scene):
-                chapter3_retry_rect = game_ui.draw_chapter3_handoff(screen, mouse_pos, label)
 
 
         # ----------------------------------------------------
@@ -2485,7 +2572,7 @@ while running:
             game_ui.draw_space(
                 vp_surface,
                 game,
-                vp_mouse_pos
+                vp_mouse_pos, player=player
             )
 
             space_data = (
@@ -2518,7 +2605,7 @@ while running:
 
                         navigation_controller.cancel()
                         interaction_controller.reset_interaction_focus()
-                        if nearest_target["id"] in ("ch2_retro_pixel", "ch2_basketball_court", "d67_corner", "d_seawater_filter"):
+                        if nearest_target["id"] in ("ch2_retro_pixel", "ch2_retro_door", "ch2_basketball_court", "d67_corner", "d_seawater_filter"):
                             interaction_controller.open_object(nearest_target["id"], player, vp_surface)
                         else:
                             interaction_controller.open_object(nearest_target["id"])
@@ -2616,7 +2703,7 @@ while running:
                 game_ui.draw_space(
                     vp_surface,
                     game,
-                    vp_mouse_pos
+                    vp_mouse_pos, player=player
                 )
             )
 
@@ -2649,6 +2736,8 @@ while running:
                 ending_buttons = game_ui.draw_good_end_01(
                     screen, mouse_pos, "water_world", allow_save=not (gm_trial_mode or game.chapter3_trial))
                 story_manager.register_water_ending(ending_manager, save_controller, screen.get_size(), trial=gm_trial_mode)
+            elif game.current_scene == BAD_END:
+                ending_buttons = game_ui.draw_good_end_01(screen, mouse_pos, "bad_end_01")
             elif game.current_scene in (COMPLETE, B_COMPLETE) or game.current_scene in ENDINGS_BY_SCENE:
                 ending_id = ENDINGS_BY_SCENE.get(game.current_scene, "first_day" if game.current_scene == B_COMPLETE else "tomorrow")
                 ending_buttons = game_ui.draw_good_end_01(screen, mouse_pos, ending_id)
@@ -2708,7 +2797,7 @@ while running:
             entry_playing = story_manager.chapter2_entry_playing
             dialogue_area = game_ui.get_space_viewport_rect(screen) if dialogue_has_hud or entry_playing else None
             if (
-                game.current_scene not in EVIDENCE and game.current_scene not in HANDOFFS
+                game.current_scene not in EVIDENCE
                 and interaction_ui.mode != "item_notification"
             ):
                 dialogue_buttons = draw_dialogue_box(
@@ -2746,20 +2835,6 @@ while running:
                 interaction_buttons
             )
 
-            # 滑鼠hover同步所有Interaction鍵盤焦點
-            if ui_overlay is None:
-                interaction_controller.update_interaction_hover_focus(
-                    interaction_buttons,
-                    mouse_pos,
-                    mouse_moved=False
-                )
-
-            # 顯示方向鍵與Enter目前作用的控制項
-            interaction_controller.draw_focus(
-                screen,
-                interaction_buttons
-            )
-
         else:
             interaction_controller.last_buttons = {}
 
@@ -2778,7 +2853,7 @@ while running:
         last_gameplay_frame = screen.copy()
 
     if ui_overlay == "save":
-        save_buttons = save_ui.draw(screen, mouse_pos, save_controller)
+        save_buttons = save_ui.draw(screen, mouse_pos, save_controller, external_focus=True)
 
     if ui_overlay == "settings":
 
@@ -2810,7 +2885,11 @@ while running:
     # Mouse Click
     # ========================================================
 
-    observe_audio(audio_moved or interact_pressed)
+    if not (developer_controller.is_open or preview.active):
+        keyboard_click = focused_click()
+        if keyboard_click is not None:
+            click_pos = keyboard_click
+    observe_audio(audio_moved or interact_pressed or focus.keyboard and audio_input)
     if click_pos is not None:
         mouse_pos = click_pos
 
@@ -3016,9 +3095,7 @@ while running:
 
             elif game.game_state == DIALOGUE:
 
-                if chapter3_retry_rect and chapter3_retry_rect.collidepoint(mouse_pos):
-                    retry_chapter3()
-                elif (
+                if (
                     skip_dialogue_button_rect is not None
                     and skip_dialogue_button_rect.collidepoint(mouse_pos)
                 ):
@@ -3145,7 +3222,9 @@ while running:
 
             elif game.game_state == SUCCESS:
 
-                if ending_buttons.get("continue") and ending_buttons["continue"].collidepoint(mouse_pos):
+                if ending_buttons.get("retry") and ending_buttons["retry"].collidepoint(mouse_pos):
+                    retry_chapter3()
+                elif ending_buttons.get("continue") and ending_buttons["continue"].collidepoint(mouse_pos):
                     if game.current_scene == "chapter_3_end":
                         story_manager.chapter3.continue_to_chapter4()
                     else:
@@ -3202,9 +3281,21 @@ while running:
         if preview_allowed_on_open and preview_allowed():
             preview_entry(developer_buttons, game_ui.scale_rect(screen, dict(x=486, y=21, width=153, height=40)))
 
+        if not preview.active:
+            default = developer_controller.presets[developer_controller.focused_index][0]
+            selected = focus.resolve(screen, ("developer", developer_controller.category),
+                                     rectangles(developer_buttons), default)
+            for index, (preset_id, _) in enumerate(developer_controller.presets):
+                if focus.key == preset_id:
+                    developer_controller.focused_index = index
+                    break
+            if selected == "audio_preview":
+                open_preview()
+            elif selected is not None:
+                apply_developer_preset(developer_controller.handle_click(selected))
+
     if preview.active:
-        preview.draw(screen, mouse_pos)
-        pygame.display.flip()
+        draw_preview()
         continue
     observe_audio(click_pos is not None)
     audio_screen = ui_screen
@@ -3225,7 +3316,7 @@ while running:
     notice = save_controller.notice_lines()
     if notice and ui_screen == UI_GAME and ui_overlay is None and not interaction_ui.notification:
         has_hud = game.current_space is not None and (game.game_state in (SPACE, PASSWORD) or dialogue_has_hud)
-        game_ui.draw_autosave_notice(screen, notice, has_hud)
+        game_ui.draw_autosave_notice(screen, notice, has_hud, save_controller.notice_alpha())
     pygame.display.flip()
 
 

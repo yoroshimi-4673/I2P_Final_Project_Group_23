@@ -12,7 +12,6 @@ from game_states import (
 from managers.interaction_manager import (
     finish_photo_story_dialogue
 )
-from managers.game_manager import T3_ASH_ITEMS
 
 
 # 只由正式對話結算發送，讀檔和重試直接重建畫面，不經這張表。
@@ -436,10 +435,6 @@ class StoryManager:
 
             self.complete_t0()
 
-        elif event_id == "t7_fragment_confirmed":
-
-            self.complete_t7()
-
         elif event_id == "t7_circuit_completed":
 
             self.complete_t7_circuit()
@@ -490,12 +485,6 @@ class StoryManager:
             "T7"
         )
 
-        # 已拾取的信在 T−3 化灰後不再出現在書桌，回到未來時補回未讀信。
-        if (self.game.has_event("t3_items_turned_to_ash")
-                and self.game.has_discovered_item("t7_letter")
-                and not self.game.t7_letter_is_read()):
-            self.game.add_item("t7_letter")
-
         if not self.game.has_event("t7_circuit_completed"):
             self.start_dialogue("scene_11_circuit_intro", after_action="open_t7_circuit")
         elif not self.game.has_event("scene_11_entered_once"):
@@ -541,9 +530,6 @@ class StoryManager:
             "scene_11_letter",
             after_action="return_to_space"
         )
-
-    def complete_t7(self):
-        self.game.complete_event("t7_fragment_confirmed")  # 獎勵確認只記錄未來碎片取得
 
     def check_t7_completion(self):
         if (
@@ -591,8 +577,6 @@ class StoryManager:
         first_entry = not self.game.has_event("scene_12_entered_once")
         already_burned = self.game.has_event("t3_items_turned_to_ash")
         if repaired or (first_entry and not already_burned):
-            for item_id in T3_ASH_ITEMS:
-                self.game.remove_item(item_id)
             self.game.complete_event("t3_items_turned_to_ash")
         if repaired:
             self.game.story_events.remove("t3_ash_repair_pending")  # 補做化灰後結束修復狀態
@@ -684,12 +668,7 @@ class StoryManager:
             "CH2_CORRIDOR"
         )
 
-        if (
-            previous_space == "T3"
-            and self.game.has_event(
-                "t3_completed"
-            )
-        ):
+        if self.game.ready_for_anchor():
             self.game.current_scene = (
                 "scene_13_anchor_terminal"
             )
@@ -882,6 +861,11 @@ class StoryManager:
         action = self.dialogue_after_action
         dialogue = self.dialogue_controller
         completed = dialogue.dialogue_id if dialogue.finished else None
+        if action == "chapter3_bad_end" and (
+            completed != "scene_18_c" or self.game.current_scene != completed
+            or dialogue.current_index != len(self.dialogues[completed])
+        ):
+            return
         if action == "water_world":
             if (self.game.demo_mode or self.water is None or self.water.shot != "shout"
                     or self.game.current_scene != SCENE or dialogue.dialogue_id != SCENE
@@ -958,7 +942,8 @@ class StoryManager:
             self.chapter3.start_counting()
 
         elif action == "chapter3_bad_end":
-            self.chapter3.set_node("chapter_3_bad_end_pending")
+            self.chapter3.show_bad_end()
+            return "bad_end_01"
 
         elif action == "chapter3_final_choice":
             self.chapter3.show_final_choice()

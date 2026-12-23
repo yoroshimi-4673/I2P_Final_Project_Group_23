@@ -8,6 +8,10 @@ from tempfile import NamedTemporaryFile
 
 ROOT = Path(__file__).resolve().parents[1]
 ENDINGS = json.loads((ROOT / "data" / "endings.json").read_text(encoding="utf-8"))
+# An empty optional path uses the same scene preview as an omitted path.
+for entry in ENDINGS.values():
+    if entry.get("art") == "":
+        del entry["art"]
 
 
 class EndingManager:

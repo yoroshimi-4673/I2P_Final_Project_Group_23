@@ -67,9 +67,17 @@ class IntegrationTests(unittest.TestCase):
             self.f.click(action)
         self.check_rewards(REWARDS[:2])
 
+    def open_corridor_door(self, door):
+        if door == "ch2_retro_door":
+            self.maps.place_player(self.p, self.g.current_space, self.v, entry_object_id=door)
+            self.c.open_object(door, self.p, self.v)
+            self.assertTrue(self.f.ui.is_open())
+        else:
+            self.open(door)
+
     def retro(self):
         for door in ("ch2_retro_door", "ch2_retro_gate", "ch2_retro_credits_exit", "ch2_retro_exit"):
-            self.open(door)
+            self.open_corridor_door(door)
             self.f.click("enter")
             self.spawn()
             if door == "ch2_retro_door":
@@ -212,7 +220,8 @@ class IntegrationTests(unittest.TestCase):
             self.f.click("leave")
             self.assertFalse(self.b.match or self.g.egg_save_locked or self.g.has_item(BADGE))
         for door in ("ch2_retro_door", "ch2_retro_exit"):
-            self.r.interact(door, "enter")
+            self.open_corridor_door(door)
+            self.f.click("enter")
             self.spawn()
         self.assertFalse(self.g.has_event("retro_pixel_found"))
         self.retro()
@@ -253,7 +262,7 @@ class IntegrationTests(unittest.TestCase):
 
         objects = json.loads((ROOT / "data/objects.json").read_text(encoding="utf8"), object_pairs_hook=unique)
         chapters = flow.load_data("codex")["chapters"]
-        self.assertEqual([len(c["items"]) for c in chapters], [3, 13, 3, 7])
+        self.assertEqual([len(c["items"]) for c in chapters], [3, 15, 3, 7])
         items = [key for c in chapters for key in c["items"]]
         self.assertTrue(set(items) <= objects.keys())
         self.assertNotIn("water_world", items)
@@ -276,7 +285,7 @@ class IntegrationTests(unittest.TestCase):
 
     def test_archive_union(self):
         ids = set(flow.load_data("endings"))
-        self.assertEqual(ids, {"tomorrow", "first_day", "one_hundred_one", "world_zero", "water_world"})
+        self.assertEqual(ids, {"tomorrow", "first_day", "one_hundred_one", "world_zero", "water_world", "bad_end_01"})
         archive = self.r.archive
         seen = set()
         for key in sorted(ids):

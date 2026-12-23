@@ -88,7 +88,7 @@ class Chapter3StoryTests(unittest.TestCase):
                              ("C", "chapter_3_bad_end_pending")):
             self.assertTrue(self.story.chapter3.select_branch(key))
             self.assertFalse(self.story.chapter3.select_branch(key))
-            self.f.finish()
+            self.f.read_current_dialogue()
             self.assertEqual(self.game.current_scene, pending)
             if key != "C":
                 self.assertEqual(self.game.game_state, COUNTING)

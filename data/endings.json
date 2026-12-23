@@ -2,7 +2,8 @@
     "tomorrow": {
         "tag": "GOOD END 01",
         "title": "明天見",
-        "description": "這一次，他說明天見。明天真的來了。"
+        "description": "這一次，他說明天見。明天真的來了。",
+        "art": ""
     },
     "first_day": {
         "tag": "NORMAL END",
@@ -26,5 +27,12 @@
         "title": "瘋狂水世界 啟動！",
         "description": "木筏離開了機房。病房的門牌消失在水面上，黎琛握住船舵，朝天亮的方向駛去。",
         "art": "assets/素材庫/彩蛋素材庫/04_瘋狂水世界啟動/木筏出海與結局背景.png"
+    },
+    "bad_end_01": {
+        "tag": "BAD END 01",
+        "title": "數完了",
+        "description": "你找到了所有的門。卻沒有找到她。",
+        "hint": "當她問你是不是真的，你可以留下來。",
+        "art": "assets/素材庫/第三章/UI/壞結局_數完了.png"
     }
 }
