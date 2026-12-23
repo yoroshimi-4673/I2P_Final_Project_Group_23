@@ -214,10 +214,17 @@ class SaveUI:
                 scaled = self.game_ui.scale_image_to_fit(icon, inner)
                 screen.blit(scaled, scaled.get_rect(center=inner.center))
             return
-        key = path, inner.size
+        room = info.get("current_space")
+        bg = self.game_ui.ui_layout["spaces"].get(room, {}).get("background", {})
+        curtains = (info.get("chapter2_time") or {}).get("curtains", {})
+        closed = bool(bg.get("curtain_asset") and bg.get("asset") == path and curtains.get(room) is False)
+        key = (path, inner.size, bg["curtain_asset"]) if closed else (path, inner.size)
         if key not in self.thumbnails:
             if len(self.thumbnails) >= 48:
                 self.thumbnails.pop(next(iter(self.thumbnails)))
+            if closed:
+                image = image.copy()
+                self.game_ui.draw_curtain(image, bg)
             crop = inner.fit(image.get_rect())
             crop.center = image.get_rect().center
             self.thumbnails[key] = pygame.transform.smoothscale(image.subsurface(crop), inner.size)

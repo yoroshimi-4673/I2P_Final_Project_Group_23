@@ -47,6 +47,9 @@ def collect_item(game, item_id, objects):
 
     current_object = objects[item_id]  # 取得目前指定物品完整資料
 
+    if item_id == "future_fragment" and not game.flower_reward_ready():
+        return {"status": "not_collectable", "object_id": item_id}
+
     if (current_object.get("codex_only") or current_object.get("achievement")
             or (game.demo_mode and current_object.get("easter_egg"))):
         return {"status": "not_collectable", "object_id": item_id}

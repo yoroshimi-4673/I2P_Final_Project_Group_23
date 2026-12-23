@@ -47,6 +47,7 @@ class Scene13Tests(unittest.TestCase):
         self.assertNotIn("ch2_terminal_body", before["collision_rects"])
         f.game.enter_space("T3")
         f.game.complete_event("t3_completed")
+        f.game.complete_event("t3_0347_carved")
         self.assertEqual(f.story.return_to_chapter2_corridor(), "door_t3")
         f.expect_dialogue("scene_13_entry")
         self.assertIsNone(f.puzzle.current_puzzle_id)

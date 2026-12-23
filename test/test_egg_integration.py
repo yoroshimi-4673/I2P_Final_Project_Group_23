@@ -262,7 +262,7 @@ class IntegrationTests(unittest.TestCase):
 
         objects = json.loads((ROOT / "data/objects.json").read_text(encoding="utf8"), object_pairs_hook=unique)
         chapters = flow.load_data("codex")["chapters"]
-        self.assertEqual([len(c["items"]) for c in chapters], [3, 13, 3, 7])
+        self.assertEqual([len(c["items"]) for c in chapters], [3, 15, 3, 7])
         items = [key for c in chapters for key in c["items"]]
         self.assertTrue(set(items) <= objects.keys())
         self.assertNotIn("water_world", items)

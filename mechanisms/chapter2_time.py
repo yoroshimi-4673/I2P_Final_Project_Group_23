@@ -5,11 +5,12 @@ from enum import Enum
 
 ROOM_TIME = {"T3": -3, "T0": 0, "T7": 7}
 DIARY_PAGES = ("t0_diary_page_2", "t0_diary_page_4", "t0_diary_page_5")
-# 只列受時間限制的實體物品。拓印紙沿用兒童保險箱的時間。
+# 只列受時間限制的實體物品。來源時間由物品取得位置決定。
 ITEM_SOURCE = {
     "t3_knife": "T3", "t3_note": "T3",
     **dict.fromkeys(DIARY_PAGES, "T0"),
-    "t0_fixed_diary": "T0", "pencil": "T0", "rubbing_paper": "T0",
+    "t0_fixed_diary": "T0", "pencil": "T0", "rubbing_paper": "T7",
+    "seed_bag": "T3", "watering_can": "T3",
     "t7_letter": "T7",
 }
 
@@ -22,9 +23,13 @@ class PlantState(str, Enum):
     BLOOMED = "BLOOMED"
 
 
+def pot_asset(state):
+    return f"assets/素材庫/第二章/plants/pot_{state.value.lower()}.png"
+
+
 @dataclass
 class Chapter2Time:
-    curtains: dict = field(default_factory=lambda: dict.fromkeys(ROOM_TIME, False))
+    curtains: dict = field(default_factory=lambda: dict.fromkeys(ROOM_TIME, True))
     capsule_open: bool = False
     planted: bool = False
     watered_t3: bool = False
@@ -48,8 +53,10 @@ class Chapter2Time:
 
     @property
     def seed_count(self):
-        # 種子僅供底層判定，不寫入正式背包或圖鑑。
         return int(self.capsule_open and not self.planted)
+
+    def curtain_open(self, room):
+        return self.curtains.get(room, False)
 
     def plant(self, room):
         if room != "T3" or not self.seed_count:
@@ -65,7 +72,7 @@ class Chapter2Time:
         if room == "T3" and self.planted and self.curtains[room] and not self.watered_t3:
             self.watered_t3 = True
             return True
-        if room == "T0" and self.bud_ready and not self.curtains[room] and not self.watered_t0:
+        if room == "T0" and self.bud_ready and self.curtains[room] and not self.watered_t0:
             self.watered_t0 = True
             return True
         return False
@@ -111,3 +118,13 @@ class Chapter2Time:
                 or state.watered_t3 and not state.planted or state.watered_t0 and not state.watered_t3):
             raise ValueError("Inconsistent chapter two time state")
         return state
+
+
+BEHIND_CURTAIN = {
+    "t3_windowsill": "T3", "t3_time_capsule": "T3", "t0_windowsill": "T0",
+}
+
+
+def curtain_blocks(game, object_id):
+    room = BEHIND_CURTAIN.get(object_id)
+    return room is not None and (game.current_space != room or not game.chapter2_time.curtain_open(room))

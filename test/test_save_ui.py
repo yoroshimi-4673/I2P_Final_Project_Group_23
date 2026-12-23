@@ -73,6 +73,8 @@ class SavePresentationTests(unittest.TestCase):
             self.assertIsNotNone(self.gui.load_image(path))
             if "art" in ENDINGS[ending]:
                 self.assertEqual(path, ENDINGS[ending]["art"])
+            elif ending == "tomorrow":
+                self.assertEqual(path, self.gui.ui_layout["spaces"]["C4_WARD"]["background"]["asset"])
         for scene in ("intro", "scene_15", "chapter_1_end", "chapter_2_end", "chapter_3_end"):
             label, path = self.view.location(dict(metadata={}, current_scene=scene))
             self.assertIsNotNone(self.gui.load_image(path))

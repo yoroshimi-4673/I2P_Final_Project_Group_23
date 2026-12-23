@@ -190,18 +190,15 @@ class InteractionUI:
     ):
         """繪製置中的可閱讀文件。"""
 
+        calendar = self.current_object_id in ("t3_calendar", "t0_calendar", "t7_calendar")
         modal = self.draw_modal_base(
-            screen,
-            width=600,
-            height=500
+            screen, width=760 if calendar else 600, height=560 if calendar else 500,
+            show_panel=not calendar,
         )
-
-        image_rect = pygame.Rect(
-            modal.x + 60,
-            modal.y + 40,
-            modal.width - 120,
-            modal.height - 120
-        )
+        image_rect = pygame.Rect(modal.x + 60, modal.y + 40, modal.width - 120, modal.height - 120)
+        if calendar:
+            image_rect = pygame.Rect(modal.x + 20, modal.y + 12, modal.width - 40, modal.height - 116)
+            image_rect = self.game_ui.get_fitted_image_rect(self.game_ui.load_image(self.result["asset"]), image_rect)
 
         self.game_ui.draw_asset(
             screen,
@@ -714,6 +711,8 @@ class InteractionUI:
             "searchable": self.draw_searchable,
             "inspectable": self.draw_inspectable,
             "chapter_mechanism": self.draw_chapter_mechanism,
+            "flower": self.draw_chapter_mechanism,
+            "flower_confirm": self.draw_chapter_mechanism,
             "story_evidence": self.draw_story_evidence,
             "rift": self.draw_rift,
             "password": self.draw_password,
@@ -1020,7 +1019,15 @@ class InteractionUI:
         text_left = modal.x + 25
         obj = self.objects[self.current_object_id]
         panel = self.game_ui.load_image(obj.get("panel_asset"))
-        if panel is not None:
+        if icon := self.result.get("flower_icon"):
+            box = pygame.Rect(text_left, modal.y + 70, 120, 120)
+            self.game_ui.draw_asset(screen, icon, box)
+            if self.current_object_id == "t7_pot" and self.game.flower_reward_ready():
+                gem = pygame.Rect(0, 0, 32, 32)
+                gem.center = box.centerx, box.y + 42
+                self.game_ui.draw_asset(screen, self.objects["future_fragment"]["ui_asset"], gem)
+            text_left = box.right + 15
+        elif panel is not None:
             # 動態版本取用正式面板內的物件圖示
             src_rect = pygame.Rect(130, 193, 158, 156).clip(panel.get_rect())
             if src_rect.width > 0 and src_rect.height > 0:
@@ -1032,7 +1039,8 @@ class InteractionUI:
         self.draw_multiline_text(screen, self.result["description"], text_left, modal.y + 84,
                                  modal.right - 25 - text_left)
         back = pygame.Rect(modal.x + 25, modal.bottom - 60, 120, 38)
-        self.game_ui.draw_button(screen, "返回", back, back.collidepoint(mouse_pos))
+        label = "取消" if self.mode == "flower_confirm" else "返回"
+        self.game_ui.draw_button(screen, label, back, back.collidepoint(mouse_pos))
         buttons = {"back": back}
         if action := self.result["action"]:
             operate = pygame.Rect(modal.right - 185, back.y, 160, back.height)

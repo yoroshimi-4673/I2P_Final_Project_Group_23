@@ -7,6 +7,8 @@ from mechanisms.chapter4.echo_branch import ASCII_DIGITS, ITEMS as ECHO_ITEMS, R
 from mechanisms.chapter4.zero_investigation import PHOTO, ZERO_SPACE
 
 import pygame
+from mechanisms.chapter2_time import curtain_blocks
+from controllers.flower_controller import open_flower, operate_flower
 from controllers.button_focus import neighbor, rectangles
 from controllers.basketball_controller import BasketballController
 from managers.sixty_seven_manager import Race, BGM, COUNTDOWN_MS, INTRO_MS, TARGET, now_ms
@@ -196,6 +198,8 @@ class InteractionController:
             self.reset_interaction_focus()
 
     def open_object(self, object_id, player=None, viewport=None):
+        if curtain_blocks(self.game, object_id):
+            return False
         if object_id == "ch2_basketball_court":
             self.reset_interaction_focus()
             return self.basketball.open(player, viewport)
@@ -251,6 +255,12 @@ class InteractionController:
             self.game.inspect_object(object_id)  # 保留既有物件調查進度紀錄
             self.reset_interaction_focus()
             self.interaction_ui.open_chapter_mechanism(object_id)
+            return
+
+        if (current_object["type"] == "flower" or object_id == "watering_can"
+                or object_id == "t3_time_capsule" and self.game.has_event("t3_capsule_opened")):
+            self.reset_interaction_focus()
+            open_flower(self.interaction_ui, self.game, object_id)
             return
 
         if self.recover_time_items(current_object.get("puzzle_id")):
@@ -1079,9 +1089,21 @@ class InteractionController:
         self.interaction_ui.close()
         self.reset_interaction_focus()
 
+    def _dismiss_covered_object(self):
+        ui = self.interaction_ui
+        if not curtain_blocks(self.game, ui.current_object_id):
+            return False
+        if self.puzzle_controller.current_puzzle_id == "t3_time_capsule":
+            self.puzzle_controller.close_puzzle()
+        ui.close()
+        self.reset_interaction_focus()
+        return True
+
     def handle_key(self, event):
 
         """處理所有Interaction UI共用鍵盤操作。"""
+        if self.interaction_ui.is_open() and self._dismiss_covered_object():
+            return
         if self.basketball.match:
             return self.basketball.event(event, self.last_buttons)
         if self.race is not None:
@@ -1247,6 +1269,8 @@ class InteractionController:
         mouse_pos
         ):
         """處理所有Interaction Popup滑鼠操作。"""
+        if self.interaction_ui.is_open() and self._dismiss_covered_object():
+            return
         if self.basketball.match:
             return self.basketball.click(buttons, mouse_pos)
         if self.race is not None:
@@ -1257,6 +1281,13 @@ class InteractionController:
             return
 
         mode = self.interaction_ui.mode
+        if mode in ("flower", "flower_confirm"):
+            if buttons.get("operate") and buttons["operate"].collidepoint(mouse_pos):
+                operate_flower(self.interaction_ui, self.game)
+            elif buttons.get("back") and buttons["back"].collidepoint(mouse_pos):
+                self.interaction_ui.close()
+            self.reset_interaction_focus()
+            return
         if mode == "water_filter":
             if buttons.get("back") and buttons["back"].collidepoint(mouse_pos):
                 self.interaction_ui.close()
@@ -2123,7 +2154,7 @@ class InteractionController:
 
     def recover_time_items(self, puzzle_id):
         """已解鎖的來源只補回化灰物品，不再結算謎題或劇情。"""
-        if puzzle_id not in ("t0_bedside_drawer", "t0_child_safe", "t0_diary_restore"):
+        if puzzle_id not in ("t0_bedside_drawer", "t7_desk_drawer", "t0_diary_restore"):
             return False
         if not self.game.is_puzzle_solved(puzzle_id):
             return False

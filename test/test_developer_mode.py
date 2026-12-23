@@ -127,7 +127,8 @@ class DeveloperModeTests(unittest.TestCase):
         self.assertTrue(self.game.has_event("t3_unlocked"))
         self.assertTrue(self.game.has_event("t3_items_turned_to_ash"))
         self.assertTrue(self.game.has_knowledge("number_0347"))
-        self.assertTrue({"present_fragment", "future_fragment"} <= set(self.game.inventory))
+        self.assertTrue(self.game.has_item("present_fragment"))
+        self.assertFalse(self.game.has_item("future_fragment"))
         self.assertFalse({"rubbing_paper", "pencil", "t7_letter", "t3_knife", "past_fragment", "t3_note"} & set(self.game.inventory))
         self.assertTrue(self.game.has_discovered_item("t7_letter"))
         self.apply("chapter2_t3_capsule_found", space="T3", state=SPACE)
@@ -181,7 +182,7 @@ class DeveloperModeTests(unittest.TestCase):
         }
         apply = flow.home_function("apply_developer_preset", state)
         self.assertEqual(len(DEV_PRESETS["Chapter 1"]), 6)
-        self.assertEqual(len(DEV_PRESETS["Chapter 2"]), 13)
+        self.assertEqual(len(DEV_PRESETS["Chapter 2"]), 19)
         self.assertEqual(len(DEV_PRESETS["Chapter 3"]), 9)
         apply("chapter1_space_b")
         reset.assert_called_once_with()

@@ -17,7 +17,7 @@ from test import test_chapter2_flow as flow
 class TimeTests(TestCase):
     def test_all_room_pairs_and_exemptions(self):
         rooms = ("T3", "T0", "T7")
-        samples = ("t3_knife", "rubbing_paper", "t7_letter")
+        samples = ("t3_knife", "pencil", "t7_letter")
         exempt = ("past_fragment", "present_fragment", "future_fragment", "t0_nailong_plush",
                   "t0_nailong_badge", "ch2_basketball_genius", "photo_1", "d_handle")
         for source, target in product(range(3), repeat=2):
@@ -43,7 +43,8 @@ class TimeTests(TestCase):
 
     def test_curtains(self):
         time = Chapter2Time()
-        self.assertFalse(any(time.curtains.values()))
+        self.assertEqual(time.curtains, {"T3": True, "T0": True, "T7": True})
+        time.set_curtain("T3", False)
         for room, opened, expected in (
             ("T7", True, (False, False, True)), ("T0", True, (False, True, True)),
             ("T7", False, (False, True, False)), ("T0", True, (False, True, True)),
@@ -59,15 +60,20 @@ class TimeTests(TestCase):
             with self.subTest(inputs=(planted, light, first, shade, second)):
                 t = Chapter2Time(capsule_open=True)
                 self.assertFalse(t.water("T0"))
+                t.set_curtain("T3", True)
                 if planted:
                     self.assertTrue(t.plant("T3"))
                 t.set_curtain("T3", light)
                 if first:
                     self.assertEqual(t.water("T3"), planted and light)
                 bud = planted and light and first
-                t.set_curtain("T0", not shade)
+                t.set_curtain("T0", False)
+                self.assertFalse(t.water("T0"))
+                t.set_curtain("T0", True)
                 if second:
-                    self.assertEqual(t.water("T0"), bud and shade)
+                    self.assertEqual(t.water("T0"), bud)
+                self.assertNotEqual(t.plant_state("T7"), PlantState.BLOOMED)
+                t.set_curtain("T0", not shade)
                 self.assertEqual(t.plant_state("T3"), PlantState.PLANTED if planted else PlantState.EMPTY)
                 self.assertEqual(t.plant_state("T0"), PlantState.BUD if bud else PlantState.EMPTY)
                 expected = PlantState.BLOOMED if shade and second else PlantState.WILTED
@@ -79,16 +85,20 @@ class TimeTests(TestCase):
         self.assertFalse(t.plant("T3"))
         g.complete_event("t3_capsule_opened")
         self.assertFalse(t.plant("T0"))
+        t.set_curtain("T3", False)
         self.assertTrue(t.plant("T3"))
+        self.assertFalse(t.water("T3"))
         self.assertFalse(t.plant("T3"))
         self.assertEqual(t.seed_count, 0)
         t.set_curtain("T3", True)
         self.assertTrue(t.water("T3"))
         self.assertFalse(t.water("T3"))
-        self.assertFalse(t.water("T0"))
         t.set_curtain("T0", False)
+        self.assertFalse(t.water("T0"))
+        t.set_curtain("T0", True)
         self.assertTrue(t.water("T0"))
         self.assertFalse(t.water("T0"))
+        t.set_curtain("T0", False)
         self.assertEqual(t.plant_state("T7"), PlantState.BLOOMED)
         self.assertFalse(g.has_item("future_fragment"))
         for item in ("pencil", "future_fragment", "t3_note"):
@@ -125,11 +135,11 @@ class TimeTests(TestCase):
             g.add_item("future_fragment")
             g.enter_space("T3")
             t = g.chapter2_time
-            t.plant("T3")
             t.set_curtain("T3", True)
+            t.plant("T3")
             t.water("T3")
-            t.set_curtain("T0", False)
             t.water("T0")
+            t.set_curtain("T0", False)
             saves.save_game(g, 1, validate=True)
             restored = GameManager()
             self.assertTrue(saves.load_game(restored, 1))
@@ -172,7 +182,7 @@ class SourceTests(TestCase):
 
     def test_sources_and_repeated_trips(self):
         f, g = self.f, self.f.game
-        for puzzle in ("t0_bedside_drawer", "t0_child_safe", "t0_diary_restore"):
+        for puzzle in ("t0_bedside_drawer", "t0_child_safe", "t0_diary_restore", "t7_desk_drawer"):
             g.solve_puzzle(puzzle)
         for item in (*DIARY_PAGES, "pencil", "rubbing_paper", "t0_fixed_diary", "t7_letter"):
             g.add_item(item)
@@ -196,7 +206,7 @@ class SourceTests(TestCase):
                 g.enter_space("T3")
                 g.enter_space("T0")
                 self.assertFalse(g.source_available("t7_letter"))
-                for obj, item in (("t0_bedside_drawer", "pencil"), ("t0_child_safe", "rubbing_paper")):
+                for obj, item in (("t0_bedside_drawer", "pencil"),):
                     f.open(obj)
                     f.acknowledge_rewards(item)
                     f.open(obj)
@@ -209,7 +219,10 @@ class SourceTests(TestCase):
                 self.assertFalse(g.has_item("present_fragment"))
                 self.assertFalse(set(DIARY_PAGES) & set(g.inventory))
                 self.assertEqual(search_object(g, "t0_pillow", f.objects)["status"], "empty")
+                self.assertFalse(g.has_item("rubbing_paper"))
                 g.enter_space("T7")
+                f.open("t7_desk_drawer")
+                f.acknowledge_rewards("rubbing_paper")
                 f.open("t7_desk")
                 f.click("t7_letter")
                 f.click("ok")

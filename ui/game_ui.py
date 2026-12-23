@@ -20,6 +20,7 @@ from mechanisms.chapter3.chapter3_mechanisms import OBJECT_ROOMS, ROOMS, TANK_HI
 from controllers.developer_controller import DEV_PRESETS
 from controllers.frame_sequence import BRIDGE_BACKGROUND
 
+from mechanisms.chapter2_time import pot_asset, curtain_blocks
 import pygame
 from managers.interaction_target_manager import court_revealed, filter_available, filter_revealed, corner_available, corner_revealed, pixel_revealed
 
@@ -51,6 +52,7 @@ class GameUI:
 
         self._missing_shared_assets = set()
         self.image_cache = {}  # 快取已載入圖片避免每幀重讀
+        self.visible_offset_markers = {}
         self.space_hud_frames = FrameRenderer()  # 快取探索介面外框的縮放結果
 
         self.base_width = ui_layout["base_resolution"]["width"]
@@ -1634,6 +1636,34 @@ class GameUI:
                 return TANK_HINT
             if room == "D3" and game.has_item("d_handle") and mechanisms.drain_open:
                 return "把手已經找到了。確認排水輪的位置，以免水全流走。"
+        if room in ("T3", "T0", "T7", "CH2_CORRIDOR") and hasattr(game, "chapter2_time"):
+            t = game.chapter2_time
+            if game.anchor_verification_complete():
+                return "回到白色走廊，進入 D 門。"
+            if game.ready_for_anchor():
+                return "回到白色走廊，把三枚碎片放入終端機。"
+            if game.has_event("t3_capsule_opened"):
+                if not game.has_event("t3_0347_carved"):
+                    return "在過去的床板刻下拓印的數字。"
+                if not game.t7_fragment_was_acquired():
+                    if not game.has_item("watering_can") and not t.watered_t0:
+                        return "到 T-3 病床右側拾取澆水壺。"
+                    if not t.bud_ready:
+                        if not t.curtains["T3"]:
+                            return "到 T-3 拉開窗簾，讓陽光照進來。"
+                        return "到 T-3 為種子澆水。" if t.planted else "到 T-3 種下種子並澆水。"
+                    if not t.watered_t0:
+                        if not t.curtains["T0"]:
+                            return "到 T+0 拉開窗簾，為花苞澆水。"
+                        return "到 T+0 先澆水，再拉上窗簾。"
+                    if t.curtains["T0"]:
+                        return "到 T+0 拉上窗簾，為花苞遮蔭。"
+                    return "調查 T+7 矮櫃上的花。"
+            if room == "T7" and game.has_event("t7_circuit_completed"):
+                if not game.is_puzzle_solved("t7_desk_drawer"):
+                    return "調查書桌抽屜，尋找拓印紙。"
+                if not game.t7_rubbing_is_complete():
+                    return "用鉛筆和拓印紙調查斷床的刻痕。"
         objective = self._get_space_hud_metadata(room).get("objective")
         if objective:
             return objective
@@ -1767,11 +1797,14 @@ class GameUI:
         show_all=True
     ):
         """開啟時顯示全部可互動物件準星；關閉時僅在角色靠近物件才顯示。"""
+        self.visible_offset_markers = {}
         if game.current_space is None:
             return
         space_objects = self.ui_layout.get("spaces", {}).get(game.current_space, {}).get("objects", {})
         proximity = round(70 * self.get_exploration_scale(viewport_surface.get_width()))
         for obj_id, rect in object_rects.items():
+            if curtain_blocks(game, obj_id):
+                continue
             if game.current_space == WARD and not ward_target_available(game, obj_id):
                 continue  # 鎖定中的物件不顯示互動標記
             if game.current_space == LAB_SPACE and not lab_target_available(game, obj_id):
@@ -1801,8 +1834,11 @@ class GameUI:
                 if not inter_rect.inflate(proximity, proximity).colliderect(player.rect):
                     continue
 
-            cx, cy = rect.center
+            center = obj_layout.get("marker_center")
+            cx, cy = self.base_to_viewport(center, viewport_surface) if center else rect.center
             box = pygame.Rect(cx - 12, cy - 12, 24, 24)
+            if center:
+                self.visible_offset_markers[obj_id] = box
             # 圖示中心沿用原本的標記座標
             marker = self._get_interaction_marker_asset(game, obj_id)
             if self.draw_shared_ui_asset(viewport_surface, marker, box):
@@ -2046,6 +2082,27 @@ class GameUI:
         else:
             screen.fill((12, 18, 24))
 
+    def draw_plant_stand(self, screen, stand):
+        rect = self.scale_rect(screen, stand)
+        key = ("plant_stand", stand["asset"], rect.size)
+        if key not in self.image_cache:
+            image = self.load_image(stand["asset"])
+            if image is None:
+                return
+            body = image.subsurface(image.get_bounding_rect(min_alpha=128))
+            self.image_cache[key] = pygame.transform.smoothscale(body, rect.size)
+        screen.blit(self.image_cache[key], rect)
+
+    def draw_curtain(self, screen, background):
+        if background.get("curtain_asset"):
+            # Match the full background stretch, including the smaller exploration viewport.
+            x, y, w, h = background["curtain_rect"]
+            sx, sy = screen.get_width() / 1536, screen.get_height() / 1024
+            rect = pygame.Rect(round(x * sx), round(y * sy), round(w * sx), round(h * sy))
+            curtain = self.load_image(background["curtain_asset"])
+            if curtain is not None:
+                screen.blit(pygame.transform.smoothscale(curtain, rect.size), rect)
+
     def draw_space(
         self,
         screen,
@@ -2075,7 +2132,7 @@ class GameUI:
             {}
         )
 
-        background_asset = self.get_space_background_asset(game, background)
+        background_asset = background.get("asset") if projection_space else self.get_space_background_asset(game, background)
         background_drawn = (
             self.draw_background_asset(
                 screen,
@@ -2117,14 +2174,26 @@ class GameUI:
             )
 
         object_rects = {}
-
-        for (
-            object_id,
-            object_layout
-        ) in space_layout.get(
-            "objects",
-            {}
-        ).items():
+        objects = space_layout.get("objects", {})
+        # Window props sit behind the curtain. The stand and plant are in front.
+        closed = background.get("curtain_asset") and not game.chapter2_time.curtains[current_space]
+        entries = objects.items()
+        if background.get("curtain_asset") and not projection_space:
+            entries = sorted(entries, key=lambda item: "stand" in item[1])
+        for object_id, object_layout in entries:
+            if stand := object_layout.get("stand"):
+                if projection_space:
+                    # Memory scenes keep the original windowsill composition.
+                    object_layout = dict(object_layout, draw_rect=object_layout["memory_draw_rect"])
+                else:
+                    if closed:
+                        self.draw_curtain(screen, background)
+                    self.draw_plant_stand(screen, stand)
+            if object_id == "watering_can" and game.has_item(object_id):
+                continue
+            if object_id in ("t0_pot", "t3_pot", "t7_pot"):
+                state = game.chapter2_time.plant_state(current_space)
+                object_layout = dict(object_layout, asset=pot_asset(state))
             if (current_space == LAB_SPACE and object_id in (PALM, "c4_echo_door")
                     and not lab_target_available(game, object_id)):
                 continue  # 掌心讀取標示隨探索進度開放
@@ -2149,7 +2218,8 @@ class GameUI:
                 object_layout
             )
 
-            interactive = object_layout.get("interactive", True) and projection_space is None
+            interactive = (object_layout.get("interactive", True) and projection_space is None
+                           and not curtain_blocks(game, object_id))
             hovered = interactive and object_id not in ("ch2_retro_pixel", "ch2_retro_door", "ch2_basketball_court", "d67_corner", "d_seawater_filter") and rect.collidepoint(mouse_pos)
 
             render_mode = object_layout.get(
@@ -2157,6 +2227,8 @@ class GameUI:
                 "normal"
             )
 
+            # 花盆與矮櫃共用點擊區。
+            art_rect = self.scale_rect(screen, object_layout["draw_rect"]) if "draw_rect" in object_layout else rect
             if render_mode == "background" and object_layout.get("draw_background_prop"):
                 self.draw_asset(screen, object_layout["asset"], rect)  # 獨立背景素材在角色之前繪製
             elif render_mode != "background":
@@ -2165,7 +2237,7 @@ class GameUI:
                     object_layout.get(
                         "asset"
                     ),
-                    rect,
+                    art_rect,
                     remove_white_background=object_layout.get("remove_white_background", False),
                     white_background_threshold=object_layout.get("white_background_threshold", 245),
                     **({"flip_x": True} if object_layout.get("flip_x") else {}),
@@ -2203,6 +2275,10 @@ class GameUI:
                         **({"flip_x": True} if object_layout.get("flip_x") else {}),
                     )
 
+            if object_id == "t7_pot" and game.flower_reward_ready():
+                gem = pygame.Rect(0, 0, round(art_rect.width * .26), round(art_rect.height * .26))
+                gem.center = art_rect.centerx, art_rect.y + round(art_rect.height * 178 / 512)
+                self.draw_asset(screen, self.objects["future_fragment"]["ui_asset"], gem)
             if interactive:
                 object_rects[object_id] = rect
 
@@ -2236,6 +2312,9 @@ class GameUI:
                     )
                 )
 
+        if projection_space and closed:
+            self.draw_curtain(screen, background)
+
         # 純視覺角色僅繪圖不建立互動範圍
         for decoration in space_layout.get(
             "decorations",
@@ -2251,6 +2330,9 @@ class GameUI:
 
             self.draw_decoration(screen, decoration, rect)
 
+        # Hit test the foreground stand before the windowsill beneath it.
+        if background.get("curtain_asset"):
+            return {key: object_rects[key] for key in space_layout["objects"] if key in object_rects}
         return object_rects
 
 
@@ -2860,6 +2942,10 @@ class GameUI:
                     "thumb": self.ui_layout.get("spaces", {}).get("T3", {}).get("background", {}).get("asset"),
                     "enabled": True
                 },
+            ] + [
+                {"id": key, "title": label, "desc": "使花盛開", "enabled": True,
+                 "thumb": self.objects["seed_bag"]["ui_asset"]}
+                for key, label in DEV_PRESETS["Chapter 2"] if key.startswith("chapter2_flower_")
             ],
             3: [
                 {"id": preset_id, "title": label, "desc": chapter3_cards[preset_id][0],
@@ -2904,7 +2990,7 @@ class GameUI:
         columns = 3 if selected_chapter >= 4 else 2
         if selected_chapter == 9:
             columns = 2
-        if selected_chapter >= 3:
+        if selected_chapter >= 2:
             # 多列測試點保留底部返回按鈕空間
             row_gap = 4
             col_gap = 8
@@ -2959,7 +3045,7 @@ class GameUI:
                 True,
                 (165, 195, 190) if enabled else (95, 110, 110)
             )
-            if selected_chapter == 3:
+            if selected_chapter in (2, 3):
                 text_width = card_rect.right - text_x - 8
                 line_height = (card_h - 8) // 2
                 for index, line in enumerate((st_title, st_desc)):

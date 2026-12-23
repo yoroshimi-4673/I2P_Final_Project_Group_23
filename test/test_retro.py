@@ -282,7 +282,7 @@ class RetroTests(unittest.TestCase):
                 original("t0_wardrobe")
                 for action in ("t0_nailong_plush", "ok", "ok", "close"):
                     f.click(action)
-            if key == "door_t7" and g.has_event("t0_completed"):
+            if key == "door_t7" and g.has_event("t0_completed") and not g.has_event(FOUND):
                 for door in (DOOR, GATE, "ch2_retro_credits_exit", "ch2_retro_exit"):
                     self.approach_door() if door == DOOR else original(door)
                     f.click("enter")

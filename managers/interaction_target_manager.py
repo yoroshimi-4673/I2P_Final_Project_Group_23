@@ -1,4 +1,5 @@
 import pygame
+from mechanisms.chapter2_time import curtain_blocks
 from mechanisms.chapter4.day_cycle import WARD, ward_target_available
 from mechanisms.chapter4.lab_investigation import LAB_SPACE, lab_target_available
 from mechanisms.chapter4.echo_branch import ROOMS as ECHO_ROOMS
@@ -86,6 +87,11 @@ class InteractionTargetManager:
             return False
 
         layout = self.ui_layout.get("spaces", {}).get(space_id, {}).get("objects", {}).get(object_id, {})
+        if band := layout.get("interaction_center_x"):
+            # Use the same half-open horizontal band for E and candidate path stops.
+            left, right = band
+            if not self.game_ui.scale_x(screen, left) <= player_rect.centerx < self.game_ui.scale_x(screen, right):
+                return False
         points = layout.get("interaction_polygon", [])
         if len(points) < 3:
             return True
@@ -116,6 +122,8 @@ class InteractionTargetManager:
             return None  # 尚未開放的物件無法成為目標
         if space_id == LAB_SPACE and not lab_target_available(self.game, object_id):
             return None  # 前置調查完成後才允許讀取
+        if curtain_blocks(self.game, object_id):
+            return None
         object_rect = object_rects.get(object_id)
         interaction_rect = interaction_rects.get(object_id)
         if object_rect is None or interaction_rect is None:

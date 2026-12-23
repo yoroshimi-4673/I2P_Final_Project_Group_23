@@ -63,7 +63,7 @@ class Chapter2ProgressionTests(TestCase):
                 game = GameManager()
                 self.set_task_facts(game, True, True, True)
                 getattr(game, field).remove(value)
-                self.assertEqual(game.t7_requirements_met(), value in ("future_age_14", "t7_letter_read"))
+                self.assertEqual(game.t7_requirements_met(), value in ("future_age_14", "t7_letter_read", "t7_fragment_confirmed", "future_fragment"))
 
     def drawer(self):
         f = self.f
@@ -71,11 +71,20 @@ class Chapter2ProgressionTests(TestCase):
         f.click("t7_desk_drawer")
         f.set_dial_password("307")
         f.click("confirm")
-        f.advance_puzzle_success("t7_desk_drawer")
+        if f.game.has_item("rubbing_paper"):  # 舊版已取得紙的路線
+            f.expect_dialogue("t7_desk_drawer")
+            f.read_current_dialogue()
+            self.assertEqual(f.game.inventory.count("rubbing_paper"), 1)
+            self.assertFalse(f.ui.is_open())
+        else:
+            f.advance_puzzle_success("t7_desk_drawer")
         self.assertFalse(f.game.has_event("t7_fragment_confirmed"))
         self.assertFalse(f.story.is_time_door_unlocked("T3"))
-        f.acknowledge_rewards("future_fragment")
-        self.assertTrue(f.game.has_event("t7_fragment_confirmed"))
+        if f.ui.mode == "item_notification":
+            f.acknowledge_rewards("rubbing_paper")
+        self.assertTrue(f.game.has_item("rubbing_paper"))
+        self.assertFalse(f.game.has_event("t7_fragment_confirmed"))
+        self.assertFalse(f.game.has_item("future_fragment"))
 
     def rub(self):
         f = self.f
@@ -150,8 +159,9 @@ class Chapter2ProgressionTests(TestCase):
         f.click("leave")
         f.open("ch2_terminal")
         buttons = f.ui.draw(self.screen, (0, 0))
-        self.assertTrue(f.interaction.start_anchor_drag(buttons, buttons["fragment:future_fragment"].center))
-        f.interaction.finish_anchor_drag(buttons, buttons["slot:future"].center)
+        self.assertNotIn("fragment:future_fragment", buttons)
+        self.assertTrue(f.interaction.start_anchor_drag(buttons, buttons["fragment:present_fragment"].center))
+        f.interaction.finish_anchor_drag(buttons, buttons["slot:present"].center)
         f.click("close")
         f.open("door_t3")
         self.assertEqual(f.dialogue.lines[-1]["text"], "還沒到時候。")
@@ -164,7 +174,8 @@ class Chapter2ProgressionTests(TestCase):
         self.assertEqual(f.game.current_space, "T7")
         self.rub()
         self.finish_unlock_dialogue()
-        self.assertEqual(f.puzzle.anchor_slots["future"], "future_fragment")
+        self.assertEqual(f.puzzle.anchor_slots["present"], "present_fragment")
+        self.assertIsNone(f.puzzle.anchor_slots["future"])
 
     def test_unread_letter_can_be_read_after_visiting_t3(self):
         f = self.f
@@ -285,7 +296,7 @@ class Chapter2ProgressionTests(TestCase):
                 self.assertNotIn("dialogue", session)
                 self.assertFalse(restored.has_event("t7_completed"))
                 self.assertFalse(restored.has_event("t3_unlocked"))
-                self.assertTrue(restored.has_event("t7_fragment_confirmed"))
+                self.assertFalse(restored.has_event("t7_fragment_confirmed"))
                 self.assertEqual(restored.inventory, game.inventory)
                 self.assertEqual(restored.solved_puzzles, game.solved_puzzles)
 
@@ -299,6 +310,7 @@ class Chapter2ProgressionTests(TestCase):
                 if letter:
                     game.discover_item("t7_letter")
                 raw = self.payload(game)
+                raw.pop("flower_version")  # 舊版拓印紙來自兒童保險箱
                 restored = self.load_payload(raw)
                 expected = ({"pencil", "rubbing_paper"} if tools else set()) | ({"t7_letter"} if letter else set())
                 self.assertEqual(set(restored.inventory) & set(T3_ASH_ITEMS), expected)

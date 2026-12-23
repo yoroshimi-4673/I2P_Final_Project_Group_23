@@ -435,10 +435,6 @@ class StoryManager:
 
             self.complete_t0()
 
-        elif event_id == "t7_fragment_confirmed":
-
-            self.complete_t7()
-
         elif event_id == "t7_circuit_completed":
 
             self.complete_t7_circuit()
@@ -534,9 +530,6 @@ class StoryManager:
             "scene_11_letter",
             after_action="return_to_space"
         )
-
-    def complete_t7(self):
-        self.game.complete_event("t7_fragment_confirmed")  # 獎勵確認只記錄未來碎片取得
 
     def check_t7_completion(self):
         if (
@@ -675,12 +668,7 @@ class StoryManager:
             "CH2_CORRIDOR"
         )
 
-        if (
-            previous_space == "T3"
-            and self.game.has_event(
-                "t3_completed"
-            )
-        ):
+        if self.game.ready_for_anchor():
             self.game.current_scene = (
                 "scene_13_anchor_terminal"
             )

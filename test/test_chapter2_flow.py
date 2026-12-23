@@ -547,7 +547,7 @@ class Chapter2FlowTests(unittest.TestCase):
         self.password("t0_child_safe", "21")
         self.advance_puzzle_success("t0_child_safe")
         self.assertFalse(self.game.has_event("t0_completed"))
-        self.acknowledge_rewards("present_fragment", "rubbing_paper")
+        self.acknowledge_rewards("present_fragment")
         self.expect_dialogue("scene_10_fragment")
         self.game.current_space = "CH2_CORRIDOR"
         self.game.current_scene = "scene_13_anchor_terminal"
@@ -633,9 +633,9 @@ class Chapter2FlowTests(unittest.TestCase):
         self.password("t0_child_safe", "21")
         self.advance_puzzle_success("t0_child_safe")
         self.assertTrue(g.has_item("present_fragment"))
-        self.assertTrue(g.has_item("rubbing_paper"))
+        self.assertFalse(g.has_item("rubbing_paper"))
         self.assertFalse(g.has_event("t0_completed"))
-        self.acknowledge_rewards("present_fragment", "rubbing_paper")
+        self.acknowledge_rewards("present_fragment")
         self.expect_dialogue("scene_10_fragment")
         self.finish()
         self.assertEqual(g.current_space, "T0")
@@ -654,15 +654,6 @@ class Chapter2FlowTests(unittest.TestCase):
     def play_chapter2_to_anchor(self):
         self.play_chapter2_to_t7()
         g = self.game
-        for missing in ("pencil", "rubbing_paper"):
-            g.remove_item(missing)
-            self.open("t7_broken_bed")
-            self.assertEqual(self.ui.mode, "message")
-            self.assertFalse(g.has_knowledge("number_0347"))
-            g.add_item(missing)
-        self.open("t7_broken_bed")
-        self.expect_dialogue("scene_11_rubbing")
-        self.finish()
         self.open("t7_desk")
         self.assertEqual(
             [child["object_id"] for child in self.ui.result["contents"]],
@@ -688,7 +679,6 @@ class Chapter2FlowTests(unittest.TestCase):
         self.click("close")
         self.finish()
         g = self.game
-        self.assertTrue(g.has_knowledge("number_0347"))
         self.assertTrue(g.has_knowledge("future_age_14"))
         letter_dialogue_count = self.dialogue.start.call_count
         hotbar.open_item("t7_letter")
@@ -702,7 +692,23 @@ class Chapter2FlowTests(unittest.TestCase):
         self.click("confirm")
         self.advance_puzzle_success("t7_desk_drawer")
         self.assertFalse(g.has_event("t7_completed"))
-        self.acknowledge_rewards("future_fragment")
+        self.acknowledge_rewards("rubbing_paper")
+        self.assertFalse(g.has_item("future_fragment"))
+        for missing in ("pencil", "rubbing_paper"):
+            g.remove_item(missing)
+            self.open("t7_broken_bed")
+            self.assertEqual(self.ui.mode, "message")
+            self.assertFalse(g.has_knowledge("number_0347"))
+            g.add_item(missing)
+        self.open("t7_broken_bed")
+        self.expect_dialogue("scene_11_rubbing")
+        for _ in range(3):
+            self.dialogue.complete_current_line()
+            self.advance()
+        self.assertEqual(self.ui.notification["item_id"], "rubbing_paper_after_codex")
+        self.click("ok")
+        self.read_current_dialogue()
+        self.assertTrue(g.has_knowledge("number_0347"))
         self.expect_dialogue("scene_11_fragment")
         self.read_current_dialogue()
         self.assertEqual(g.current_space, "T7")
@@ -719,11 +725,41 @@ class Chapter2FlowTests(unittest.TestCase):
         for item in ("pencil", "rubbing_paper", "t7_letter"):
             self.assertFalse(g.has_item(item))
         self.assertTrue(g.has_knowledge("number_0347"))
-        for item in ("present_fragment", "future_fragment"):
-            self.assertTrue(g.has_item(item))
+        self.assertTrue(g.has_item("present_fragment"))
+        self.assertFalse(g.has_item("future_fragment"))
         self.finish()
 
         self.play_t3_to_anchor()
+
+    def grow_flower(self):
+        def operate(key):
+            self.open(key)
+            self.click("operate")
+
+        def travel(destination):
+            self.open(self.game.current_space.lower() + "_exit_door")
+            self.click("leave")
+            self.assertFalse(self.game.has_event("scene_13_started"))
+            self.open("door_" + destination.lower())
+            self.read_current_dialogue()
+            self.assertEqual(self.game.current_space, destination)
+
+        operate("watering_can")
+        self.acknowledge_rewards("watering_can")
+        self.assertTrue(self.game.chapter2_time.curtains["T3"])
+        operate("t3_pot")
+        self.assertFalse(self.game.has_item("seed_bag"))
+        operate("t3_pot")
+        travel("T0")
+        operate("t0_pot")
+        operate("t0_curtain")
+        self.assertFalse(self.game.chapter2_time.curtains["T7"])
+        travel("T7")
+        operate("t7_curtain")
+        self.assertTrue(self.game.flower_reward_ready())
+        operate("t7_pot")
+        self.acknowledge_rewards("future_fragment")
+        self.assertFalse(self.game.flower_reward_ready())
 
     def play_t3_to_anchor(self):
         g = self.game
@@ -748,7 +784,7 @@ class Chapter2FlowTests(unittest.TestCase):
         self.assertTrue(g.has_item("past_fragment"))
         self.assertTrue(g.has_item("t3_note"))
         self.assertFalse(g.has_event("t3_capsule_opened"))
-        self.acknowledge_rewards("past_fragment", "t3_note")
+        self.acknowledge_rewards("past_fragment", "t3_note", "seed_bag")
         self.expect_dialogue("scene_12_note")
         self.finish()
         self.open("t3_bed_board")
@@ -768,7 +804,9 @@ class Chapter2FlowTests(unittest.TestCase):
         self.finish()
         self.assertEqual(g.game_state, SPACE)
         self.assertTrue(g.has_event("t3_completed"))
-        self.open("t3_exit_door")
+        if not g.t7_fragment_was_acquired():
+            self.grow_flower()
+        self.open(g.current_space.lower() + "_exit_door")
         self.click("leave")
         self.assertEqual(g.current_scene, "scene_13_anchor_terminal")
         g = self.game
@@ -901,8 +939,8 @@ class Chapter2FlowTests(unittest.TestCase):
 
     def test_t0_windowsill_data_keeps_search_reward_and_location(self):
         layout_objects = self.layout["spaces"]["T0"]["objects"]
-        self.assertNotIn("t0_curtain", self.objects)
-        self.assertNotIn("t0_curtain", layout_objects)
+        self.assertIn("t0_curtain", self.objects)
+        self.assertIn("t0_curtain", layout_objects)
         windowsill = self.objects["t0_windowsill"]
         self.assertEqual(
             (windowsill["name"], windowsill["type"], windowsill["item"]),
@@ -917,11 +955,14 @@ class Chapter2FlowTests(unittest.TestCase):
             with self.subTest(space=space):
                 self.game.enter_space(space)
                 rect = manager.get_interaction_rects(space, self.screen)[object_id]
-                self.assertEqual(rect, pygame.Rect(293, 150, 201, 47))
+                self.assertEqual(rect, pygame.Rect(360, 150, 45, 47))
+                original = manager.get_object_rects(space, self.screen)[object_id]
+                self.assertEqual(original, pygame.Rect(293, 150, 201, 47))
                 player.rect.center = (390, 175)
                 self.assertTrue(targets.is_in_interaction_region(player, space, object_id, rect, self.screen))
                 player.rect.center = (295, 153)
-                self.assertTrue(player.rect.colliderect(rect))  # 粗略矩形相交仍須通過多邊形
+                self.assertTrue(player.rect.colliderect(original))
+                self.assertFalse(player.rect.colliderect(rect))
                 self.assertIsNone(targets.get_interaction_target(
                     player, space, {object_id: rect}, {object_id: rect}, self.screen
                 ))

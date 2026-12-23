@@ -444,6 +444,11 @@ def handle_exploration_click(
     if vp_position is None:
         return
     vp_surface = game_ui.get_space_viewport_surface(surface)
+    # 偏移的標記可能疊在另一個物件上，點擊時沿用原物件的尋路與距離判定。
+    for key, box in game_ui.visible_offset_markers.items():
+        if key in object_rects and box.collidepoint(vp_position):
+            vp_position = object_rects[key].center
+            break
     navigation_controller.navigate_to_click(
         vp_position, vp_surface, obstacles, walkable_polygon, object_rects, interaction_rects
     )
@@ -1137,6 +1142,8 @@ def jump_to_gm_stage(stage_id):
     gm_trial_mode = True
     game.chapter3_trial = True  # 早期章節試玩也沿用重試限制
 
+    stage_id = {"ch2_corridor": "chapter2_corridor", "ch2_t0": "chapter2_t0",
+                "ch2_t7": "chapter2_t7_power_off", "ch2_t3": "chapter2_t3"}.get(stage_id, stage_id)
     if stage_id.startswith(("egg_basketball_", "egg_water_", "egg_67_", "egg_retro_", "chapter2_", "chapter3_", "chapter4_")):
         # 選單與開發工具共用章節前置狀態
         developer_controller.apply_preset(stage_id, gm=True)
@@ -1156,60 +1163,16 @@ def jump_to_gm_stage(stage_id):
         "ch1_space_a": "A",
         "ch1_space_b": "B",
         "ch1_space_c": "C",
-        "ch2_corridor": "CH2_CORRIDOR",
-        "ch2_t0": "T0",
-        "ch2_t7": "T7",
-        "ch2_t3": "T3",
     }
     target_space = space_map.get(stage_id, "A")
     game.current_space = target_space
 
     # 進入空間 C 試玩時，自動補上兩塊密碼碎片
     if stage_id == "ch1_space_c":
-        for item_id, item_data in objects.items():
-            if "fragment" in item_id or "碎片" in item_data.get("name", ""):
-                if item_id not in game.inventory:
-                    game.inventory.append(item_id)
+        for item_id in ("fragment_1", "fragment_2"):
+            game.add_item(item_id)
         game.complete_event("tutorial_closed")
 
-    # 進入第二章關卡時，自動從 objects.json 讀取並解鎖所有房門與終端機前置事件
-    if target_space in ("CH2_CORRIDOR", "T0", "T7", "T3"):
-        game.complete_event("tutorial_closed")
-        game.complete_event("chapter_1_completed")
-        game.complete_event("ch2_started")
-        if hasattr(game, "chapter"):
-            game.chapter = 2
-
-        # 補齊第一章關鍵道具（碎片1、碎片2、照片）
-        for item_id, item_data in objects.items():
-            name = item_data.get("name", "")
-            if any(k in item_id or k in name for k in ("fragment", "碎片", "photo", "照片")):
-                if item_id not in game.inventory:
-                    game.inventory.append(item_id)
-
-        # 自動解鎖白色通道與各時間房門的前置事件條件
-        corridor_objs = ui_layout.get("spaces", {}).get("CH2_CORRIDOR", {}).get("objects", {})
-        for obj_id in corridor_objs:
-            obj_info = objects.get(obj_id, {})
-            for key in ("required_event", "unlock_event", "visible_after_event"):
-                ev = obj_info.get(key) or corridor_objs[obj_id].get(key)
-                if isinstance(ev, str) and ev:
-                    game.complete_event(ev)
-            for ev in obj_info.get("required_events", []):
-                if isinstance(ev, str) and ev:
-                    game.complete_event(ev)
-
-        # 若直接跳進 T0 / T7 / T3，額外解鎖該房間內物件條件並將角色定位在房門前
-        if target_space in ("T0", "T7", "T3"):
-            room_objs = ui_layout.get("spaces", {}).get(target_space, {}).get("objects", {})
-            for obj_id, layout_info in room_objs.items():
-                obj_info = objects.get(obj_id, {})
-                for key in ("required_event", "unlock_event", "visible_after_event"):
-                    ev = obj_info.get(key) or layout_info.get(key)
-                    if isinstance(ev, str) and ev:
-                        game.complete_event(ev)
-                if obj_info.get("type") == "time_exit" or "door" in obj_id or "exit" in obj_id:
-                    interaction_controller.pending_entry_object = obj_id
 
 def open_game_save(return_after_save=False):
     global ui_overlay

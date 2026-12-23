@@ -3,7 +3,7 @@ import time
 from pathlib import Path
 
 from game_states import DIALOGUE, SPACE
-from mechanisms.chapter2_time import Chapter2Time, DIARY_PAGES, ITEM_SOURCE
+from mechanisms.chapter2_time import Chapter2Time, DIARY_PAGES, ITEM_SOURCE, PlantState
 from mechanisms.chapter3.collapse_countdown import CollapseCountdown
 from mechanisms.chapter4.memory_doors import MemoryDoors
 from mechanisms.chapter3.chapter3_mechanisms import Chapter3Mechanisms
@@ -97,6 +97,8 @@ class GameManager:
     def acquire_items(self, item_id, objects=OBJECTS):
         """依取得順序回傳本次新增的道具，成就沿用存檔內的發現紀錄。"""
         if item_id in self.scene13_anchor_slots.values():
+            return []
+        if item_id == "seed_bag" and self.chapter2_time.planted:
             return []
         if item_id in DIARY_PAGES and self.is_puzzle_solved("t0_diary_restore"):
             return []
@@ -250,18 +252,33 @@ class GameManager:
         return self.has_event("t7_letter_read") and self.has_knowledge("future_age_14")
 
     def t7_requirements_met(self):
-        return (  # 已放入凹槽也保留碎片取得資格
-            self.t7_fragment_was_acquired()
-            and self.has_event("t7_fragment_confirmed")
-            and self.t7_rubbing_is_complete()
-        )
+        return self.is_puzzle_solved("t7_desk_drawer") and self.t7_rubbing_is_complete()
 
     def t7_fragment_was_acquired(self):
-        return self.is_puzzle_solved("t7_desk_drawer") and (
-            self.has_discovered_item("future_fragment")
-            or self.has_item("future_fragment")
-            or self.scene13_anchor_slots.get("future") == "future_fragment"
-        )
+        return (self.chapter2_time.future_fragment_acquired or self.has_discovered_item("future_fragment")
+                or self.has_item("future_fragment") or self.scene13_anchor_slots.get("future") == "future_fragment")
+
+    def flower_reward_ready(self):
+        return (self.current_space == "T7" and not self.t7_fragment_was_acquired()
+                and self.chapter2_time.plant_state("T7") == PlantState.BLOOMED)
+
+    def plant_seed(self):
+        if not self.has_item("seed_bag") or not self.chapter2_time.plant(self.current_space):
+            return False
+        return self.remove_item("seed_bag")
+
+    def reset_plant(self):
+        if self.current_space != "T3" or not self.has_event("t3_capsule_opened"):
+            return False
+        self.chapter2_time.reset_plant()
+        self.add_item("seed_bag")
+        return True
+
+    def ready_for_anchor(self):
+        return (self.has_event("t3_0347_carved") and self.has_event("t3_completed")
+                and self.t7_fragment_was_acquired()
+                and all(self.has_item(item) or self.scene13_anchor_slots.get(slot) == item
+                        for item, slot in ANCHOR_FRAGMENT_TARGETS.items()))
 
     def chapter2_is_complete(self):
         return self.chapter >= 3 or self.has_event("chapter_2_completed") or self.current_scene == "chapter_2_end"
