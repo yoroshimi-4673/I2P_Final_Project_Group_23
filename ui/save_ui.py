@@ -12,6 +12,7 @@ from mechanisms.chapter3.chapter3_mechanisms import Chapter3Mechanisms
 from story import chapter4_story as ch4, final_story, water_ending
 from story.echo_story import ECHO_BACKGROUNDS
 from ui.dialogue_ui import wrap_text
+from story.chapter3_story import BAD_END
 from ui.frame_renderer import FrameRenderer
 
 
@@ -19,6 +20,7 @@ ENDING_SCENES = {
     ch4.GOOD_END: "tomorrow", ch4.COMPLETE: "tomorrow",
     ch4.B_END: "first_day", ch4.B_COMPLETE: "first_day",
     final_story.C_TRUE_END: "one_hundred_one", final_story.D_HIDDEN_END: "world_zero",
+    BAD_END: "bad_end_01",
     **final_story.ENDINGS_BY_SCENE, water_ending.END: "water_world",
 }
 CHAPTER_FOUR = ch4.ROUTE_A_SCENES | ch4.ROUTE_B_SCENES | ch4.ROUTE_C_SCENES

@@ -182,7 +182,7 @@ class DeveloperModeTests(unittest.TestCase):
         apply = flow.home_function("apply_developer_preset", state)
         self.assertEqual(len(DEV_PRESETS["Chapter 1"]), 6)
         self.assertEqual(len(DEV_PRESETS["Chapter 2"]), 13)
-        self.assertEqual(len(DEV_PRESETS["Chapter 3"]), 8)
+        self.assertEqual(len(DEV_PRESETS["Chapter 3"]), 9)
         apply("chapter1_space_b")
         reset.assert_called_once_with()
         hotbar.reset.assert_called_once_with()

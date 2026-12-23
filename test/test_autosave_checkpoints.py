@@ -256,15 +256,26 @@ class Checkpoints(unittest.TestCase):
         f.finish()
         yield from verify(6)
         self.assertEqual(g.chapter3_retry["scene"], "scene_18_choice")
-        if enabled:
-            original = path.read_bytes()
+        original = path.read_bytes() if enabled else None
+        with patch.object(saves, "_write_slot") as write:
             choose("C")
+            yield []
             self.assertEqual(g.current_scene, "chapter_3_bad_end_pending")
+            self.assertIn("bad_end_01", d["ending_manager"].unlocked())
             d["retry_chapter3"]()
+            yield []
             self.assertEqual(g.current_scene, "scene_18_choice")
-            choose("B")
-            self.assertEqual(g.game_state, COUNTING)
+            write.assert_not_called()
+        if enabled:
+            self.assertEqual(path.read_bytes(), original)
+        else:
+            self.assertFalse(path.exists())
+        choose("B")
+        self.assertEqual(g.game_state, COUNTING)
+        if enabled:
             yield from load(original)
+        else:
+            d["retry_chapter3"]()
         choose("A")
         for amount in (1, 2, 2, 2):
             self.assertTrue(g.counting.submit(amount))

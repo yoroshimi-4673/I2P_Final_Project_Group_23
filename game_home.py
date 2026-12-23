@@ -7,7 +7,7 @@ from controllers.button_focus import ARROWS, ENTER, ButtonFocus, rectangles
 
 from ui.codex_ui import CodexUI
 from mechanisms.chapter3.chapter3_mechanisms import ROOMS
-from story.chapter3_story import EVIDENCE, HANDOFFS
+from story.chapter3_story import EVIDENCE, BAD_END
 from story.chapter4_story import (
     B_COMPLETE, B_DIALOGUES, C_DIALOGUES, C_TIME_RETURN, C_TIME_REPLY, C_RECEIVED, COMPLETE, GOOD_END,
     ROUTE_A_SCENES, ROUTE_B_SCENES, ROUTE_C_SCENES,
@@ -553,7 +553,7 @@ def draw_dialogue_background(
         game_ui.draw_memory_scene(surface, game, dialogue_id)
         return
 
-    if dialogue_id and (dialogue_id.startswith(("scene_17", "scene_18", "scene_19")) or dialogue_id in HANDOFFS):
+    if dialogue_id and dialogue_id.startswith(("scene_17", "scene_18", "scene_19")):
         line = dialogue_controller.get_current_line() or {}
         game_ui.draw_chapter3_cinematic(surface, dialogue_id, flicker_elapsed)
         if line.get("blackout"):
@@ -937,7 +937,7 @@ def advance_current_dialogue():
 
 def skip_current_dialogue():
     """直接跳過目前整段對話，保留該段最後的道具提示並銜接後續劇情或謎題。"""
-    if dialogue_controller.dialogue_id in ("scene_09_terminal", "c3_water_ending"):
+    if dialogue_controller.dialogue_id in ("scene_09_terminal", "c3_water_ending", "scene_18_c"):
         return  # 首次規則禁止整段略過
     if dialogue_controller.dialogue_id == "scene_14" and game.demo_mode:
         return  # 試玩結尾須完整播完四句
@@ -983,7 +983,7 @@ def finish_dialogue_and_open_ready_puzzle():
     if action == "chapter4_zero_photo":
         interaction_controller.show_dialogue_item_notification(ZERO_PHOTO)
         interaction_controller.interaction_ui.notification["zero_photo"] = True
-    ending = {"chapter4_good_end": "tomorrow", "chapter4_normal_end": "first_day",
+    ending = {"bad_end_01": "bad_end_01", "chapter4_good_end": "tomorrow", "chapter4_normal_end": "first_day",
               "one_hundred_one": "one_hundred_one", "world_zero": "world_zero"}.get(action)
     if ending and not (gm_trial_mode or game.chapter3_trial or game.demo_mode or game.egg_save_locked):
         # 正式結局只在最後一句播完後解鎖
@@ -1295,11 +1295,11 @@ def restore_loaded_session(session):
 
     if game.current_scene in ROUTE_A_SCENES | ROUTE_B_SCENES | ROUTE_C_SCENES and story_manager.chapter4.restore(session.get("dialogue")):
         pass
-    elif game.current_scene in ("scene_17_evidence_photo", "scene_17_evidence_palm",
-                               "chapter_3_bad_end_pending"):
+    elif game.current_scene == BAD_END:
+        story_manager.chapter3.show_bad_end()
+    elif game.current_scene in EVIDENCE:
         story_manager.chapter3.set_node(game.current_scene)
-        if game.current_scene.startswith("scene_17_evidence_"):
-            interaction_controller.sync_chapter3_evidence()
+        interaction_controller.sync_chapter3_evidence()
     elif game.current_scene == "chapter_3_count_pending" or (game.game_state == COUNTING and game.counting is None):
         story_manager.chapter3.start_counting()
     elif game.current_scene == "chapter_3_front_room_pending":
@@ -1609,8 +1609,7 @@ def story_dialogue_page_end(line, dialogue_id, start):
     # 以繪製所用的探索視窗計算分頁
     full_screen = (
         dialogue_id in ECHO_BACKGROUNDS or dialogue_id in C_DIALOGUES
-        or dialogue_id in HANDOFFS or dialogue_id in (GOOD_END, "intro", "scene_14", "scene_15",
-                                                     "scene_04_choice_result", "chapter_1_end")
+        or dialogue_id in (GOOD_END, "intro", "scene_14", "scene_15", "scene_04_choice_result", "chapter_1_end")
         or (dialogue_id or "").startswith(("scene_17", "scene_18", "scene_19",
                                            "scene_20_a", "scene_21_a", "scene_22_a"))
         or (dialogue_id in B_DIALOGUES and (line.get("blackout") or line.get("background")))
@@ -1686,8 +1685,6 @@ def focus_controls():
     default = None
     if state == DIALOGUE or story_manager.chapter2_entry_playing:
         buttons = rectangles(dialogue_buttons)
-        if chapter3_retry_rect:
-            buttons["retry"] = chapter3_retry_rect
         default = "continue"
     elif state == CHOICE:
         buttons = {option["id"]: rect for rect, option in choice_rects if option.get("enabled", True)}
@@ -1846,7 +1843,6 @@ while running:
 
     skip_dialogue_button_rect = None
     dialogue_buttons = {}
-    chapter3_retry_rect = None
     counting_buttons = {}
     memory_buttons = {}
     day_buttons = {}
@@ -2535,8 +2531,6 @@ while running:
                 screen, mouse_pos, draw_player=not hide_player_this_frame,
                 flicker_elapsed=flicker_elapsed,
             )
-            if label := HANDOFFS.get(game.current_scene):
-                chapter3_retry_rect = game_ui.draw_chapter3_handoff(screen, mouse_pos, label)
 
 
         # ----------------------------------------------------
@@ -2779,6 +2773,8 @@ while running:
                 ending_buttons = game_ui.draw_good_end_01(
                     screen, mouse_pos, "water_world", allow_save=not (gm_trial_mode or game.chapter3_trial))
                 story_manager.register_water_ending(ending_manager, save_controller, screen.get_size(), trial=gm_trial_mode)
+            elif game.current_scene == BAD_END:
+                ending_buttons = game_ui.draw_good_end_01(screen, mouse_pos, "bad_end_01")
             elif game.current_scene in (COMPLETE, B_COMPLETE) or game.current_scene in ENDINGS_BY_SCENE:
                 ending_id = ENDINGS_BY_SCENE.get(game.current_scene, "first_day" if game.current_scene == B_COMPLETE else "tomorrow")
                 ending_buttons = game_ui.draw_good_end_01(screen, mouse_pos, ending_id)
@@ -2838,7 +2834,7 @@ while running:
             entry_playing = story_manager.chapter2_entry_playing
             dialogue_area = game_ui.get_space_viewport_rect(screen) if dialogue_has_hud or entry_playing else None
             if (
-                game.current_scene not in EVIDENCE and game.current_scene not in HANDOFFS
+                game.current_scene not in EVIDENCE
                 and interaction_ui.mode != "item_notification"
             ):
                 dialogue_buttons = draw_dialogue_box(
@@ -3136,9 +3132,7 @@ while running:
 
             elif game.game_state == DIALOGUE:
 
-                if chapter3_retry_rect and chapter3_retry_rect.collidepoint(mouse_pos):
-                    retry_chapter3()
-                elif (
+                if (
                     skip_dialogue_button_rect is not None
                     and skip_dialogue_button_rect.collidepoint(mouse_pos)
                 ):
@@ -3265,7 +3259,9 @@ while running:
 
             elif game.game_state == SUCCESS:
 
-                if ending_buttons.get("continue") and ending_buttons["continue"].collidepoint(mouse_pos):
+                if ending_buttons.get("retry") and ending_buttons["retry"].collidepoint(mouse_pos):
+                    retry_chapter3()
+                elif ending_buttons.get("continue") and ending_buttons["continue"].collidepoint(mouse_pos):
                     if game.current_scene == "chapter_3_end":
                         story_manager.chapter3.continue_to_chapter4()
                     else:

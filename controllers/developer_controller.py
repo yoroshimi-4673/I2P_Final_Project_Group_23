@@ -61,6 +61,7 @@ DEV_PRESETS = {
         ("chapter3_d2_initial", "D2 · 機房"),
         ("chapter3_d3_initial", "D3 · 走廊"),
         ("chapter3_choices", "病床前的選擇"),
+        ("chapter3_c", "BAD END 01《數完了》"),
         ("chapter3_count_start", "共同數數"),
         ("chapter3_final_choice", "最後一個數字"),
         ("chapter3_d3_ready", "D3 · 白門可開啟"),

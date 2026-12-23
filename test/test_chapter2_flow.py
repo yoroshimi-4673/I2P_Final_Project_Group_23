@@ -17,7 +17,7 @@ from controllers.interaction_controller import InteractionController
 from controllers.navigation_controller import NavigationController
 from controllers.puzzle_controller import PuzzleController
 from game_states import COUNTING, DIALOGUE, GAME_OVER, PASSWORD, SPACE
-from story.chapter3_story import HANDOFFS
+from story.chapter3_story import BAD_END, EVIDENCE
 from story.chapter4_story import B_DIALOGUES, C_DIALOGUES, GOOD_END, ROUTE_A_SCENES, ROUTE_B_SCENES, ROUTE_C_SCENES
 from managers.game_manager import GameManager
 from managers.map_manager import MapManager
@@ -48,7 +48,8 @@ def home_function(name, namespace):
     from story.echo_story import ECHO_BACKGROUNDS
     namespace.setdefault("ECHO_BACKGROUNDS", ECHO_BACKGROUNDS)
     # 僅載入正式函式，避免測試啟動遊戲常駐迴圈
-    namespace.setdefault("HANDOFFS", HANDOFFS)
+    namespace.setdefault("BAD_END", BAD_END)
+    namespace.setdefault("EVIDENCE", EVIDENCE)
     namespace.setdefault("ROUTE_A_SCENES", ROUTE_A_SCENES)
     namespace.setdefault("ROUTE_B_SCENES", ROUTE_B_SCENES)
     namespace.setdefault("B_DIALOGUES", B_DIALOGUES)

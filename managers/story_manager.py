@@ -882,6 +882,11 @@ class StoryManager:
         action = self.dialogue_after_action
         dialogue = self.dialogue_controller
         completed = dialogue.dialogue_id if dialogue.finished else None
+        if action == "chapter3_bad_end" and (
+            completed != "scene_18_c" or self.game.current_scene != completed
+            or dialogue.current_index != len(self.dialogues[completed])
+        ):
+            return
         if action == "water_world":
             if (self.game.demo_mode or self.water is None or self.water.shot != "shout"
                     or self.game.current_scene != SCENE or dialogue.dialogue_id != SCENE
@@ -958,7 +963,8 @@ class StoryManager:
             self.chapter3.start_counting()
 
         elif action == "chapter3_bad_end":
-            self.chapter3.set_node("chapter_3_bad_end_pending")
+            self.chapter3.show_bad_end()
+            return "bad_end_01"
 
         elif action == "chapter3_final_choice":
             self.chapter3.show_final_choice()

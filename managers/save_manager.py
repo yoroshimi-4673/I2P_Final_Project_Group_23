@@ -10,7 +10,7 @@ from tempfile import NamedTemporaryFile
 
 from managers.game_manager import T3_ASH_ITEMS
 from mechanisms.chapter3.chapter3_mechanisms import Chapter3Mechanisms, ROOMS
-from story.chapter3_story import SNAPSHOT_DICTS, SNAPSHOT_LISTS
+from story.chapter3_story import BAD_END, SNAPSHOT_DICTS, SNAPSHOT_LISTS
 from mechanisms.chapter3.counting_game import CountingGame
 from story.chapter4_story import (
     B_PENDING, C_MERGE, C_PENDING, C_TIME_LINK, C_TIME_PENDING, C_TIME_REPLY,
@@ -600,6 +600,19 @@ def save_game(
         save_data["collapse"] = {"remaining": game.collapse.remaining, "paused": game.collapse.paused}
     if session is not None:
         save_data["session"] = session
+    if game.current_scene == BAD_END:
+        # 只改寫序列化副本，取消或寫入失敗時保留結局畫面。
+        retry = game.chapter3_retry
+        if not retry or retry["gm_trial"] or game.chapter3_trial or game.demo_mode:
+            raise ValueError("無法儲存分支點")
+        save_data.update({key: retry["progress"][key] for key in (*SNAPSHOT_LISTS, *SNAPSHOT_DICTS)})
+        save_data.update(game_state=CHOICE, current_scene=retry["scene"], current_space=None,
+                         chapter3_mechanisms=retry["mechanisms"], collapse=retry["collapse"],
+                         player=dict.fromkeys(save_data["player"]), hotbar={"offset": 0, "selected_slot": 0})
+        for key in ("counting", "chapter4_route", "session"):
+            save_data.pop(key, None)
+        screenshot_surface = None
+        validate = True
     thumbnail = get_thumbnail_path(slot).name if screenshot_surface is not None else None
     save_data["save_metadata"] = _metadata(
         save_data, slot, datetime.now().isoformat(timespec="seconds"), thumbnail

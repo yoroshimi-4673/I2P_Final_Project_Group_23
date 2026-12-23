@@ -285,7 +285,7 @@ class IntegrationTests(unittest.TestCase):
 
     def test_archive_union(self):
         ids = set(flow.load_data("endings"))
-        self.assertEqual(ids, {"tomorrow", "first_day", "one_hundred_one", "world_zero", "water_world"})
+        self.assertEqual(ids, {"tomorrow", "first_day", "one_hundred_one", "world_zero", "water_world", "bad_end_01"})
         archive = self.r.archive
         seen = set()
         for key in sorted(ids):

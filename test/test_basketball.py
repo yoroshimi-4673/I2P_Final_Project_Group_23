@@ -618,7 +618,7 @@ class CourtTests(unittest.TestCase):
         self.b.close()
         self.assertEqual(self.g.inventory, before + [BADGE])
         self.assertTrue(self.g.has_event("ending_water_world"))
-        self.assertEqual(len(flow.load_data("endings")), 5)
+        self.assertEqual(len(flow.load_data("endings")), 6)
 
     def test_b60_routes(self):
         # 與完整套件共用正式路線案例，獨立執行本檔時也能檢查七條路線。

@@ -904,17 +904,43 @@ class GameUI:
             write("報數播放中", self.font_small, rect, (159, 176, 177))
         return buttons
 
-    def draw_chapter3_handoff(self, screen, mouse_pos, label):
-        banner = self.font_large.render(label, True, (240, 245, 247))
-        screen.blit(banner, banner.get_rect(center=(screen.get_rect().centerx, screen.get_height() // 2)))
-        rect = pygame.Rect(0, 0, 190, 42)
-        rect.center = (screen.get_rect().centerx, screen.get_height() // 2 + 65)
-        self.draw_button(screen, "重試 Scene 18", rect, rect.collidepoint(mouse_pos))
-        return rect
+    def draw_bad_end(self, screen, mouse_pos, ending, from_codex):
+        self.draw_chapter3_cinematic(screen, "scene_18_c")
+        screen.fill((85, 85, 85), special_flags=pygame.BLEND_RGB_MULT)
+        art = self.load_image(ending["art"])
+        cx, cy = screen.get_rect().center
+        panel = pygame.Rect(0, 0, 720, 360)
+        panel.center = cx, cy
+        if art:
+            # 網站圖下半部已有舊按鈕，沿用門、外框及空白紋理，文字和操作另排。
+            for y, height, offset, target in ((0, 100, 0, 82), (124, 18, 82, 260), (308, 22, 342, 18)):
+                row = art.subsurface((0, y, art.get_width(), height))
+                screen.blit(pygame.transform.smoothscale(row, (panel.width, target)), (panel.x, panel.y + offset))
+        else:
+            pygame.draw.rect(screen, (24, 36, 41), panel)
+        title = f"{ending['tag']}《{ending['title']}》"
+        for label, size, y, color in (
+            (title, 32, -65, (172, 245, 219)),
+            (ending["description"], 21, -8, (242, 248, 248)),
+            (ending["hint"], 17, 37, (183, 207, 211)),
+        ):
+            text = self.story_dialogue_box.font(size).render(label, True, color)
+            screen.blit(text, text.get_rect(center=(cx, cy + y)))
+        actions = [("menu", "返回圖鑑")] if from_codex else [
+            ("retry", "回到分支點"), ("archive", "結局圖鑑"), ("menu", "返回主選單")]
+        buttons = {}
+        for i, (key, label) in enumerate(actions):
+            rect = pygame.Rect(0, 0, 160, 46)
+            rect.center = (cx + (2 * i - len(actions) + 1) * 90, cy + 108)
+            self.draw_button(screen, label, rect, rect.collidepoint(mouse_pos))
+            buttons[key] = rect
+        return buttons
 
     def draw_good_end_01(self, screen, mouse_pos, ending_id="tomorrow", *, from_codex=False, allow_save=True):
         screen.fill((12, 18, 24))
         ending = ENDINGS[ending_id]
+        if ending_id == "bad_end_01":
+            return self.draw_bad_end(screen, mouse_pos, ending, from_codex)
         if ending.get("art"):
             self.draw_background_asset(screen, ending["art"])
             shade = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
@@ -2769,6 +2795,7 @@ class GameUI:
             "chapter3_d2_initial": ("調查水槽與發電機", spaces.get("D2", {}).get("background", {}).get("asset")),
             "chapter3_d3_initial": ("調查排水輪與白門", d3_background.get("asset")),
             "chapter3_choices": ("直接進入病床前三選項", ward),
+            "chapter3_c": ("Scene 18 · 轉身離開", ENDINGS["bad_end_01"]["art"]),
             "chapter3_count_start": ("從 85 開始", ward),
             "chapter3_final_choice": ("直接測試三個最終選項", ward),
             "chapter3_d3_ready": ("已供電，可手動開門", d3_background.get("variants", {}).get("d_power_ready")),
@@ -3067,7 +3094,11 @@ class GameUI:
                 buttons[item["id"]] = card_rect
                 pygame.draw.rect(screen, (30, 52, 50), left_icon_rect, border_radius=4)
                 pygame.draw.rect(screen, (95, 155, 145), left_icon_rect, width=1, border_radius=4)
-                self._draw_menu_icon(screen, "codex", left_icon_rect, (165, 245, 205))
+                if item["id"] == "bad_end_01" and (art := self.load_image(ENDINGS[item["id"]]["art"])):
+                    door = art.subsurface((403, 24, 72, 72))
+                    screen.blit(pygame.transform.smoothscale(door, left_icon_rect.size), left_icon_rect)
+                else:
+                    self._draw_menu_icon(screen, "codex", left_icon_rect, (165, 245, 205))
 
                 t_surf = pygame.font.SysFont("microsoftjhenghei", 18, bold=True).render(
                     item["title"], True, (242, 248, 246)

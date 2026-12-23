@@ -295,7 +295,7 @@ class WaterTests(unittest.TestCase):
         self.assertEqual(self.archive.unlocked(), {"water_world"})
 
     def test_ending_and_archive_layout(self):
-        self.assertEqual(len(ENDINGS), 5)
+        self.assertEqual(len(ENDINGS), 6)
         self.assertEqual(ENDINGS["water_world"]["art"], ROOT + "木筏出海與結局背景.png")
         for size in SIZES:
             screen = pygame.Surface(size)
