@@ -1147,7 +1147,7 @@ class Chapter2FlowTests(unittest.TestCase):
             for rift, (x, y) in rifts.items():
                 self.assertEqual(spawns[rift], {"x": x, "y": y})
 
-    def test_time_room_entry_dialogues_and_ashes_are_once_only(self):
+    def test_time_room_dialogues_once_and_ashes_on_every_entry(self):
         self.game.complete_event("t0_unlocked")
         self.story.enter_t0()
         self.expect_dialogue("scene_10_entry")
@@ -1188,7 +1188,8 @@ class Chapter2FlowTests(unittest.TestCase):
         self.story.enter_t3()
         self.assertEqual(self.dialogue.start.call_count, dialogue_count)
         self.assertEqual(self.game.game_state, SPACE)
-        self.assertTrue(set(items) <= set(self.game.inventory))
+        self.assertFalse(set(items) & set(self.game.inventory))
+        self.assertTrue(set(items) <= self.game.chapter2_time.ashed)
         self.assertTrue(self.game.has_event("scene_12_entered_once"))
 
     def test_fixed_window_ignores_requested_sizes(self):

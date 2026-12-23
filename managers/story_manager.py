@@ -12,7 +12,6 @@ from game_states import (
 from managers.interaction_manager import (
     finish_photo_story_dialogue
 )
-from managers.game_manager import T3_ASH_ITEMS
 
 
 # 只由正式對話結算發送，讀檔和重試直接重建畫面，不經這張表。
@@ -490,12 +489,6 @@ class StoryManager:
             "T7"
         )
 
-        # 已拾取的信在 T−3 化灰後不再出現在書桌，回到未來時補回未讀信。
-        if (self.game.has_event("t3_items_turned_to_ash")
-                and self.game.has_discovered_item("t7_letter")
-                and not self.game.t7_letter_is_read()):
-            self.game.add_item("t7_letter")
-
         if not self.game.has_event("t7_circuit_completed"):
             self.start_dialogue("scene_11_circuit_intro", after_action="open_t7_circuit")
         elif not self.game.has_event("scene_11_entered_once"):
@@ -591,8 +584,6 @@ class StoryManager:
         first_entry = not self.game.has_event("scene_12_entered_once")
         already_burned = self.game.has_event("t3_items_turned_to_ash")
         if repaired or (first_entry and not already_burned):
-            for item_id in T3_ASH_ITEMS:
-                self.game.remove_item(item_id)
             self.game.complete_event("t3_items_turned_to_ash")
         if repaired:
             self.game.story_events.remove("t3_ash_repair_pending")  # 補做化灰後結束修復狀態

@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from managers.game_manager import T3_ASH_ITEMS
+from mechanisms.chapter2_time import Chapter2Time, DIARY_PAGES
 from mechanisms.chapter3.chapter3_mechanisms import Chapter3Mechanisms, ROOMS
 from story.chapter3_story import BAD_END, SNAPSHOT_DICTS, SNAPSHOT_LISTS
 from mechanisms.chapter3.counting_game import CountingGame
@@ -157,6 +158,8 @@ def _read_slot(path):
     if not isinstance(data, dict) or not data.keys() & {"game_state", "current_scene", "solved_puzzles"}:
         raise ValueError("Invalid save data")
     _validate_t7_board(data.get("t7_circuit_board"))
+    if "chapter2_time" in data:
+        Chapter2Time.from_dict(data["chapter2_time"])
     for key in ("inventory", "discovered_items", "knowledge", "unlocked_objects",
                 "inspected_objects", "solved_puzzles", "story_events"):
         if key in data and not isinstance(data[key], list):
@@ -531,6 +534,7 @@ def save_game(
     "current_space": game.current_space,
 
     "inventory": game.inventory,
+    "chapter2_time": game.chapter2_time.to_dict(),
     "discovered_items": game.discovered_items,
     "knowledge": game.knowledge,
 
@@ -620,6 +624,22 @@ def save_game(
     _write_slot(path, save_data, screenshot_surface, validate=validate)
 
 
+def restore_time_items(game, *, legacy):
+    """讀檔不是進房。先完成舊版提前解鎖修復，再推斷缺少的來源紀錄。"""
+    state = game.chapter2_time
+    if game.has_event("t3_capsule_opened") or game.is_puzzle_solved("t3_time_capsule"):
+        state.capsule_open = True
+    if (game.has_discovered_item("future_fragment") or game.has_item("future_fragment")
+            or game.scene13_anchor_slots.get("future") == "future_fragment"):
+        state.future_fragment_acquired = True
+    if game.is_puzzle_solved("t0_diary_restore"):
+        state.consumed.update(DIARY_PAGES)
+    if legacy and game.has_event("t3_items_turned_to_ash"):
+        state.ashed.update(item for item in T3_ASH_ITEMS if game.has_discovered_item(item))
+    state.consumed.difference_update(game.inventory)
+    state.ashed.difference_update(game.inventory, state.consumed)
+
+
 def repair_chapter2_progress(game, session):
     """修復舊版提前開啟過去房門造成的道具損失。"""
     if game.chapter2_is_complete():
@@ -646,7 +666,8 @@ def repair_chapter2_progress(game, session):
             "t7_letter": not game.t7_letter_is_read() and game.has_discovered_item("t7_letter"),
         }
         for item in T3_ASH_ITEMS:
-            if recovery_evidence[item] and not game.has_item(item):
+            if (recovery_evidence[item] and not game.has_item(item)
+                    and item not in game.chapter2_time.consumed and item not in game.chapter2_time.ashed):
                 game.add_item(item)  # 僅補回曾合法取得的必要物品
         game.complete_event("t3_ash_repair_pending")  # 下次合法進房補做化灰流程
 
@@ -752,7 +773,10 @@ def load_game(
         "chapter",
         0
     )
+    game.chapter2_time = (Chapter2Time.from_dict(save_data["chapter2_time"])
+                          if "chapter2_time" in save_data else Chapter2Time())
     session = repair_chapter2_progress(game, save_data.get("session", {}))
+    restore_time_items(game, legacy="chapter2_time" not in save_data)
 
     game.game_over_reason = save_data.get(
         "game_over_reason",

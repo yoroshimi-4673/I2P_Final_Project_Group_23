@@ -201,7 +201,8 @@ class Chapter2ProgressionTests(TestCase):
                 f.open("door_t7")
                 f.read_current_dialogue()
                 self.assertEqual(f.game.current_space, "T7")
-                self.read_letter(collect=not demo)
+                self.assertFalse(f.game.has_item("t7_letter"))
+                self.read_letter()
 
     def test_ready_legacy_saves_unlock_through_dialogue(self):
         for read in (False, True):

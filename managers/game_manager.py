@@ -3,6 +3,7 @@ import time
 from pathlib import Path
 
 from game_states import DIALOGUE, SPACE
+from mechanisms.chapter2_time import Chapter2Time, DIARY_PAGES, ITEM_SOURCE
 from mechanisms.chapter3.collapse_countdown import CollapseCountdown
 from mechanisms.chapter4.memory_doors import MemoryDoors
 from mechanisms.chapter3.chapter3_mechanisms import Chapter3Mechanisms
@@ -36,6 +37,7 @@ class GameManager:
         self.chapter3_trial = False
         self.demo_mode = False
         self.egg_save_locked = False  # 彩蛋試玩、即時遊戲或動畫期間使用，不寫入存檔
+        self.chapter2_time = Chapter2Time()
         self.t7_circuit_board = None
         self.chapter3_mechanisms = Chapter3Mechanisms()
         self.collapse = CollapseCountdown()  # 重開遊戲時重建倒數狀態
@@ -70,6 +72,7 @@ class GameManager:
         if space_name in ("CH2_RETRO", "CH2_RETRO_CREDITS"):
             if self.demo_mode or (space_name == "CH2_RETRO_CREDITS" and not self.has_event("retro_pixel_found")):
                 return
+        self.chapter2_time.enter(space_name, self.inventory)
         self.current_space = space_name
         self.game_state = SPACE
 
@@ -80,6 +83,8 @@ class GameManager:
             return False
         if self.demo_mode and OBJECTS.get(item_id, {}).get("easter_egg"):
             return False
+        if item_id == "future_fragment":
+            self.chapter2_time.future_fragment_acquired = True
         if item_id not in self.discovered_items:
             self.discovered_items.append(item_id)
             return True
@@ -91,6 +96,10 @@ class GameManager:
 
     def acquire_items(self, item_id, objects=OBJECTS):
         """依取得順序回傳本次新增的道具，成就沿用存檔內的發現紀錄。"""
+        if item_id in self.scene13_anchor_slots.values():
+            return []
+        if item_id in DIARY_PAGES and self.is_puzzle_solved("t0_diary_restore"):
+            return []
         item = objects.get(item_id, {})
         if item.get("type") in ("signal", "optional_passage", "sixty_seven", "water_ending", "basketball"):
             return []
@@ -116,6 +125,8 @@ class GameManager:
         self.discover_item(item_id)  # 每次取得道具都同步更新圖鑑資料
 
         if item_id not in self.inventory:
+            self.chapter2_time.ashed.discard(item_id)
+            self.chapter2_time.consumed.discard(item_id)
             self.inventory.append(item_id)
             return True
 
@@ -126,9 +137,24 @@ class GameManager:
             return False
         if item_id in self.inventory:
             self.inventory.remove(item_id)
+            if item_id in ITEM_SOURCE:
+                self.chapter2_time.consumed.add(item_id)
             return True
 
         return False
+
+    def source_available(self, item_id):
+        """已發現物品只有化灰後可在原房間重取。"""
+        state = self.chapter2_time
+        if self.has_item(item_id) or item_id in state.consumed:
+            return False
+        if item_id in DIARY_PAGES and self.is_puzzle_solved("t0_diary_restore"):
+            return False
+        if item_id in self.scene13_anchor_slots.values():
+            return False
+        if item_id in state.ashed:
+            return ITEM_SOURCE[item_id] == self.current_space
+        return not self.has_discovered_item(item_id)
 
     def has_item(self, item_id):  # 檢查玩家目前是否已經擁有指定道具
         return item_id in self.inventory
@@ -209,6 +235,8 @@ class GameManager:
     # ======== Story Event ======== #
 
     def complete_event(self, event_id):  # 將指定重要劇情事件記錄為已經發生
+        if event_id == "t3_capsule_opened":
+            self.chapter2_time.capsule_open = True
         if event_id not in self.story_events:
             self.story_events.append(event_id)
 
@@ -275,6 +303,7 @@ class GameManager:
     def reset_game(self):  # 將所有遊戲狀態重新恢復成全新遊戲
         self.demo_mode = False
         self.egg_save_locked = False
+        self.chapter2_time = Chapter2Time()
         self.t7_circuit_board = None
         self.parkour = None
         self.day_cycle = None

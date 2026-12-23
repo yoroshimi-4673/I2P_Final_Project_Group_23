@@ -253,6 +253,9 @@ class InteractionController:
             self.interaction_ui.open_chapter_mechanism(object_id)
             return
 
+        if self.recover_time_items(current_object.get("puzzle_id")):
+            return
+
         if (
             object_id == "t0_diary"
             and self.game.is_puzzle_solved(
@@ -1935,11 +1938,11 @@ class InteractionController:
             return
 
         hide_item_id = child.get("hide_after_discovered")
-        if hide_item_id is not None and self.game.has_discovered_item(hide_item_id):
+        if hide_item_id is not None and not self.game.source_available(hide_item_id):
             return
 
         if child["type"] == "item" and child.get("collectable"):
-            if self.game.has_discovered_item(child_id):
+            if not self.game.source_available(child_id):
                 return
 
             result = collect_item(self.game, child_id, self.interaction_ui.objects)
@@ -1964,7 +1967,7 @@ class InteractionController:
 
             if (
                 item_id is not None
-                and self.game.has_discovered_item(
+                and not self.game.source_available(
                     item_id
                 )
             ):
@@ -2117,6 +2120,26 @@ class InteractionController:
 
         self.puzzle_controller.finish_diary_drag(None)
 
+
+    def recover_time_items(self, puzzle_id):
+        """已解鎖的來源只補回化灰物品，不再結算謎題或劇情。"""
+        if puzzle_id not in ("t0_bedside_drawer", "t0_child_safe", "t0_diary_restore"):
+            return False
+        if not self.game.is_puzzle_solved(puzzle_id):
+            return False
+        rewards = self.puzzle_controller.puzzle_manager.puzzles[puzzle_id]["rewards"]
+        recovered = []
+        for reward in rewards:
+            item = reward.get("value")
+            if (reward["type"] == "item" and item in self.game.chapter2_time.ashed
+                    and self.game.source_available(item)):
+                recovered.append(collect_item(self.game, item, self.interaction_ui.objects))
+        if not recovered:
+            return False
+        self.item_notification_queue = recovered
+        self.puzzle_completion_stage = "notifications"
+        self.show_next_item_notification()
+        return True
 
     def open_fixed_diary(self):
         """開啟完成後的陪伴日記閱讀器。"""

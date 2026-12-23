@@ -51,6 +51,9 @@ def collect_item(game, item_id, objects):
             or (game.demo_mode and current_object.get("easter_egg"))):
         return {"status": "not_collectable", "object_id": item_id}
 
+    if (item_id in game.chapter2_time.consumed
+            or item_id in game.chapter2_time.ashed and not game.source_available(item_id)):
+        return {"status": "not_collectable", "object_id": item_id}
     acquired = game.acquire_items(item_id, objects)
     if acquired:
         result = {
@@ -120,9 +123,7 @@ def search_object(game, object_id, objects):
             "description": "裡面沒有任何東西。"
         }
 
-    # 這裡檢查 discovered_items，而不是 inventory。
-    # 未來即使物品被使用掉，也不能再次從原地取得。
-    if game.has_discovered_item(item_id):
+    if not game.source_available(item_id):
         return {
             "status": "empty",
             "object_id": object_id,
@@ -165,7 +166,7 @@ def get_container_info(game, object_id, objects):
     for child_id in contents:
         child_object = objects[child_id]
         hide_item_id = child_object.get("hide_after_discovered")
-        if hide_item_id is not None and game.has_discovered_item(hide_item_id):
+        if hide_item_id is not None and not game.source_available(hide_item_id):
             continue
 
         content_data.append(
@@ -566,10 +567,9 @@ def interact_with_searchable(game, object_id, objects):
         "item"
     )
 
-    # 如果以前已經取得過物品，就直接顯示空白結果。
     if (
         item_id is not None
-        and game.has_discovered_item(item_id)
+        and not game.source_available(item_id)
     ):
         result = search_object(
             game,
