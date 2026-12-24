@@ -1,3 +1,4 @@
+from localization import localized_font
 import pygame
 
 from mechanisms.chapter4.timing_calibration import ARRIVAL, BEAT_DURATION, RECEIVE_WINDOWS, SEND_BEATS, SIGNAL_DELAY
@@ -22,7 +23,7 @@ class TimingCalibrationUI:
 
         def label(title, x, y, size, color):
             if size not in self.fonts:
-                self.fonts[size] = pygame.font.SysFont("microsoftjhenghei", size, bold=True)
+                self.fonts[size] = localized_font("microsoftjhenghei", size, bold=True)
             text = self.fonts[size].render(title, True, color)
             canvas.blit(text, text.get_rect(center=(x, y)))
 

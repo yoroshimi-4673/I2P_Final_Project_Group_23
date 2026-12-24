@@ -1,5 +1,6 @@
 """存檔管理。只讀取欄位摘要，所有操作交由 SaveController。"""
 from datetime import datetime
+from localization import translate
 import logging
 from types import SimpleNamespace
 
@@ -103,6 +104,7 @@ class SaveUI:
         return self.game_ui.story_dialogue_box.font(round(size * screen.get_width() / 800))
 
     def _text(self, screen, text, box, size, color=None, align="center"):
+        text = translate(text)
         font = self._font(screen, size)
         if font.size(text)[0] > box.width:
             text = wrap_text(text, font, box.width - font.size("…")[0])[0] + "…"
@@ -233,7 +235,12 @@ class SaveUI:
     def _button(self, screen, mouse, rect, label, focused=False, danger=False):
         self._frame(screen, rect, "warning" if danger else "button", .38, 9,
                     focus=focused, hover=rect.collidepoint(mouse))
-        self._text(screen, label, rect.inflate(-18, 0), 18, self.GOLD if danger else self.INK)
+        inner = rect.inflate(-18, -8)
+        font = self._font(screen, 18)
+        surface = font.render(label, True, self.GOLD if danger else self.INK)
+        if surface.get_width() > inner.width or surface.get_height() > inner.height:
+            surface = self.game_ui.scale_image_to_fit(surface, inner)
+        screen.blit(surface, surface.get_rect(center=inner.center))
 
     def draw(self, screen, mouse, controller, *, external_focus=False):
         shade = pygame.Surface(screen.get_size(), pygame.SRCALPHA)

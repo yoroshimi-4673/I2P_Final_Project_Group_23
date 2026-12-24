@@ -1,5 +1,6 @@
 ﻿import pygame
 
+from localization import translate
 from ui.story_dialogue_box import wrapped_spans
 
 
@@ -43,12 +44,19 @@ class ButtonRenderer:
                 slot = pygame.Rect(x, visual.centery - side // 2, side, side)
                 ui.draw_asset(screen, icon, slot)
                 x = slot.right + max(5, round(8 * scale))
-            rows = wrapped_spans(text, 0, font, max(1, content.right - x))
-            y = visual.centery - len(rows) * font.get_linesize() // 2
-            for left, right in rows:
-                label = font.render(text[left:right].rstrip("\n"), True, color)
-                screen.blit(label, (x, y))
-                y += font.get_linesize()
+            text = translate(text)
+            width = max(1, content.right - x)
+            rows = wrapped_spans(text, 0, font, width)
+            labels = [font.render(text[left:right].rstrip("\n"), True, color) for left, right in rows]
+            if labels:
+                block = pygame.Surface((max(label.get_width() for label in labels),
+                                        len(labels) * font.get_linesize()), pygame.SRCALPHA)
+                for index, label in enumerate(labels):
+                    block.blit(label, (0, index * font.get_linesize()))
+                bounds = pygame.Rect(0, 0, width, max(1, visual.height - 8))
+                if block.get_width() > bounds.width or block.get_height() > bounds.height:
+                    block = ui.scale_image_to_fit(block, bounds)
+                screen.blit(block, (x, visual.centery - block.get_height() // 2))
         if state in ("hovered", "selected", "keyboard_focus", "pressed"):
             colors = {"hovered": (159, 221, 203), "selected": (244, 211, 143),
                       "keyboard_focus": (244, 211, 143), "pressed": (108, 185, 171)}
