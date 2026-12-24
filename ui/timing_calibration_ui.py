@@ -1,93 +1,83 @@
 import pygame
 
-from mechanisms.chapter4.timing_calibration import RECEIVE_WINDOWS, SEND_BEATS, SIGNAL_DELAY
-from ui.dialogue_ui import wrap_text
+from mechanisms.chapter4.timing_calibration import ARRIVAL, BEAT_DURATION, RECEIVE_WINDOWS, SEND_BEATS, SIGNAL_DELAY
+
+BOARD = "assets/素材庫/第四章/相差兩拍/相差兩拍_背景板.png"
+BLUE = (101, 224, 255)
+VIOLET = (211, 177, 255)
+GREEN = (146, 245, 201)
+MISS = (255, 169, 132)
+DIM = (105, 133, 157)
 
 
 class TimingCalibrationUI:
     def __init__(self, game_ui):
         self.ui = game_ui
+        self.fonts = {}
 
     def draw(self, screen, mouse_pos, state):
-        violet = state.side == "violet"
-        accent = (89, 54, 115) if violet else (39, 83, 120)
-        screen.fill((21, 18, 33) if violet else (15, 24, 34))
+        canvas = screen if screen.get_size() == (800, 600) else pygame.Surface((800, 600))
+        self.ui.draw_background_asset(canvas, BOARD)
         buttons = {}
 
-        def rect(x, y, width, height):
-            return self.ui.scale_rect(screen, dict(x=x, y=y, width=width, height=height))
+        def label(title, x, y, size, color):
+            if size not in self.fonts:
+                self.fonts[size] = pygame.font.SysFont("microsoftjhenghei", size, bold=True)
+            text = self.fonts[size].render(title, True, color)
+            canvas.blit(text, text.get_rect(center=(x, y)))
 
-        def button(key, title, x, y, width, height, *, selected=False, enabled=True):
-            area = rect(x, y, width, height)
-            if enabled:
-                buttons[key] = area
-            self.ui.draw_button(screen, title, area, area.collidepoint(mouse_pos),
-                                enabled=enabled, bg_color=accent if selected else (40, 51, 65))
+        def button(key, area):
+            scaled = self.ui.scale_rect(screen, dict(x=area.x, y=area.y, width=area.w, height=area.h))
+            buttons[key] = scaled
+            if scaled.collidepoint(mouse_pos):
+                pygame.draw.rect(canvas, (245, 242, 255), area, 2, border_radius=8)
 
-        def label(title, x, y, *, font=None):
-            text = (font or self.ui.font_ui).render(title, True, (238, 236, 244))
-            screen.blit(text, text.get_rect(center=rect(x, y, 0, 0).center))
+        def dot(x, color):
+            pygame.draw.circle(canvas, color, (x, 282), 6)
+            pygame.draw.circle(canvas, (245, 250, 255), (x, 282), 2)
 
-        label("相差兩拍", 400, 40, font=self.ui.font_large)
-        button("violet", "紫色控制台", 208, 74, 180, 42, selected=violet)
-        button("blue", "藍色控制台", 412, 74, 180, 42, selected=not violet)
-        frame = rect(635, 135, 129, 124)
-        self.ui.draw_shared_ui_asset(screen, "frames.console", frame)
-        self.ui.draw_item_asset(screen, "c_terminal", frame.inflate(-16, -16))
-        small = self.ui.font_small
-        if state.confirmed:
-            # 確認燈在紫台與藍台同步顯示
-            pygame.draw.rect(screen, (153, 239, 176), frame, 2, border_radius=6)
-            label("已確認", 699, 281, font=small)
+        target = state.origin + SIGNAL_DELAY if state.playing and state.hit else state.target
+        for i, n in enumerate(RECEIVE_WINDOWS):
+            color = GREEN if n in state.delivered else BLUE if n == target else DIM
+            x = 614 + i * 48
+            pygame.draw.circle(canvas, color, (x, 91), 16, 2)
+            label(str(n), x, 90, 16, color)
+        label(f"讓訊號在第 {target} 拍抵達" if target else "雙向校準完成", 400, 176, 27, BLUE)
+        for beat in SEND_BEATS:
+            x = 102 + 85 * (beat - 1)
+            if target and (beat <= target or beat == state.origin):
+                active = beat == target
+                color = BLUE if active else VIOLET
+                face = pygame.Rect(x - 31, 315, 63, 69)
+                pygame.draw.rect(canvas, (14, 48, 67) if active else (44, 35, 65), face, border_radius=7)
+                pygame.draw.rect(canvas, color, face, 1, border_radius=7)
+                label(str(beat), x, 335, 25, color)
+                label("目標" if active else "發送", x, 365, 13, color)
+                dot(x, color)
+                if active:
+                    label("接收", x, 256, 15, BLUE)
+            if not state.playing and state.target:
+                button(("send", beat), pygame.Rect(x - 38, 305, 76, 88))
 
-        if violet:
-            label("測試拍數", 330, 146)
-            for beat in SEND_BEATS:
-                button(("test_beat", beat), str(beat), 60 + (beat - 1) * 69, 174, 57, 40,
-                       selected=beat == state.test_beat, enabled=not state.confirmed)
-            button("send_test", "送出測試訊號", 209, 232, 242, 42, enabled=not state.confirmed)
-            label(f"正式排程　已排定 {len(state.plan)} / 3 個訊號", 330, 312)
-            for beat in SEND_BEATS:
-                button(("plan_beat", beat), str(beat), 60 + (beat - 1) * 69, 342, 57, 44,
-                       selected=beat in state.plan, enabled=not state.confirmed)
-            status = state.error or (f"第 {state.test_signal} 拍的測試訊號已送出。切到藍台試播。"
-                                     if state.test_signal else "設定正式發送位置，切到藍台查看抵達時間。")
+        if state.can_transfer:
+            area = pygame.Rect(252, 451, 296, 60)
+            self.ui.draw_button(canvas, "傳輸樣本與資料", area, False, bg_color=(39, 83, 120))
+            button("transfer", area)
         else:
-            matched = state.matched_windows()
-            for row, name in enumerate(("拍數", "發送", "抵達", "接收窗")):
-                label(name, 61, 157 + row * 48, font=small)
-                for beat in range(1, 11):
-                    area = rect(111 + (beat - 1) * 50, 137 + row * 48, 45, 40)
-                    active = beat == state.cursor
-                    pygame.draw.rect(screen, accent if active else (34, 48, 64), area)
-                    pygame.draw.rect(screen, (172, 218, 244) if active else (75, 91, 106), area, 2 if active else 1)
-                    if row == 0:
-                        label(str(beat), 133 + (beat - 1) * 50, 157, font=small)
-                    elif row == 1 and beat <= state.cursor and beat in state.sent:
-                        pygame.draw.rect(screen, (215, 177, 246), area.inflate(-area.width // 2, -area.height // 2))
-                    elif row == 2 and beat <= state.cursor and beat - SIGNAL_DELAY in state.sent:
-                        pygame.draw.circle(screen, (155, 219, 250), area.center, max(3, area.height // 5))
-                    elif row == 3 and beat in RECEIVE_WINDOWS:
-                        pygame.draw.circle(screen, (153, 239, 176) if beat in matched else (241, 207, 136),
-                                           area.center, max(3, area.height // 4), 0 if beat in matched else 2)
-            label(f"第 {state.cursor} 拍　｜　已對上 {len(matched)} / 3 個接收窗", 400, 352)
-            if not state.confirmed:
-                button(("play", "test"), "播放試送", 65, 395, 145, 44, enabled=bool(state.test_signal))
-                button(("play", "plan"), "播放排程", 240, 395, 145, 44, enabled=bool(state.plan))
-                button("pause", "暫停", 415, 395, 145, 44, enabled=state.playing)
-                button("step", "逐拍", 590, 395, 145, 44, enabled=bool(state.plan or state.test_signal))
-            if state.can_transfer:
-                button("transfer", "傳輸樣本與資料", 280, 517, 240, 47, selected=True)
-            if state.confirmed:
-                status = "藍台已回傳確認，紫台已收到確認。"
-            elif state.finished and state.preview == "plan":
-                status = f"已對上 {len(matched)} / 3 個接收窗。回紫台調整發送位置。"
+            if state.playing:
+                position = state.origin - 1 + min(ARRIVAL, state.elapsed) / BEAT_DURATION
+                x = min(743, round(102.5 + 85 * position))
+                color = GREEN if state.hit else MISS if state.hit is False else VIOLET
+                pygame.draw.circle(canvas, color, (x, 282), 10, 2)
+                dot(x, color)
+            if state.hit is False:
+                label("訊號超出軌道" if state.origin and state.origin + SIGNAL_DELAY > SEND_BEATS[-1] else "未對準接收點", 400, 457, 18, MISS)
+                label("再試一次，已亮起的接收點會保留。", 400, 502, 15, MISS)
+            elif state.playing:
+                label("訊號已送達" if state.hit else "訊號傳送中", 400, 457, 18, GREEN if state.hit else VIOLET)
             else:
-                status = "訊號晚兩拍抵達。實心接收窗代表已對準。"
-        if state.confirmed and violet:
-            status = "紫台已收到確認，藍台已回傳確認。"
-        for index, line in enumerate(wrap_text(status, small, rect(45, 0, 710, 0).width)):
-            text = small.render(line, True, (238, 236, 244))
-            screen.blit(text, text.get_rect(midtop=(screen.get_width() // 2,
-                                                   rect(0, 457, 0, 0).top + index * small.get_linesize())))
+                label("從藍色目標往左數兩格，按下那個紫色鍵。", 400, 457, 17, (227, 239, 255))
+                label("不用搶拍，選對位置就好。", 400, 502, 15, (149, 184, 212))
+        if canvas is not screen:
+            pygame.transform.smoothscale(canvas, screen.get_size(), screen)
         return buttons

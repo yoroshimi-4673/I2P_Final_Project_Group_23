@@ -631,13 +631,12 @@ def draw_dialogue_background(
     )
 
 
-def draw_interaction_prompt(
-    surface,
-    target
-):
+def draw_interaction_prompt(surface, target, animation=None):
     """依提示位置背景亮度自動產生高反差E鍵文字。"""
 
     if target is None:
+        if animation:
+            animation.draw_prompt(surface)
         return
 
     object_id = target[
@@ -809,10 +808,8 @@ def draw_interaction_prompt(
         backing_color
     )
 
-    surface.blit(
-        backing,
-        sample_rect.topleft
-    )
+    prompt_x -= sample_rect.x
+    prompt_y -= sample_rect.y
 
     # 先畫反色外框
     outline_surface = (
@@ -834,7 +831,7 @@ def draw_interaction_prompt(
         (1, 1)
     ):
 
-        surface.blit(
+        backing.blit(
             outline_surface,
             (
                 prompt_x + offset_x,
@@ -851,13 +848,11 @@ def draw_interaction_prompt(
         )
     )
 
-    surface.blit(
-        prompt_surface,
-        (
-            prompt_x,
-            prompt_y
-        )
-    )
+    backing.blit(prompt_surface, (prompt_x, prompt_y))
+    if animation:
+        animation.draw_prompt(surface, object_id, backing, sample_rect.topleft)
+    else:
+        surface.blit(backing, sample_rect.topleft)
 
 
 # ============================================================
@@ -894,7 +889,7 @@ OBSERVATION_MENU_CUE = pygame.event.custom_type()
 
 ui_overlay = None  # 記錄Settings等覆蓋式介面
 
-show_interaction_markers = True  # 控制是否顯示可互動物件標記
+show_interaction_markers = False  # 預設隱藏，可由 HUD 手動開啟
 space_hud_buttons = {}
 save_controller = SaveController(
     settings=settings_controller, formal_play=lambda: ui_screen == UI_GAME and not gm_trial_mode,
@@ -1214,8 +1209,6 @@ def update_timing_frame(dt):
         return
     if ui_screen == UI_GAME and ui_overlay is None:
         story_manager.chapter4.update_timing(dt)
-    else:
-        game.timing_calibration.pause()  # 遮罩期間保留拍數並暫停
 
 
 def update_final_frame(dt):
@@ -1610,7 +1603,7 @@ def observe_audio(interactive):
         tuple(tile["rotation"] for tile in puzzle_controller.circuit_tiles.values()),
         getattr(game.time_link, "era", None), getattr(game.world_coordinates, "coordinate", None),
         (tuple(game.day_cycle.prefix), game.day_cycle.mark_tool) if game.day_cycle else (),
-        (timing.side, timing.test_beat, tuple(timing.plan), timing.playing) if timing else None,
+        timing.attempts if timing else None,
     )
     effects.observe(ui_screen, ui_overlay, controls, interactive=interactive,
                     board_error=story_manager.chapter4.board_error)
@@ -1674,6 +1667,9 @@ def focus_controls():
         buttons = rectangles(groups.get(state, {}))
     if settings_button_rect:
         buttons["settings"] = settings_button_rect
+    if state == TIMING_CALIBRATION:
+        # The only enabled control during flight is settings. Restore beat focus on arrival.
+        return (state, game.timing_calibration.playing), buttons, default
     return (state, game.current_scene), buttons, default
 
 
@@ -1837,10 +1833,9 @@ while running:
     # Events
     # ========================================================
 
-    nearby_target = None
     if ui_screen == UI_GAME and ui_overlay is None and not preview.active:
-        vfx.update(dt)
-    else:
+        vfx.update(dt, effects.pending.append)
+    elif ui_screen != UI_GAME or not (vfx.accent and vfx.accent.name == "echo"):
         vfx.clear()
     interaction_controller.update_race()
     basketball = interaction_controller.basketball
@@ -2692,7 +2687,7 @@ while running:
                         interaction_rects,
                         vp_surface
                     )
-                    draw_interaction_prompt(vp_surface, nearby_target)
+                    draw_interaction_prompt(vp_surface, nearby_target, vfx)
 
             draw_t7_power_outage_overlay(vp_surface)
 
@@ -2871,7 +2866,7 @@ while running:
         last_gameplay_frame = screen.copy()
         if ui_overlay is None:
             vfx.draw(screen, game, dialogue_controller, interaction_controller,
-                     nearby_target["id"] if nearby_target else None, story_manager.chapter2_entry_playing)
+                     entry=story_manager.chapter2_entry_playing)
 
     if ui_overlay == "save":
         save_buttons = save_ui.draw(screen, mouse_pos, save_controller, external_focus=True)

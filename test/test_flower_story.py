@@ -194,7 +194,11 @@ class FlowerStory(TestCase):
         for room in ("T0", "T3", "T7"):
             g.enter_space(room)
             bg = f.layout["spaces"][room]["background"]
-            self.assertEqual(f.game_ui.get_space_background_asset(g, bg), bg["asset"])
+            folder = {"T0": "T+0", "T3": "T-3", "T7": "T+7"}[room]
+            filename = f"{folder}_open.png" if room != "T7" else "background_withblack.png"
+            expected = f"assets/素材庫/第二章/{folder}/{filename}"
+            self.assertEqual(f.game_ui.get_space_background_asset(g, bg), expected)
+            self.assertEqual(f.game_ui.load_image(expected).get_size(), (1536, 1024))
         self.act("t7_curtain")
         self.assertEqual(g.chapter2_time.curtains, {"T3": True, "T0": True, "T7": False})
         self.assertEqual(f.game_ui.get_space_background_asset(g, bg), bg["asset"])
@@ -237,13 +241,16 @@ class FlowerStory(TestCase):
                     props = layout["objects"]
                     expected = screen.copy()
                     expected.fill("black")
-                    with patch.dict(layout, objects={k: v for k, v in props.items() if k != pot}):
+                    # Compose the closed reference on the original background before adding the curtain.
+                    with patch.dict(layout, objects={k: v for k, v in props.items() if k != pot}), \
+                            patch.dict(bg, open_asset=bg["asset"]):
                         ui.draw_space(expected, g, (-1, -1))
                     nav = flow.NavigationController(flow.PathfindingManager(ui), player, g, targets, f.interaction)
                     nav.navigate_to_click(stand.center, screen, walls, poly, rects, data["interaction_rects"])
                     self.assertEqual(nav.pending_interaction, (room, pot))
                     t.set_curtain(room, False)
                     screen.fill("black")
+                    self.assertEqual(ui.get_space_background_asset(g, bg), bg["asset"])
                     with patch.object(ui, "draw_curtain", wraps=ui.draw_curtain) as draw:
                         closed = ui.draw_space(screen, g, (-1, -1))
                         draw.assert_called_once()

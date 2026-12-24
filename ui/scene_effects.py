@@ -76,6 +76,28 @@ class SceneEffects:
         self.cover = self.callback = self.accent = None
         self.key = self.previous = self.source = None
         self.elapsed = self.duration = 0
+        self.reset_prompt()
+
+    def reset_prompt(self):
+        self.prompt_key = self.prompt_layer = self.outgoing = None
+        self.prompt_ms = 0
+
+    def draw_prompt(self, surface, key=None, image=None, position=None):
+        # Only blend the small transparent label, never the moving world beneath it.
+        if key != self.prompt_key:
+            self.outgoing = self.prompt_layer
+            self.prompt_key = key
+            self.prompt_ms = 0
+        self.prompt_layer = (image, position) if image is not None else None
+        t = min(1., self.prompt_ms / 160)
+        alpha = round(255 * t*t*(3-2*t))
+        if self.outgoing:
+            old, pos = self.outgoing
+            old.set_alpha(255 - alpha)
+            surface.blit(old, pos)
+        if image is not None:
+            image.set_alpha(alpha)
+            surface.blit(image, position)
 
     @property
     def blocked(self):
@@ -93,9 +115,16 @@ class SceneEffects:
             return  # An active success burst already highlights its rewards.
         self.accent = Clip(name)
 
-    def update(self, dt):
+    def update(self, dt, sound=None):
         ms = max(0, dt) * 1000
+        self.prompt_ms += ms
+        if self.prompt_ms >= 160:
+            self.outgoing = None
         if self.accent:
+            if self.accent.name == "echo" and sound:
+                for pulse in (170, 560):
+                    if self.accent.elapsed < pulse <= self.accent.elapsed + ms:
+                        sound("c4_beat_window")
             self.accent.elapsed += ms
             if self.accent.elapsed > self.accent.duration:
                 self.accent = None
@@ -111,7 +140,7 @@ class SceneEffects:
             if self.cover.elapsed >= self.cover.duration:
                 self.cover = None
 
-    def draw(self, screen, game, dialogue, interaction, prompt=None, entry=False):
+    def draw(self, screen, game, dialogue, interaction, entry=False):
         if not self.cover and immediate(game, interaction):
             self.clear()
             return
@@ -119,8 +148,12 @@ class SceneEffects:
         scene = dialogue.dialogue_id if talking else None
         line = (dialogue.get_current_line() or {}) if talking else {}
         visual = (illustration(dialogue) or line.get("background")) if talking else None
+        if self.accent and self.accent.name == "echo" and scene != "scene_22_c_timing_confirmed":
+            self.accent = None
         ui = interaction.interaction_ui
-        modal = (ui.mode, ui.current_object_id) if ui.mode else prompt
+        modal = (ui.mode, ui.current_object_id) if ui.mode else None
+        if self.cover or talking or modal:
+            self.reset_prompt()
         key = (scene, visual, modal)
         if self.previous is not None and self.previous.get_size() != screen.get_size():
             self.previous = self.source = None

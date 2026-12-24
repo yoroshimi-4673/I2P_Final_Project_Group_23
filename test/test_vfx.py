@@ -119,12 +119,14 @@ class VisualTests(unittest.TestCase):
 
     def test_blends_and_timed_modes(self):
         f, v, g = self.f, self.v, self.g
-        def draw(prompt=None):
-            v.draw(f.screen, g, f.dialogue, f.interaction, prompt)
+        def draw():
+            v.draw(f.screen, g, f.dialogue, f.interaction)
         g.enter_space("A")
         draw()
-        draw("desk")
+        f.open("wardrobe_rift")
+        draw()
         self.assertEqual(v.duration, 160)
+        f.ui.close()
         g.game_state = DIALOGUE
         f.dialogue.start("good_end_01", [{"text": "a"}] * 10)
         draw()
@@ -234,3 +236,77 @@ class VisualTests(unittest.TestCase):
             self.assertIsNone(d["vfx"].previous)
             yield []
         runner.run_loop(frames)
+
+    def test_echo_pulse_boundaries(self):
+        sounds = []
+        self.v.play("echo")
+        for dt, count in ((.169, 0), (.001, 1), (.389, 1), (.001, 2), (.881, 2)):
+            self.v.update(dt, sounds.append)
+            self.assertEqual(sounds, ["c4_beat_window"] * count)
+        self.assertIsNone(self.v.accent)
+        self.v.play("echo")
+        self.v.update(2, sounds.append)
+        self.assertEqual(sounds, ["c4_beat_window"] * 4)
+
+    def test_timing_keyboard_mouse_and_echo(self):
+        runner = eggs.MainLoopTests()
+        self.addCleanup(runner.doCleanups)
+
+        def frames(d):
+            yield []
+            d["clock"] = Mock(tick=Mock(return_value=40))
+            d["apply_developer_preset"]("chapter4_c_timing")
+            yield []
+            yield []
+            t = d["game"].timing_calibration
+            sound = d["audio"].play_sfx = Mock()
+            yield runner.key(pygame.K_RETURN)
+            self.assertEqual(t.origin, 1)
+            for _ in range(26):
+                yield []
+            self.assertEqual(t.delivered, [3])
+            for _ in range(3):
+                yield runner.key(pygame.K_RIGHT)
+            yield runner.key(pygame.K_RETURN)
+            self.assertEqual(t.origin, 4)
+            for _ in range(26):
+                yield []
+            yield runner.click(pygame.Rect(489, 305, 76, 88))
+            self.assertEqual(t.origin, 6)
+            for _ in range(26):
+                yield []
+            self.assertEqual(d["game"].current_scene, "scene_22_c_timing_confirmed")
+            self.assertEqual(d["vfx"].accent.name, "echo")
+            for _ in range(38):
+                yield []
+            self.assertIsNone(d["vfx"].accent)
+            self.assertFalse(t.can_transfer)
+            cues = [c.args[0] for c in sound.call_args_list if c.args[0].startswith("SFX_c4_")]
+            self.assertEqual(cues, ["SFX_c4_signal_send", "SFX_c4_signal_receive"] * 3
+                             + ["SFX_c4_beat_window"] * 2)
+            d["story_manager"].finish_dialogue_action()
+            yield []
+            yield runner.click(pygame.Rect(252, 451, 296, 60))
+            self.assertTrue(t.transferred)
+            self.assertEqual(sum(c.args[0] == "SFX_c4_link_delivered" for c in sound.call_args_list), 1)
+        runner.run_loop(frames)
+
+    def test_walking_prompt_only_blends_label(self):
+        f, v, g = self.f, self.v, self.g
+        g.enter_space("A")
+        for key, ms, expected in ((None, 0, 0), ("bed", 0, 0), ("bed", 80, 128),
+                                  ("bed", 80, 255), (None, 0, 255), (None, 80, 127), (None, 80, 0)):
+            v.update(ms / 1000)
+            f.screen.fill("black")
+            x = 100 + expected
+            f.screen.set_at((x, 150), "red")
+            if key:
+                label = pygame.Surface((20, 10), pygame.SRCALPHA)
+                label.fill("white")
+                v.draw_prompt(f.screen, key, label, (10, 10))
+            else:
+                v.draw_prompt(f.screen)
+            v.draw(f.screen, g, f.dialogue, f.interaction)
+            self.assertIsNone(v.source)
+            self.assertEqual(f.screen.get_at((x, 150))[:3], (255, 0, 0))
+            self.assertAlmostEqual(f.screen.get_at((10, 10)).r, expected, delta=1)

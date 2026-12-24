@@ -4,7 +4,6 @@ from math import ceil
 from story.water_ending import SCENE as WATER, END as WATER_END
 
 from game_states import CHOICE, DIALOGUE, GAME_OVER, PARKOUR, PASSWORD, SPACE, TIMING_CALIBRATION
-from mechanisms.chapter4.timing_calibration import RECEIVE_WINDOWS, SIGNAL_DELAY
 from story.chapter4_story import B_WAKE, B_WAX, B_WOOD, B_IMPRINTED, C_MERGE
 
 ZERO = {
@@ -19,7 +18,7 @@ SPECIAL = {
     "t3_capsule_opened": "ch2_time_capsule",
     "d_handle_installed": "ch3_handle_fit",
     "d_white_door_opened": "world_door_open",
-    "c4_calibrated": "c4_link_delivered",
+    "c4_transferred": "c4_link_delivered",
     "anchor_fragments_placed": "ui_puzzle_clear",
     "echo_flow_ward": "c4_reverse_water",
 }
@@ -79,9 +78,8 @@ class Snapshot:
         self.seconds = ceil(game.collapse.remaining or 0)
         self.phase = getattr(game.counting, "phase", None)
         self.timing = game.timing_calibration
-        self.test_signal = self.timing.test_signal if self.timing else None
-        self.cursor = self.timing.cursor if self.timing else 0
-        self.preview = self.timing.preview if self.timing else None
+        self.attempts = self.timing.attempts if self.timing else 0
+        self.arrivals = self.timing.arrivals if self.timing else 0
         self.run = game.parkour
         if self.run:
             r = self.run
@@ -95,22 +93,13 @@ def simulation(old, new):
             old.scene == new.scene and new.scene in ("chapter_3_count", "scene_19_a", "scene_19_b", "scene_19_c")):
         if new.seconds < old.seconds and old.power == new.power:
             yield "ch3_timer_critical" if new.seconds <= 3 else "ch3_timer_tick"
-    # Follow actual beat crossings, including manual steps and the last confirmation frame.
     t = new.timing
     if t and old.timing is t and old.state == TIMING_CALIBRATION and (
             new.state == TIMING_CALIBRATION or "c4_calibrated" in new.events - old.events):
-        start = old.cursor if old.preview == new.preview and new.cursor >= old.cursor else 0
-        for beat in range(start + 1, new.cursor + 1):
-            if beat in t.sent:
-                yield "c4_signal_send"
-            if beat - SIGNAL_DELAY // 2 in t.sent:
-                yield "c4_beat_tick"
-            if beat - SIGNAL_DELAY in t.sent:
-                if beat in RECEIVE_WINDOWS:
-                    yield "c4_signal_receive"
-                    yield "c4_beat_window"
-                else:
-                    yield "c4_signal_miss"
+        if new.attempts > old.attempts:
+            yield "c4_signal_send"
+        if new.arrivals > old.arrivals:
+            yield "c4_signal_receive" if t.hit else "c4_signal_miss"
     r = new.run
     if not r or old.run is not r or old.state != PARKOUR or old.section != new.section:
         return
@@ -147,8 +136,8 @@ def operation(old, new, game, objects):
         ("delete_confirm_2", "delete_confirm_1"),
     }:
         return "ui_back"
-    if new.test_signal is not None and new.test_signal != old.test_signal and new.state == TIMING_CALIBRATION:
-        return "c4_signal_send"
+    if "c4_calibrated" in added:
+        return None
     if old.scene != new.scene:
         if new.scene in (B_IMPRINTED, C_MERGE) and new.state == DIALOGUE:
             return "ui_puzzle_clear"
@@ -327,7 +316,9 @@ class AudioEvents:
                    or (new.state == DIALOGUE and new.scene != old.scene and new.scene in (B_IMPRINTED, C_MERGE))
                    or "anchor_fragments_placed" in new.events - old.events)
         if self.feedback and screen == "game" and not overlay:
-            if success:
+            if "c4_calibrated" in new.events - old.events:
+                self.feedback("echo")
+            elif success:
                 self.feedback("clear")
             elif awarded or (new.items - old.items and not applied):
                 self.feedback("item")
