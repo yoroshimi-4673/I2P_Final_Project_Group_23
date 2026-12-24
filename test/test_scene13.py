@@ -120,7 +120,8 @@ class Scene13Tests(unittest.TestCase):
         self.assertEqual(f.puzzle.anchor_slots["past"], "past_fragment")
         self.assertNotIn("fragment:past_fragment", f.ui.draw(self.screen, (0, 0)))
         self.assertEqual(f.game.puzzle_attempts, attempts)
-        self.assertTrue(f.game.has_item("past_fragment"))
+        self.assertFalse(f.game.has_item("past_fragment"))
+        self.assertTrue(f.game.has_discovered_item("past_fragment"))
 
     def test_slots_round_trip_old_save_defaults_and_age_input_transient(self):
         f = self.f

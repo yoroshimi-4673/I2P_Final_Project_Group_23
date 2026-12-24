@@ -955,8 +955,8 @@ class InteractionUI:
 
     def draw_story_evidence(self, screen, mouse_pos):
         item = self.current_object_id
-        palm = item == "d_palm"
-        owned = self.game.has_item(item)
+        palm = item == "palm_evidence"
+        owned = self.game.has_event(item) if palm else self.game.has_item(item)
         root = "assets/素材庫/第三章/UI/"
         modal = self.draw_modal_base(screen, width=540, height=350, show_panel=palm)
         if not owned:
@@ -965,8 +965,8 @@ class InteractionUI:
             return {}
 
         if palm:
-            self.game_ui.draw_asset(screen, self.objects[item]["ui_asset"], pygame.Rect(modal.x + 25, modal.y + 80, 110, 110))
-            self.draw_multiline_text(screen, self.objects[item]["description"],
+            self.game_ui.draw_asset(screen, "assets/素材庫/第四章/物件/掌心的7.png", pygame.Rect(modal.x + 25, modal.y + 80, 110, 110))
+            self.draw_multiline_text(screen, "汗水暈開了其餘墨跡。只有七還看得清楚。",
                                      modal.x + 150, modal.y + 80, modal.width - 175)
         else:
             asset_key = "ui_asset" if self.photo_side == "front" else "ui_back_asset"
@@ -1390,7 +1390,7 @@ class InteractionUI:
                 icon = rect.inflate(-rect.width // 3, -rect.height // 3)
                 icon.top += 8
                 self.game_ui.draw_item_asset(screen, item, icon)
-            if not completed:
+            if not completed and not item:
                 buttons["slot:" + slot_id] = rect
 
         footer = self.draw_terminal_footer(screen, bounds)
@@ -1486,7 +1486,7 @@ class InteractionUI:
                     self.draw_multiline_text(screen, self.objects[item_id]["name"],
                                              icon.x, icon.centery, icon.width,
                                              font=self.game_ui.font_small)
-            if not completed:
+            if not completed and not item_id:
                 buttons["slot:" + slot_id] = rect
 
         for index, item_id in enumerate(("past_fragment", "present_fragment", "future_fragment")):

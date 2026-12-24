@@ -8,7 +8,7 @@ from mechanisms.chapter3.chapter3_mechanisms import Chapter3Mechanisms
 
 EVIDENCE = {
     "scene_17_evidence_photo": ("photo_1", "scene_17_photo", "chapter3_require_palm"),
-    "scene_17_evidence_palm": ("d_palm", "scene_17_truth", "chapter3_arrival"),
+    "scene_17_evidence_palm": ("palm_evidence", "scene_17_truth", "chapter3_arrival"),
 }
 # 沿用舊存檔與音訊路由的場景識別碼。
 BAD_END = "chapter_3_bad_end_pending"
@@ -31,6 +31,8 @@ class Chapter3Story:
         self.story.start_dialogue(scene, after_action=after)
 
     def set_node(self, scene):
+        if scene == "scene_17_evidence_palm":
+            self.game.complete_event("palm_evidence")
         self.game.current_scene = scene
         self.game.current_space = None
         self.game.game_state = DIALOGUE
@@ -47,7 +49,9 @@ class Chapter3Story:
     def present_evidence(self, item_id):
         entry = EVIDENCE.get(self.game.current_scene)
         # 比對待出示節點後才接續對話
-        if entry is None or entry[0] != item_id or not self.game.has_item(item_id):
+        if entry is None or entry[0] != item_id:
+            return False
+        if not (self.game.has_event(item_id) if item_id == "palm_evidence" else self.game.has_item(item_id)):
             return False
         self.play(entry[1], entry[2])
         return True

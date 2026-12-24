@@ -126,6 +126,9 @@ class PuzzleManager:
             {}
         )
 
+        if requirements.get("anchor_slots_filled") and not self.game.anchor_fragments_are_placed():
+            return False
+
         for item_id in requirements.get(
             "items",
             []

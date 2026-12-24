@@ -541,7 +541,8 @@ class Chapter2FlowTests(unittest.TestCase):
         session_start = self.game.session_start
         self.game.enter_space("C")
         self.enter_chapter2_from_chapter1_exit()
-        self.assertEqual(self.game.inventory, inventory)
+        self.assertEqual(self.game.inventory, ["photo_1"])
+        self.assertEqual(self.game.discovered_items, inventory)
         self.assertEqual(self.game.solved_puzzles, puzzles)
         self.assertEqual(self.game.knowledge, knowledge)
         self.assertFalse(self.game.has_event("photo_back_seen"))

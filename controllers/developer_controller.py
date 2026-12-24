@@ -449,9 +449,8 @@ class DeveloperController:
 
     def _anchor_fragments_placed(self):
         self._chapter2_scene13_fragments()
-        self.game.scene13_anchor_slots.update({
-            slot: f"{slot}_fragment" for slot in ("past", "present", "future")
-        })
+        for slot in ("past", "present", "future"):
+            self.game.place_fragment(f"{slot}_fragment", slot)
         self._progress(events=("anchor_fragments_placed", "anchor_age_puzzle_ready", "anchor_age_ui_opened"))
 
     def _chapter2_scene13_age(self):
@@ -545,7 +544,7 @@ class DeveloperController:
 
     def _chapter3_flicker(self):
         self._chapter3_palm()
-        self.story.chapter3.present_evidence("d_palm")
+        self.story.chapter3.present_evidence("palm_evidence")
         self.story.dialogue_controller.current_index = 2
 
     def _chapter3_scene18(self):

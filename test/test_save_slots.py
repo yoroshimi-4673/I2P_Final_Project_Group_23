@@ -323,6 +323,8 @@ class SaveSlotTests(unittest.TestCase):
             restored, 3, restored_player, restored_hotbar, restored_session=restored_session
         ))
         self.assertEqual(restored.game_state, SPACE)
+        # A legacy slot proves acquisition even when the old codex omitted it.
+        expected["discovered_items"] = ["rubbing_paper", "pencil", "present_fragment"]
         for key, value in expected.items():
             with self.subTest(key=key):
                 self.assertEqual(getattr(restored, key), value)

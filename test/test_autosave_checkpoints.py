@@ -244,7 +244,8 @@ class Checkpoints(unittest.TestCase):
         f.finish()
         yield from verify(5)
         self.assertEqual((g.game_state, g.current_space), (SPACE, "D1"))
-        self.assertTrue(g.has_item("d_palm"))
+        self.assertTrue(g.has_event("palm_evidence"))
+        self.assertFalse(g.has_item("d_palm"))
         self.assertFalse(g.has_item("d_handle") or g.chapter3_mechanisms.powered)
         self.assertEqual((g.collapse.remaining, g.collapse.paused), (36, True))
         for obj, control in (

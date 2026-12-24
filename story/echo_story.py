@@ -1,5 +1,6 @@
 from game_states import SPACE
 from mechanisms.chapter4.echo_branch import (
+    collected,
     ANCHOR_DIGITS, DIALS, DESTINATIONS, EVENTS, ITEMS, REQUIRED, ROOMS, EchoBranch, Progress,
 )
 from mechanisms.chapter4.lab_investigation import CROSSROADS, LAB_SPACE, lab_target_available
@@ -59,7 +60,8 @@ class EchoStory:
         state = game.echo_branch
         if (game.current_scene, game.current_space) == (CROSSROADS, LAB_SPACE):
             return lab_target_available(game, target)
-        return bool(game.current_scene == ECHO_EXPLORE and state and state.contains(game.current_space, target))
+        return bool(game.current_scene == ECHO_EXPLORE and state and not collected(game, target)
+                    and state.contains(game.current_space, target))
 
     def view(self, target):
         if not self.available(target):

@@ -158,7 +158,7 @@ class SceneEffects:
         if self.previous is not None and self.previous.get_size() != screen.get_size():
             self.previous = self.source = None
         if self.cover:
-            if self.callback and self.previous is not None:
+            if self.callback and self.cover.name == "room" and self.previous is not None:
                 screen.blit(self.previous, (0, 0))
             self._frame(screen, self.cover)
             self.key = None

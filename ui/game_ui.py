@@ -1,3 +1,4 @@
+from mechanisms.chapter4.echo_branch import collected as echo_collected
 from pathlib import Path
 from math import cos, tau
 from functools import cached_property
@@ -25,6 +26,17 @@ from mechanisms.chapter2_time import pot_asset, curtain_blocks
 import pygame
 from managers.interaction_target_manager import court_revealed, filter_available, filter_revealed, corner_available, corner_revealed, pixel_revealed
 
+
+# Paper is baked into these 800x600 backgrounds. Draw matching strips from the
+# same image over collected pages, keeping the chute and its metal lip intact.
+# Each strip is (destination x, y, width, height, source x, source width).
+ECHO_COVERS = {
+    "E2_NOW": ("e2_paper", [(500, 295, 60, 62, 240, 60)]),
+    "E2_FUTURE": ("e2_page", [(229, 293, 46, 32, 330, 46)]),
+    "E4_LAB": ("e4_chute", [(599, 135, 33, 26, 584, 14),
+                            (604, 161, 31, 38, 575, 28),
+                            (586, 199, 63, 27, 541, 44)]),
+}
 
 MEMORY_SCENE_ROOMS = {MEMORIES[key][1]: room for key, room in
                       (("T-3", "T3"), ("T+0", "T0"), ("T+7", "T7"))}
@@ -1940,7 +1952,7 @@ class GameUI:
         space_objects = self.ui_layout.get("spaces", {}).get(game.current_space, {}).get("objects", {})
         proximity = round(70 * self.get_exploration_scale(viewport_surface.get_width()))
         for obj_id, rect in object_rects.items():
-            if curtain_blocks(game, obj_id):
+            if echo_collected(game, obj_id) or curtain_blocks(game, obj_id):
                 continue
             if game.current_space == WARD and not ward_target_available(game, obj_id):
                 continue  # 鎖定中的物件不顯示互動標記
@@ -2209,7 +2221,21 @@ class GameUI:
     def draw_memory_scene(self, screen, game, dialogue_id):
         # 記憶門投影沿用原房間繪製順序
         room = MEMORY_SCENE_ROOMS.get(dialogue_id)
-        if room:
+        if projection := self.ui_layout["memory_projections"].get(room):
+            layout = self.ui_layout["spaces"][room]
+            screen.fill((12, 18, 24))
+            self.draw_background_asset(screen, projection["background"])
+            for key in projection["objects"]:
+                prop = layout["objects"][key]
+                self.draw_asset(screen, prop["asset"], self.scale_rect(screen, prop),
+                                remove_white_background=prop.get("remove_white_background", False),
+                                white_background_threshold=prop.get("white_background_threshold", 245))
+            for key in projection.get("decorations", ()):
+                prop = layout["decorations"][key]
+                self.draw_decoration(screen, prop, self.scale_rect(screen, prop))
+            if actor := projection.get("daughter"):
+                self.draw_decoration(screen, actor, self.scale_rect(screen, actor))
+        elif room:
             self.draw_space(screen, game, (-1, -1), projection_space=room)
         else:
             screen.fill((12, 18, 24))
@@ -2272,6 +2298,17 @@ class GameUI:
             )
         )
 
+        if background_drawn and current_space in ECHO_COVERS:
+            target, strips = ECHO_COVERS[current_space]
+            if echo_collected(game, target):
+                image = self.load_image(background_asset)
+                for x, y, width, height, source_x, source_width in strips:
+                    patch = image.subsurface((source_x, y, source_width, height))
+                    if current_space == "E2_NOW":
+                        patch = pygame.transform.flip(patch, True, False)
+                    rect = self.scale_rect(screen, dict(x=x, y=y, width=width, height=height))
+                    screen.blit(pygame.transform.smoothscale(patch, rect.size), rect)
+
         if not background_drawn:
             if current_space == "C":
                 screen.fill(
@@ -2313,6 +2350,8 @@ class GameUI:
         if background.get("curtain_asset") and not projection_space:
             entries = sorted(entries, key=lambda item: "stand" in item[1])
         for object_id, object_layout in entries:
+            if echo_collected(game, object_id):
+                continue
             if stand := object_layout.get("stand"):
                 if projection_space:
                     # Memory scenes keep the original windowsill composition.
@@ -2474,8 +2513,7 @@ class GameUI:
 
     def get_hotbar_max_offset(self, game):
         visible_slots = self.ui_layout["hotbar"].get("visible_slots", 5)
-        visible_inventory = [item_id for item_id in game.inventory if item_id != "d_palm"]
-        return max(0, len(visible_inventory) - visible_slots)
+        return max(0, len(game.inventory) - visible_slots)
 
     def get_visible_inventory(
         self,
@@ -2484,7 +2522,7 @@ class GameUI:
     ):
         """取得目前Hotbar應顯示的物品。"""
 
-        inventory_display = [item_id for item_id in reversed(game.inventory) if item_id != "d_palm"]
+        inventory_display = list(reversed(game.inventory))
 
         visible_slots = self.ui_layout[
             "hotbar"
@@ -2588,7 +2626,7 @@ class GameUI:
                 text_color=(215, 248, 232),
             )
 
-        total = len([item_id for item_id in game.inventory if item_id != "d_palm"])
+        total = len(game.inventory)
         offset = max(0, min(hotbar_offset, self.get_hotbar_max_offset(game)))
         arrows = {"left": None, "right": None}
         if total > visible_slots:

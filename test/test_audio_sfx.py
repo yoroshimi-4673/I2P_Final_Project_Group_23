@@ -159,7 +159,7 @@ class EffectsTest(unittest.TestCase):
 
     def test_item_and_puzzle(self):
         self.g.add_item("photo_1")
-        self.g.add_item("d_palm")
+        self.assertFalse(self.g.add_item("d_palm"))
         self.check("ui_item_get")
         self.g.add_item("photo_1")
         self.check()
