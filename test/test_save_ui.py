@@ -153,7 +153,10 @@ class SavePresentationTests(unittest.TestCase):
         a = d["audio"]
         a.play_sfx = Mock(wraps=a.play_sfx)
         with patch.object(pygame.mixer.music, "play", wraps=pygame.mixer.music.play) as play:
-            yield runner.click(runner.last["menu_buttons"]["load"])
+            self.assertNotIn("load", runner.last["menu_buttons"])
+            yield runner.click(runner.last["menu_buttons"]["start"])
+            yield []
+            yield runner.click(d["save_buttons"]["load"])
             yield []
             self.assertEqual(d["save_controller"].operation, "load")
             a.play_sfx.assert_any_call("SFX_ui_select")

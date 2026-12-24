@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from managers.game_manager import T3_ASH_ITEMS
+from managers.game_manager import ANCHOR_FRAGMENT_TARGETS, T3_ASH_ITEMS, reconcile_inventory
 from mechanisms.chapter2_time import Chapter2Time, DIARY_PAGES
 from mechanisms.chapter3.chapter3_mechanisms import Chapter3Mechanisms, ROOMS
 from story.chapter3_story import BAD_END, SNAPSHOT_DICTS, SNAPSHOT_LISTS
@@ -89,7 +89,7 @@ def _validate_final(data, scene):
     silence_done = scene in (D_HIDDEN_END, D_COMPLETE)
     # 照片、開門與沉默均需對應正式節點
     if ((state.photo_phase == "playing") != (scene == D_PHOTO)
-            or ("d_palm" in inventory) or state.door_opened != (scene in late_zero - {ZERO_SCENE, D_PHOTO})
+            or state.door_opened != (scene in late_zero - {ZERO_SCENE, D_PHOTO})
             or any((PHOTO in values) != photo_done for values in (inventory, discovered))
             or ("zero_photo_obtained" in events) != photo_done
             or ("zero_observation_cue" in events) != silence_done
@@ -150,6 +150,45 @@ def _validate_t7_board(board):
             raise ValueError("Invalid T7 rotation lock")
     if not seen.issuperset(endpoints):
         raise ValueError("Missing T7 endpoint")
+
+
+def _check_slots(progress):
+    slots = progress.get("scene13_anchor_slots", {})
+    if not isinstance(slots, dict) or any(slot not in ANCHOR_FRAGMENT_TARGETS.values() or
+           (item is not None and ANCHOR_FRAGMENT_TARGETS.get(item) != slot)
+           for slot, item in slots.items()):
+        raise ValueError("Invalid fragment placement")
+
+
+def _restore_inventory(progress, chapter, palm=False):
+    _check_slots(progress)
+    inventory = progress.setdefault("inventory", [])
+    found = progress.setdefault("discovered_items", inventory.copy())
+    events = progress.setdefault("story_events", [])
+    if (palm or "d_palm" in inventory or "d_palm" in found) and "palm_evidence" not in events:
+        events.append("palm_evidence")
+    reconcile_inventory(inventory, found, progress.get("scene13_anchor_slots", {}), chapter)
+
+
+def _migrate_inventory(data):
+    scene = data.get("current_scene") or ""
+    room = data.get("current_space")
+    events = data.get("story_events", [])
+    if scene != "chapter_3_end" and (scene.startswith("chapter_4_") or data.get("chapter4_route")
+                                     or "chapter_3_completed" in events):
+        chapter = 4
+    elif (room in ROOMS or scene.startswith(("scene_15", "scene_16", "scene_17", "scene_18", "scene_19", "chapter_3_"))
+          or (room not in ("T3", "T0", "T7", "CH2_CORRIDOR") and "chapter_2_completed" in events
+              and scene != "chapter_2_end")):
+        chapter = 3
+    elif room in ("T3", "T0", "T7", "CH2_CORRIDOR") or "t0_unlocked" in events:
+        chapter = 2
+    else:
+        chapter = 1
+    _restore_inventory(data, 1, chapter >= 3 and scene != "scene_15")
+    if data.get("chapter3_retry"):
+        _restore_inventory(data["chapter3_retry"]["progress"], 3, True)
+    return chapter
 
 
 def _read_slot(path):
@@ -216,6 +255,7 @@ def _read_slot(path):
                           or route is not None or data.get("chapter") not in (2, 3)
                           or "chapter_4_completed" in data["story_events"])):
         raise ValueError("Invalid water ending")
+    _check_slots(data)
     _validate_final(data, scene)
     final_scene = scene in FINAL_SCENES
     if final_scene:
@@ -290,6 +330,7 @@ def _read_slot(path):
                 or type(state.get("explore_seconds")) not in (int, float)
                 or not 0 <= state["explore_seconds"] <= 2**53):
             raise ValueError("Invalid chapter three checkpoint")
+        _check_slots(progress)
     mechanisms = data.get("chapter3_mechanisms")
     if mechanisms is not None:
         keys = ("drain_open", "tank_drained", "tap_open")
@@ -706,6 +747,7 @@ def load_game(
     path = _slot_source(slot)
     try:
         save_data = migrate_legacy_puzzle_state(_read_slot(path))
+        inventory_chapter = _migrate_inventory(save_data)
 
     except (OSError, ValueError, TypeError):  # 沒有存檔或JSON損壞時視為無有效存檔
         return False
@@ -790,6 +832,7 @@ def load_game(
     old_rewards = save_data.get("flower_version") != 2
     session = repair_chapter2_progress(game, save_data.get("session", {}), old_rewards=old_rewards)
     restore_time_items(game, legacy="chapter2_time" not in save_data, old_rewards=old_rewards)
+    game.prepare_inventory(inventory_chapter)
 
     game.game_over_reason = save_data.get(
         "game_over_reason",

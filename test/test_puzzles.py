@@ -255,7 +255,7 @@ class PuzzleTests(unittest.TestCase):
         self.controller.append_input(self.answer)
         interaction.submit_puzzle()
         self.assertEqual(self.game.game_state, DIALOGUE)
-        self.assertEqual(story.dialogue_controller.get_current_line()["text"], "ACCESS GRANTED")
+        self.assertEqual(story.dialogue_controller.get_current_line()["text"], "認證成功")
         self.assertFalse(ui.is_open())
         self.assertIsNone(ui.photo_id)
         self.assertFalse(self.game.has_item("photo_1"))

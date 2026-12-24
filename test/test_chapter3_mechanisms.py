@@ -248,7 +248,8 @@ class Chapter3MechanismTests(unittest.TestCase):
         }):
             old = GameManager()
             self.assertTrue(save_manager.load_game(old, 1))
-            self.assertTrue(old.has_item("d_palm"))
+            self.assertTrue(old.has_event("palm_evidence"))
+            self.assertFalse(old.has_item("d_palm"))
             self.assertFalse(old.chapter3_mechanisms.powered)
             self.assertEqual(old.collapse.remaining, 36)
         dev = DeveloperController(self.game, self.f.story, self.f.interaction, enabled=True)

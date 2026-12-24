@@ -1,5 +1,6 @@
 """管理探索地圖的版面、碰撞、互動範圍與出生點。"""
 
+from mechanisms.chapter4.echo_branch import collected as echo_collected
 from mechanisms.chapter2_time import curtain_blocks
 from math import ceil
 from managers.interaction_target_manager import court_available, filter_available, corner_available
@@ -55,7 +56,7 @@ class MapManager:
                 {}
             ).items()
         ):
-            if curtain_blocks(self.game, object_id):
+            if echo_collected(self.game, object_id) or curtain_blocks(self.game, object_id):
                 continue
             if object_id == "watering_can" and self.game.has_item(object_id):
                 continue

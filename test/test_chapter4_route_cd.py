@@ -111,7 +111,7 @@ class Chapter4RouteCDTests(unittest.TestCase):
         self.assertEqual(self.game.world_coordinates.submitted_coordinate, "000")
         self.assertIsNone(self.game.echo_branch)
         self.assertFalse(self.game.has_item("d_palm"))
-        self.assertTrue(self.game.has_discovered_item("d_palm"))
+        self.assertFalse(self.game.has_discovered_item("d_palm"))
         self.assertTrue(self.game.lab_investigation.palm_read)
         self.final.inspect("d_photo")
         self.assertFalse(self.game.has_item(PHOTO))

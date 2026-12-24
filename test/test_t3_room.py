@@ -55,12 +55,20 @@ class T3RoomTests(unittest.TestCase):
             self.f.click("t3_knife")
             self.assertEqual(self.f.ui.mode, "item_notification")
             self.f.click("ok")
+        seen = self.f.game.has_event("scene_12_wrong_search_seen")
+        count = self.f.dialogue.start.call_count
         self.f.click("back" if object_id == "t3_wardrobe" else "close")
-        self.finish_reaction()
+        if seen:
+            self.assertEqual(self.f.dialogue.start.call_count, count)
+            self.assertEqual(self.f.game.game_state, SPACE)
+            self.assertFalse(self.f.ui.is_open())
+        else:
+            self.finish_reaction()
 
     def test_bed_and_wardrobe_open_ui_before_reaction(self):
         for object_id, mode in (("t3_bed", "container"), ("t3_wardrobe", "inspectable")):
             with self.subTest(object_id=object_id):
+                self.setUp()  # Each object must trigger the first reaction on its own.
                 before = self.f.dialogue.start.call_count
                 self.f.open(object_id)
                 self.assertEqual(self.f.ui.mode, mode)
@@ -107,8 +115,11 @@ class T3RoomTests(unittest.TestCase):
         self.assertEqual(self.f.ui.mode, "container")
         self.assertEqual(self.f.ui.result["contents"], [])
         self.assertEqual(g.game_state, SPACE)
+        count = self.f.dialogue.start.call_count
         self.f.click("close")
-        self.finish_reaction()
+        self.assertEqual(self.f.dialogue.start.call_count, count)
+        self.assertEqual(g.game_state, SPACE)
+        self.assertFalse(self.f.ui.is_open())
         self.assertEqual(g.inventory.count("t3_knife"), 1)
         g.remove_item("t3_knife")
         self.f.open("t3_desk")

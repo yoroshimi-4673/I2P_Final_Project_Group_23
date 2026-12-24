@@ -101,7 +101,7 @@ class CodexUI:
 
 
     def _visible_items(self, game, chapter):
-        items = [item for item in chapter.get("items", []) if item != "d_palm"]
+        items = list(chapter.get("items", []))
         if getattr(game, "demo_mode", False):
             return [key for key in items if not self.objects.get(key, {}).get("easter_egg")]
         return items

@@ -181,3 +181,85 @@ class PolishTests(unittest.TestCase):
             self.assertEqual(reachable(controls), set(controls))
 
         runner.run_loop(frames)
+
+    def test_menu_layout_and_counting_preview(self):
+        from mechanisms.chapter3.counting_game import CountingGame
+        ui = self.world.f.game_ui
+        for gm in (True, False):
+            for demo in (True, False):
+                menu = ui.draw_main_menu(self.screen, (-1, -1), developer_mode_enabled=gm,
+                                         demo_button_enabled=demo)
+                self.assertNotIn("load", menu)
+                self.assertEqual("demo" in menu, demo)
+                self.assertEqual("gm_skip" in menu, gm)
+                self.assertEqual(menu["codex"].left, menu["start"].right + 14)
+                self.assertEqual(menu["codex"].top, menu["start"].top)
+                if demo:
+                    self.assertEqual(menu["demo"].left, menu["start"].left)
+                    self.assertGreater(menu["demo"].top, menu["start"].bottom)
+                self.assertEqual(reachable(menu), set(menu))
+                for key, rect in menu.items():
+                    self.assertEqual([k for k, r in menu.items() if rect.colliderect(r)], [key])
+        game = CountingGame()
+        game.history.extend([["player", 80], ["nian", 81]])
+        history = list(game.history)
+        with patch.object(ui, "font_small", Mock(wraps=ui.font_small)) as font:
+            buttons = ui.draw_counting_game(self.screen, (-1, -1), game)
+        labels = [c.args[0] for c in font.render.call_args_list]
+        self.assertIn("86、88、89", labels)
+        self.assertFalse(any("黎念" in s or "黎琛" in s for s in labels))
+        self.assertEqual(game.history, history)
+        self.assertEqual(reachable(buttons), {1, 2, 3, "hint"})
+
+    def test_menu_codex_and_counting_input(self):
+        runner = eggs.MainLoopTests()
+        self.addCleanup(runner.doCleanups)
+
+        def frames(d):
+            yield []
+            audio = d["audio"]
+            audio.play_sfx = Mock()
+            menu = runner.last["menu_buttons"]
+            yield runner.key(pygame.K_RIGHT)
+            self.assertEqual(d["focus"].key, "codex")
+            audio.play_sfx.assert_called_once_with("SFX_ui_select")
+            audio.play_sfx.reset_mock()
+            yield runner.key(pygame.K_RETURN)
+            self.assertEqual(d["ui_screen"], d["UI_ENDING_CODEX"])
+            audio.play_sfx.assert_called_once_with("SFX_ui_select")
+            yield runner.key(pygame.K_ESCAPE)
+            yield []
+            yield runner.click(menu["codex"])
+            self.assertEqual(d["ui_screen"], d["UI_ENDING_CODEX"])
+            d["apply_developer_preset"]("chapter3_count_start")
+            yield []
+            yield []
+            self.assertEqual(d["focus"].key, 1)
+            yield runner.key(pygame.K_RIGHT)
+            self.assertEqual(d["focus"].key, 2)
+            yield runner.key(pygame.K_RETURN)
+            self.assertEqual(d["game"].counting.queue, [86, 88])
+            d["apply_developer_preset"]("chapter3_count_start")
+            yield []
+            buttons = d["game_ui"].draw_counting_game(d["screen"], (-1, -1), d["game"].counting)
+            yield runner.click(buttons["hint"])
+            self.assertEqual(d["game"].counting.hints, 1)
+        runner.run_loop(frames)
+
+    def test_hud_location_omits_rates(self):
+        from managers.game_manager import GameManager
+        ui = self.world.f.game_ui
+        game = GameManager()
+        original = pygame.font.SysFont
+        for room in ("A", "B", "C"):
+            game.enter_space(room)
+            for seen in (False, True):
+                if seen:
+                    game.complete_event("photo_back_seen")
+                font = Mock(wraps=original("microsoftjhenghei", 15, bold=True))
+                with patch.object(pygame.font, "SysFont", return_value=font):
+                    ui.draw_space_hud(self.screen, game)
+                labels = [call.args[0] for call in font.render.call_args_list]
+                self.assertIn(ui.get_space_display_name(room), labels)
+                self.assertFalse(any("%" in s for s in labels))
+            game.reset_game()

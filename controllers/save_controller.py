@@ -171,7 +171,7 @@ class SaveController:
                     and not game.is_puzzle_solved("anchor_age_verification")
                     and not game.has_event("anchor_verified"))
         return (game.current_scene == "exploration" and game.current_space == "D1"
-                and game.has_event("chapter_2_completed") and game.has_item("d_palm")
+                and game.has_event("chapter_2_completed") and game.has_event("palm_evidence")
                 and game.collapse.remaining is not None)
 
     def _safe_choice_checkpoint(self, checkpoint):

@@ -755,9 +755,8 @@ class PuzzleController:
                 "item_id": item_id
             }
 
-        self.anchor_slots[
-            slot_id
-        ] = item_id
+        if not self.puzzle_manager.game.place_fragment(item_id, slot_id):
+            return {"status": "fragment_missing"}
 
         self.anchor_selected_fragment = None
 

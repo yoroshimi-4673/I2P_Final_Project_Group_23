@@ -49,8 +49,10 @@ class Chapter4FlowTests(unittest.TestCase):
         self.assertIsNone(self.game.current_space)
         for key in ("chapter_1_completed", "chapter_2_completed", "chapter_3_completed"):
             self.assertTrue(self.game.has_event(key))
-        self.assertTrue(self.game.has_item("photo_1"))
-        self.assertTrue(self.game.has_item("d_palm"))
+        self.assertTrue(self.game.has_discovered_item("photo_1"))
+        self.assertFalse(self.game.has_item("photo_1"))
+        self.assertTrue(self.game.has_event("palm_evidence"))
+        self.assertFalse(self.game.has_item("d_palm"))
         self.assertTrue(self.game.has_knowledge("existing_knowledge"))
         self.assertTrue(self.game.collapse.paused)
         self.assertIsNone(self.game.counting)
@@ -122,7 +124,8 @@ class Chapter4FlowTests(unittest.TestCase):
             self.assertEqual(self.game.chapter4_route, "A")
             for event in ("chapter_1_completed", "chapter_2_completed", "chapter_3_completed"):
                 self.assertTrue(self.game.has_event(event))
-            self.assertTrue(self.game.has_item("photo_1"))
+            self.assertTrue(self.game.has_discovered_item("photo_1"))
+            self.assertFalse(self.game.has_item("photo_1"))
 
     def test_memories_and_story_states_round_trip_in_temporary_slot(self):
         from controllers.save_controller import SaveController

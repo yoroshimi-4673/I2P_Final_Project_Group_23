@@ -154,9 +154,9 @@ class PlaytestRegression(unittest.TestCase):
                 with patch.object(self.ui, "draw_asset", wraps=self.ui.draw_asset) as asset, \
                         patch.object(self.ui, "draw_background_asset", wraps=self.ui.draw_background_asset) as bg:
                     self.ui.draw_memory_scene(screen, self.game, scene)
-                self.assertEqual(bg.call_args.args[1], config["background"]["asset"])
-                expected = [obj["asset"] for obj in config["objects"].values()
-                            if obj.get("asset") and not obj.get("visible_after_event")]
+                self.assertEqual(bg.call_args.args[1], config["background"].get("open_asset", config["background"]["asset"]))
+                expected = [obj["asset"] for k, obj in config["objects"].items()
+                            if k not in {"t0_pot", "t3_pot", "t7_pot", "t0_calendar", "t3_calendar", "watering_can", "t0_curtain", "t3_curtain", "t7_curtain"} and obj.get("asset") and not obj.get("visible_after_event")]
                 self.assertEqual([call.args[1] for call in asset.call_args_list[:len(expected)]], expected)
                 self.assertFalse(self.f.ui.is_open())
         self.assertFalse(self.game.story_events)

@@ -71,6 +71,8 @@ class Snapshot:
         self.side = ui.photo_side
         self.zero_side = getattr(game.zero_investigation, "photo_side", None)
         self.line = (dialogue.dialogue_id, dialogue.current_index)
+        self.page_start = dialogue.page_start
+        self.guide = len(controls) > 3 and controls[3]
         self.cue = (dialogue.get_current_line() or {}).get("cue") if not dialogue.finished else None
         self.finished = dialogue.finished
         m = game.chapter3_mechanisms
@@ -207,13 +209,21 @@ def operation(old, new, game, objects):
     if (new.mode == old.mode and new.mode and (new.page != old.page or new.side != old.side)
             or old.zero_side and new.zero_side and old.zero_side != new.zero_side):
         return "ui_book_page"
+    if new.line == old.line and new.page_start > old.page_start and new.state == DIALOGUE:
+        return "ui_dialogue_next"
     if new.line[0] == old.line[0] and new.line[1] > old.line[1] and not new.finished:
         return "ui_dialogue_next"
     if new.state == DIALOGUE and new.line[0] != old.line[0] and old.mode in (
             "circuit", "password", "dial_password"):
         # The story grants these rewards only after the success line.
         return None
-    if ((old.overlay and not new.overlay) or new.depth < old.depth or (old.mode and not new.mode and new.state == old.state)
+    if old.overlay == "settings" and new.screen == "ending_codex" and old.screen != new.screen:
+        return "ui_select"
+    if new.screen == old.screen == "codex" and old.controls[1:2] != new.controls[1:2]:
+        return "ui_book_page"
+    if ((old.guide and not new.guide) or (old.overlay and not new.overlay)
+            or (old.overlay == "save" and new.overlay == "settings")
+            or new.depth < old.depth or (old.mode and not new.mode and new.state == old.state)
             or (old.screen in ("codex", "ending_codex", "gm_skip") and new.screen != old.screen)
             or (old.controls[0] and not new.controls[0])):
         return "ui_back"
@@ -334,13 +344,20 @@ class AudioEvents:
         elif (awarded and new.reward_status == "item_found" and not new.badge
               and new.reward in new.held - old.held and cue in (None, "ui_select")):
             cue = "ui_item_get"
-        if timed and cue == "ui_select":
+        if cue == "ui_select":
+            if interactive and not timed:
+                self.select()
             return
-        if cue and (interactive or cue not in ("ui_select", "ui_back", "ui_dialogue_next")):
+        if cue and (interactive or cue not in ("ui_back", "ui_dialogue_next")):
             self.pending.append(cue)
         # Opening the valve and emptying the tank can occur in the same simulation step.
         if cue == "ch3_drain_chain" and new.empty and not old.empty:
             self.pending.append("ch3_drain_empty")
+
+    def select(self):
+        # Keyboard focus and the underlying control can report the same action.
+        if "ui_select" not in self.pending:
+            self.pending.append("ui_select")
 
     def walk(self, dt, moved):
         if not moved:
@@ -357,6 +374,10 @@ class AudioEvents:
             for owner, cue in self.round_events:
                 if owner is self.interaction.race or owner is self.interaction.basketball.match:
                     self.pending.append(cue)
+        # Prefer a specific response over generic confirmation for this input frame.
+        if "ui_select" in self.pending and any(
+                cue != "ui_select" and not cue.startswith("world_step_") for cue in self.pending):
+            self.pending.remove("ui_select")
         for cue in self.pending:
             audio.play_sfx("SFX_" + cue.removeprefix("SFX_"))
         self.round_events.clear()

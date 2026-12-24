@@ -356,6 +356,7 @@ class StoryManager:
     def start_chapter2(self):
         """進入第二章白色通道並播放Scene 09開場。"""
 
+        self.game.prepare_inventory(2)
         self.game.chapter = max(
             self.game.chapter,
             2
@@ -783,14 +784,15 @@ class StoryManager:
         return True
 
     def start_scene_15(self):
+        self.game.prepare_inventory(3)
         self.game.current_space = None
         self.game.current_scene = "scene_15"
         self.game.collapse.start(37, paused=True)
         self.start_dialogue("scene_15", after_action="start_scene_16")
 
     def start_scene_16(self):
-        # 掌心證據可查看，不提前發放把手
-        self.game.add_item("d_palm")
+        self.game.prepare_inventory(3)
+        self.game.complete_event("palm_evidence")
         self.game.collapse.start(36, paused=True)
         self.game.current_space = "D1"
         self.game.current_scene = "scene_16"

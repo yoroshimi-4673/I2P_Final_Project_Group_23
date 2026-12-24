@@ -160,7 +160,8 @@ class TimeTests(TestCase):
                     original = path.read_bytes()
                     self.assertTrue(saves.load_game(restored, 1))
                     self.assertEqual(path.read_bytes(), original)
-                    self.assertEqual(restored.inventory, raw["inventory"])
+                    self.assertEqual(restored.inventory, raw["inventory"] if chapter == 2 else [])
+                    self.assertTrue(set(raw["inventory"]).issubset(restored.discovered_items))
                     self.assertEqual(restored.chapter, chapter)
                     self.assertEqual(restored.current_scene, raw["current_scene"])
                     state = restored.chapter2_time
