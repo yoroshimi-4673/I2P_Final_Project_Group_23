@@ -101,7 +101,7 @@ class CodexUI:
 
 
     def _visible_items(self, game, chapter):
-        items = chapter.get("items", [])
+        items = [item for item in chapter.get("items", []) if item != "d_palm"]
         if getattr(game, "demo_mode", False):
             return [key for key in items if not self.objects.get(key, {}).get("easter_egg")]
         return items
@@ -434,20 +434,13 @@ class CodexUI:
             - 65
         )
 
-        card_width = 95
-
         card_height = 110
 
         padding = 18
 
-        columns = max(
-            1,
-            content_width
-            // (
-                card_width
-                + padding
-            )
-        )
+        card_width = max(72, (content_width - padding * 4) // 5)
+
+        columns = 5
 
 
         # ----------------------------------------------------

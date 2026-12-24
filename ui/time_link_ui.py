@@ -52,7 +52,6 @@ class TimeLinkUI:
         if receiving:
             asset, anchor = PROJECTIONS["future"][3:]
         pygame.draw.rect(screen, (31, 36, 45), area)
-        ui.draw_shared_ui_asset(screen, "frames.console", area)
         image = ui.load_image(asset)
         bounds = area.inflate(-24, -24)
         fitted = ui.get_fitted_image_rect(image, bounds) if image is not None else bounds

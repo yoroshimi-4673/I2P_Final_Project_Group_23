@@ -193,7 +193,7 @@ class InteractionUI:
         calendar = self.current_object_id in ("t3_calendar", "t0_calendar", "t7_calendar")
         modal = self.draw_modal_base(
             screen, width=760 if calendar else 600, height=560 if calendar else 500,
-            show_panel=not calendar,
+            show_panel=not calendar and self.current_object_id != "t7_letter",
         )
         image_rect = pygame.Rect(modal.x + 60, modal.y + 40, modal.width - 120, modal.height - 120)
         if calendar:
@@ -783,9 +783,7 @@ class InteractionUI:
     ):
         """繪製Container Popup。"""
 
-        modal = self.draw_modal_base(
-            screen
-        )
+        modal = self.draw_modal_base(screen, show_panel=self.current_object_id != "t7_letter")
 
         title = self.game_ui.font_large.render(
             self.result["name"],
@@ -960,7 +958,7 @@ class InteractionUI:
         palm = item == "d_palm"
         owned = self.game.has_item(item)
         root = "assets/素材庫/第三章/UI/"
-        modal = self.draw_modal_base(screen, width=540, height=350)
+        modal = self.draw_modal_base(screen, width=540, height=350, show_panel=palm)
         if not owned:
             self.draw_multiline_text(screen, "缺少必要證據，請讀取備有該道具的進度。",
                                      modal.x + 25, modal.y + 30, modal.width - 50)
@@ -973,13 +971,17 @@ class InteractionUI:
         else:
             asset_key = "ui_asset" if self.photo_side == "front" else "ui_back_asset"
             self.game_ui.draw_item_asset(screen, item, modal.inflate(-48, -86).move(0, -24), asset_key=asset_key)
-        area = pygame.Rect(modal.right - 205, modal.bottom - 64, 180, 48)
+        area = pygame.Rect(modal.x + 25 if palm else modal.right - 195, modal.bottom - 64, 170, 48)
         label = "給他看掌心" if palm else "給他看照片"
-        path = root + f"獨立元件/chapter-evidence_{label}.png"
-        art = self.game_ui.load_image(path)
-        if art is not None:
-            present = self.game_ui.get_fitted_image_rect(art, area)
-            self.game_ui.draw_asset(screen, path, present)
+        if palm:
+            path = root + f"獨立元件/chapter-evidence_{label}.png"
+            art = self.game_ui.load_image(path)
+            if art is not None:
+                present = self.game_ui.get_fitted_image_rect(art, area)
+                self.game_ui.draw_asset(screen, path, present)
+            else:
+                present = area
+                self.game_ui.draw_button(screen, label, present, present.collidepoint(mouse_pos))
         else:
             present = area
             self.game_ui.draw_button(screen, label, present, present.collidepoint(mouse_pos))
@@ -1324,7 +1326,7 @@ class InteractionUI:
                     rect.bottom + self.game_ui.scale_y(screen, 25))))
 
 
-    def draw_chapter2_terminal_art(self, screen):
+    def draw_chapter2_terminal_art(self, screen, *, full=False):
         """Draw the corridor terminal and return its image bounds."""
         asset = self.objects.get("ch2_terminal", {}).get("terminal_ui_asset")
         image = self.game_ui.load_image(asset) if asset else None
@@ -1335,6 +1337,10 @@ class InteractionUI:
         screen.blit(overlay, (0, 0))
         area = screen.get_rect().inflate(-16, -16)
         origin_bounds = self.game_ui.get_fitted_image_rect(image, area)
+        if full:
+            self._terminal_art_origin_bounds = origin_bounds
+            self.game_ui.draw_asset(screen, asset, origin_bounds)
+            return origin_bounds
         bounds = origin_bounds.move(0, -max(1, round(screen.get_height() * 0.04)))
         bounds.top = max(6, bounds.top)
         self._terminal_art_origin_bounds = origin_bounds
@@ -1444,10 +1450,9 @@ class InteractionUI:
             rect = self.terminal_art_rect(bounds, 260 + index * 350, 802, 260, 65)
             self.game_ui.draw_button(screen, label, rect, rect.collidepoint(mouse_pos))
             buttons[key] = rect
-        footer = self.draw_terminal_footer(screen, bounds)
-        area = pygame.Rect(footer.left + self.game_ui.scale_x(screen, 18),
-                           footer.bottom - self.game_ui.scale_y(screen, 26),
-                           footer.width - self.game_ui.scale_x(screen, 36),
+        area = pygame.Rect(bounds.left + self.game_ui.scale_x(screen, 18),
+                           bounds.bottom - self.game_ui.scale_y(screen, 42),
+                           bounds.width - self.game_ui.scale_x(screen, 36),
                            self.game_ui.scale_y(screen, 20))
         self.draw_multiline_text(screen, (self.result or {}).get("message", ""),
                                  area.x, area.y, area.width, font=self.game_ui.font_small)
@@ -1560,7 +1565,7 @@ class InteractionUI:
             self.game_ui.draw_button(screen, "確定", rect, rect.collidepoint(mouse_pos))
             return {"ack_failure": rect}
         if self.puzzle_controller.current_puzzle_id == "anchor_age_verification":
-            bounds = self.draw_chapter2_terminal_art(screen)
+            bounds = self.draw_chapter2_terminal_art(screen, full=True)
             if bounds is not None:
                 buttons = self.draw_terminal_age_fields(screen, mouse_pos, bounds)
                 return buttons

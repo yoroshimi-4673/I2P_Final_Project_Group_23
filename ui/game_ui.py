@@ -1604,7 +1604,7 @@ class GameUI:
         if room in ("A", "B", "C"):
             if room == "A":
                 if not game.has_item("fragment_1") and not game.has_discovered_item("fragment_1"):
-                    return "調查病床和枕頭，從枕頭下找出金屬碎片。"
+                    return "調查病床和枕頭。"
                 if not game.has_item("fragment_2") and not game.has_discovered_item("fragment_2"):
                     return "穿過衣櫃裂隙到空間 B，搜索工作檯抽屜。"
                 return "穿過地板裂隙到空間 C，依碎片線索輸入出口門密碼。"
@@ -1665,7 +1665,7 @@ class GameUI:
                 return "回到 T+7，用拓印紙和鉛筆拓印斷床床板上的刻痕。"
 
             if not game.has_event("t3_capsule_opened"):
-                return ("調查床邊的時間膠囊，輸入紙條上的密碼。"
+                return ("根據女兒敘述，解開時膠囊。"
                         if room == "T3" else "進入 T-3 過去病房，打開床邊的時間膠囊。")
 
             if not game.t7_fragment_was_acquired():
@@ -2503,7 +2503,8 @@ class GameUI:
 
     def get_hotbar_max_offset(self, game):
         visible_slots = self.ui_layout["hotbar"].get("visible_slots", 5)
-        return max(0, len(game.inventory) - visible_slots)
+        visible_inventory = [item_id for item_id in game.inventory if item_id != "d_palm"]
+        return max(0, len(visible_inventory) - visible_slots)
 
     def get_visible_inventory(
         self,
@@ -2512,9 +2513,7 @@ class GameUI:
     ):
         """取得目前Hotbar應顯示的物品。"""
 
-        inventory_display = list(
-            reversed(game.inventory)
-        )
+        inventory_display = [item_id for item_id in reversed(game.inventory) if item_id != "d_palm"]
 
         visible_slots = self.ui_layout[
             "hotbar"
@@ -2618,15 +2617,15 @@ class GameUI:
                 text_color=(215, 248, 232),
             )
 
-        total = len(game.inventory)
+        total = len([item_id for item_id in game.inventory if item_id != "d_palm"])
         offset = max(0, min(hotbar_offset, self.get_hotbar_max_offset(game)))
         arrows = {"left": None, "right": None}
         if total > visible_slots:
             # 呈現頁面範圍與可用的翻頁方向
             row_y = inspect_rect.bottom + 5
             for key, label, x, enabled in (
-                ("left", "◀", start_x, offset > 0),
-                ("right", "▶", start_x + inner_w - 31, offset + len(visible_inventory) < total),
+                ("left", "<", start_x, offset > 0),
+                ("right", ">", start_x + inner_w - 31, offset + len(visible_inventory) < total),
             ):
                 rect = pygame.Rect(x, row_y, 31, arrow_height)
                 self.draw_button(screen, label, rect, rect.collidepoint(mouse_pos), enabled=enabled)
