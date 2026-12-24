@@ -71,8 +71,14 @@ class EchoStory:
                     {"enter": "走進回聲門"}, None)
         if target in DESTINATIONS:
             rift = target.startswith("e3_")
+            if rift:
+                action_label = "穿過裂隙"
+            elif target.startswith("e2_exit_"):
+                action_label = "走出門"
+            else:
+                action_label = "走進門"
             return ("裂隙彼端傳來另一個房間的回聲。" if rift else "這扇門與偏移白廊的 03:46 相連。",
-                    {"travel": "穿過裂隙" if rift else "走進門"}, None)
+                    {"travel": action_label}, None)
         state = self.game.echo_branch
         required = REQUIRED[target]
         options, digits = {}, None

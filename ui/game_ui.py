@@ -7,7 +7,8 @@ from mechanisms.chapter3.counting_game import HINTS, START
 from mechanisms.chapter4.memory_doors import MEMORIES
 from story.chapter4_story import RUN_PENDING
 from mechanisms.chapter4.day_cycle import ACTIVITIES, WARD, ward_target_available
-from mechanisms.chapter4.lab_investigation import CROSSROADS, LAB_SPACE, PALM, lab_target_available
+from mechanisms.chapter4.lab_investigation import CROSSROADS, INVESTIGATIONS, LAB_SPACE, PALM, lab_target_available
+from mechanisms.chapter4.zero_investigation import ZERO_SPACE
 from ui.time_link_ui import TimeLinkUI
 from ui.choice_renderer import draw_story_choices
 from ui.frame_renderer import FrameRenderer
@@ -15,7 +16,7 @@ from ui.story_dialogue_box import StoryDialogueBox
 from ui.terminal_panel import TerminalPanel
 from managers.ending_manager import ENDINGS
 
-from mechanisms.chapter3.chapter3_mechanisms import OBJECT_ROOMS, ROOMS, TANK_HINT
+from mechanisms.chapter3.chapter3_mechanisms import OBJECT_ROOMS, ROOMS
 
 from controllers.developer_controller import DEV_PRESETS
 from controllers.frame_sequence import BRIDGE_BACKGROUND
@@ -1597,89 +1598,246 @@ class GameUI:
         return self._get_space_hud_metadata(space_id)["name"]
 
     def get_space_objective_text(self, game):
-        """回傳右側面板「目前目標」的劇情探索指引。"""
+        """Return the next concrete action for the current story state."""
         room = game.current_space
+
+        if room in ("A", "B", "C"):
+            if room == "A":
+                if not game.has_item("fragment_1") and not game.has_discovered_item("fragment_1"):
+                    return "調查病床和枕頭，從枕頭下找出金屬碎片。"
+                if not game.has_item("fragment_2") and not game.has_discovered_item("fragment_2"):
+                    return "穿過衣櫃裂隙到空間 B，搜索工作檯抽屜。"
+                return "穿過地板裂隙到空間 C，依碎片線索輸入出口門密碼。"
+            if room == "B":
+                if not game.has_item("fragment_2") and not game.has_discovered_item("fragment_2"):
+                    return "搜索工作檯下方的抽屜，取得破碎紙條。"
+                if not game.has_item("fragment_1") and not game.has_discovered_item("fragment_1"):
+                    return "穿過地板裂隙回空間 A，搜索枕頭下方。"
+                return "穿過通風管裂隙到空間 C，依碎片線索輸入出口門密碼。"
+            if not game.has_event("chapter1_password_solved"):
+                missing = [item for item in ("fragment_1", "fragment_2")
+                           if not game.has_item(item) and not game.has_discovered_item(item)]
+                if missing:
+                    return "先回到 " + ("空間 A 的枕頭下方。" if missing[0] == "fragment_1"
+                                      else "空間 B 的工作檯抽屜。")
+                return "根據碎片與照片線索，輸入出口門的六位數密碼。"
+            return "出口門已開啟，前往門後的空間。"
+
         if room == "CH2_RETRO":
-            return ("訊號已接通。去看看右上方的訊號門。" if game.has_event("retro_pixel_found")
-                    else "探索像素房。")
+            return ("調查像素房右上角的訊號門，進入隱藏房間。"
+                    if game.has_event("retro_pixel_found")
+                    else "查看訊號檢查器指出的位置，找回缺失的像素。")
         if room == "CH2_RETRO_CREDITS":
-            return "從返回門回到像素房。"
-        if room == "E2_HALL":
-            return ("把第六頁的校準紀錄交給錨點終端。" if game.has_item("echo_reading") else
-                    "找出過去留下的痕跡，再查看現在和未來。")
-        if room == "E3_WARD" and game.has_event("echo_flow_ward"):
-            return "呼吸器亮了。聽完倒數再去白門。"
-        if room == "E4_LAB" and game.has_item("echo_last_page"):
-            return "帶著第六頁，走進右側的白門。"
-        if room == LAB_SPACE and game.current_scene == CROSSROADS:
-            return ("前往主控制台。" if game.echo_branch and game.echo_branch.completed
-                    else "前往主控制台，或調查右側回聲門。")
-        if room == LAB_SPACE and game.lab_investigation:
-            return ("將掌心的 7 貼上讀取區。" if lab_target_available(game, "c_palm") else
-                    "調查實驗紀錄、樣本匣與主控制台。")
-        if room == WARD and game.day_cycle:
-            day = game.day_cycle
-            return "今天要做的事：" + self.objects[ACTIVITIES[day.activity]]["name"]
+            return "走到左側返回門，回到像素房。"
+
+        if room in ("CH2_CORRIDOR", "T0", "T7", "T3") and hasattr(game, "chapter2_time"):
+            t = game.chapter2_time
+            if game.anchor_verification_complete():
+                return "走到白色走廊的 D 門並進入。"
+            if game.ready_for_anchor():
+                return "走到白色走廊中央的錨點終端，放入過去、現在和未來三枚碎片。"
+
+            if not game.has_event("t0_completed"):
+                if room == "T0":
+                    if not game.is_puzzle_solved("t0_diary_restore"):
+                        return "透過枕頭、窗台、床頭抽屜及門框上的線索，取得日記中殘缺的頁面。"
+                    if not game.is_puzzle_solved("t0_child_safe"):
+                        return "根據陪伴日記提供的線索，輸入兒童保險箱的兩位數密碼。"
+                    return "查看床邊抽屜，找出日記缺少的頁面。"
+                return "進入 T+0 現在病房，整理書桌上的陪伴日記。"
+
+            # 白色走廊也沿用目前謎題階段的目標，不用終端介紹覆蓋下一步指引。
+            if not game.has_event("t7_circuit_completed"):
+                return ("依照牆上的電路圖接通 T+7 病房電路。"
+                        if room == "T7" else "進入 T+7 未來病房，修好牆上的電路。")
+
+            if not game.is_puzzle_solved("t7_desk_drawer"):
+                return ("查看書桌抽屜的密碼提示，打開抽屜取得拓印紙。"
+                        if room == "T7" else "回到 T+7，查看書桌抽屜並取得拓印紙。")
+
+            if not game.has_knowledge("number_0347"):
+                if room == "T7":
+                    if not game.has_item("rubbing_paper"):
+                        return "從書桌抽屜取出拓印紙，再用鉛筆拓印斷床床板上的刻痕。"
+                    if not game.has_item("pencil"):
+                        return "回到 T+0，從床頭抽屜取得鉛筆。"
+                    return "把拓印紙覆在斷床床板刻痕上，再用鉛筆拓印。"
+                return "回到 T+7，用拓印紙和鉛筆拓印斷床床板上的刻痕。"
+
+            if not game.has_event("t3_capsule_opened"):
+                return ("調查床邊的時間膠囊，輸入紙條上的密碼。"
+                        if room == "T3" else "進入 T-3 過去病房，打開床邊的時間膠囊。")
+
+            if not game.t7_fragment_was_acquired():
+                if not game.has_item("seed_bag") and not t.planted:
+                    return ("病床附近似乎留著和盆栽有關的東西。"
+                            if room == "T3" else "回到 T-3，留意病床附近和盆栽有關的線索。")
+                if not t.planted:
+                    return ("盆栽裡的土看起來需要一些照料。"
+                            if room == "T3" else "回到 T-3，看看盆栽的土還缺少什麼。")
+                if not t.bud_ready:
+                    return ("窗邊的光線或許會影響盆栽的變化。"
+                            if room == "T3" else "回到 T-3，觀察窗邊光線和盆栽的變化。")
+                if not t.watered_t0:
+                    return ("T+0 的盆栽狀態和先前不同，留意它對環境的反應。"
+                            if room == "T0" else "回到 T+0，觀察盆栽狀態和病房環境。")
+                if t.curtains["T0"]:
+                    return ("花苞似乎需要不同的光線條件。"
+                            if room == "T0" else "回到 T+0，留意花苞與窗邊光線的變化。")
+                return ("查看 T+7 矮櫃上的花，取得未來碎片。"
+                        if room == "T7" else "回到 T+7，查看矮櫃上的花並取得未來碎片。")
+
+            if not game.has_event("t3_0347_carved"):
+                if not game.has_item("t3_knife"):
+                    return ("床板上的刻痕或許能留下新的記號。"
+                            if room == "T3" else "回到 T-3，想想如何把線索留在床板上。")
+                return ("拓印上的記號或許能轉移到床板上。"
+                        if room == "T3" else "回到 T-3，試著把拓印上的記號留在床板上。")
+
+            return "回到白色走廊，將三枚時間碎片放入中央錨點終端。"
+
         mechanisms = getattr(game, "chapter3_mechanisms", None)
         if room in ROOMS and mechanisms is not None:
             if game.has_event("d_white_door_opened"):
-                return "白門已開啟。"
+                return "走進已開啟的白門，前往前室。"
             if mechanisms.powered:
-                return ("呼吸器亮了。看清螢幕上的數字，再去 D3。" if room == "D1"
-                        else "電力已經接通。從 D3 的白色門前往前室。")
-            if room == "D1" and game.has_item("d_handle"):
-                return "檢查帶回來的把手能不能裝在洗手台上。"
-            if room == "D2" and mechanisms.can_take_handle(game):
-                return "水位下降了。再看看水槽底。"
-            if (room == "D2" and game.has_event("d_tank_hint") and not mechanisms.tank_drained
-                    and not game.has_event("d_handle_acquired")):
-                return TANK_HINT
-            if room == "D3" and game.has_item("d_handle") and mechanisms.drain_open:
-                return "把手已經找到了。確認排水輪的位置，以免水全流走。"
-        if room in ("T3", "T0", "T7", "CH2_CORRIDOR") and hasattr(game, "chapter2_time"):
-            t = game.chapter2_time
-            if game.anchor_verification_complete():
-                return "回到白色走廊，進入 D 門。"
-            if game.ready_for_anchor():
-                return "回到白色走廊，把三枚碎片放入終端機。"
-            if game.has_event("t3_capsule_opened"):
-                if not game.has_event("t3_0347_carved"):
-                    return "在過去的床板刻下拓印的數字。"
-                if not game.t7_fragment_was_acquired():
-                    if not game.has_item("watering_can") and not t.watered_t0:
-                        return "到 T-3 病床右側拾取澆水壺。"
-                    if not t.bud_ready:
-                        if not t.curtains["T3"]:
-                            return "到 T-3 拉開窗簾，讓陽光照進來。"
-                        return "到 T-3 為種子澆水。" if t.planted else "到 T-3 種下種子並澆水。"
-                    if not t.watered_t0:
-                        if not t.curtains["T0"]:
-                            return "到 T+0 拉開窗簾，為花苞澆水。"
-                        return "到 T+0 先澆水，再拉上窗簾。"
-                    if t.curtains["T0"]:
-                        return "到 T+0 拉上窗簾，為花苞遮蔭。"
-                    return "調查 T+7 矮櫃上的花。"
-            if room == "T7" and game.has_event("t7_circuit_completed"):
-                if not game.is_puzzle_solved("t7_desk_drawer"):
-                    return "調查書桌抽屜，尋找拓印紙。"
-                if not game.t7_rubbing_is_complete():
-                    return "用鉛筆和拓印紙調查斷床的刻痕。"
-        objective = self._get_space_hud_metadata(room).get("objective")
-        if objective:
-            return objective
-        if room == "T7" and game.has_event("t7_circuit_completed"):
-            return ("返回白色走廊。" if game.is_time_door_unlocked("T3")
-                    else "調查病房裡留下的線索。")  # 提示進度但不揭露解謎答案
-        default_objectives = {
-            "A": "調查病床周圍，尋找空間異變的線索。",
-            "B": "搜索工作檯與周邊環境，收集殘留線索。",
-            "C": "確認三個空間的數字線索，解開出口門密碼。",
-            "CH2_CORRIDOR": "調查時間終端機，確認三個時間的通行條件。",
-            "T0": "調查床邊、書桌和窗台，找出病房留下的線索。",
-            "T7": "接通電路，恢復病房的照明。",
-            "T3": "聽聽黎念說過的話，找出她要找的盒子。"
-        }
-        return default_objectives.get(game.current_space, "探索周圍環境，尋找離開的線索。")
+                return ("在 D1 查看呼吸器螢幕上的數字，再前往 D3。"
+                        if room == "D1" else "前往 D3，操作白門旁已通電的控制面板。")
+            handle_ready = game.has_item("d_handle") or game.has_event("d_handle_acquired")
+            if not handle_ready and not game.has_event("d_handle_installed"):
+                if room == "D2" and mechanisms.can_take_handle(game):
+                    return "水槽底露出一件金屬物件，查看它是否能修復 D1 的水龍頭。"
+                if room == "D2" and mechanisms.drain_open:
+                    return "水位退去後，回到 D2 水槽底查看露出的物件。"
+                if room == "D3":
+                    return "查看 D3 排水輪和通往 D2 的鐵鏈，想想它會怎樣改變水位。"
+                return "查看 D1 缺少把手的水龍頭，再沿管線觀察 D2 水槽和 D3 排水輪。"
+            if not game.has_event("d_handle_installed"):
+                return ("把金屬把手裝上 D1 洗手台，再打開水龍頭。"
+                        if room == "D1" else "帶著金屬把手回 D1，裝上洗手台。")
+            if mechanisms.drain_open:
+                return ("到 D3 關閉排水輪，讓水流推動 D2 水車。"
+                        if room == "D3" else "到 D3 關閉排水輪，再檢查 D1 呼吸器是否通電。")
+            if not mechanisms.tap_open:
+                return ("打開 D1 水龍頭，讓水流經 D2 水車發電。"
+                        if room == "D1" else "到 D1 打開水龍頭，讓水流經 D2 水車發電。")
+            return "查看 D1 呼吸器螢幕，記下數字後到 D3 開啟白門。"
+
+        route = getattr(game, "chapter4_route", None)
+        if route == "A":
+            doors, run = game.memory_doors, game.parkour
+            if doors and not doors.link_completed:
+                if doors.viewed_memories != set(MEMORIES):
+                    next_memory = next(key for key in MEMORIES if key not in doors.viewed_memories)
+                    label = {"T-3": "過去", "T+0": "現在", "T+7": "未來"}[next_memory]
+                    return f"走到牆上的「{label}」記憶門，觀看這段記憶。"
+                return "查看三段記憶之後亮起的連結物件，接通時間線。"
+            if run and not run.finished:
+                section = run.section + 1
+                return f"穿過第 {section} 段回憶跑酷，抵達終點後進入下一段。"
+            if game.lab_investigation:
+                return ("查看主控制台，將掌心的 7 貼上讀取區。"
+                        if lab_target_available(game, "c_palm")
+                        else "調查實驗紀錄、樣本匣，再查看主控制台。")
+
+        if route == "B" and game.day_cycle:
+            day = game.day_cycle
+            if day.white_door:
+                return "走進白色走廊的門，完成病房這一天。"
+            if day.loop == 0 and day.activity < len(ACTIVITIES):
+                activity_names = {
+                    "b_book": "讀完彩色繪本",
+                    "b_meal": "把餐車推到床邊並送上餐盤",
+                    "b_draw": "陪黎念畫畫",
+                    "b_diary": "讀完陪伴日記，結束今天"
+                }
+                return "到床邊" + activity_names[ACTIVITIES[day.activity]] + "。"
+            if not day.verified:
+                if day.mark_tool is None:
+                    return "在白板選蠟筆留下紙痕，或選木頭留下刻痕，再按下等待隔天。"
+                return "按下等待隔天，確認昨天留下的痕跡有沒有保留下來。"
+            if not day.linked:
+                return "查看白板上的蠟筆、木頭痕跡，完成時間連動。"
+            if not day.complete:
+                return "白板上的幾種痕跡似乎和每天的活動有關，試著找出它們的排列規律。"
+            return "沿走廊走到白門，前往結局場景。"
+
+        if route == "C":
+            lab = game.lab_investigation
+            if room == LAB_SPACE and game.current_scene == CROSSROADS:
+                return ("前往主控制台，繼續原實驗。"
+                        if game.echo_branch and game.echo_branch.completed
+                        else "查看主控制台，或進入右側回聲門。")
+            if room == LAB_SPACE and lab:
+                missing = [key for key in INVESTIGATIONS if key not in lab.seen]
+                if missing:
+                    names = {"c_notes": "實驗紀錄", "c_samples": "樣本匣", "c_terminal": "主控制台"}
+                    return f"查看{names[missing[0]]}，完成三項實驗室調查。"
+                if not lab.palm_read:
+                    return "把掌心的 7 貼上主控制台讀取區。"
+                if game.time_link and not game.time_link.queued:
+                    action = game.time_link.available_action()
+                    labels = {"carve": "在過去頁刻下 7", "rub": "在現在頁拓印 7", "reply": "在未來頁回覆訊號"}
+                    return "在時間連結介面" + labels.get(action, "完成三個時間頁面的連動") + "。"
+                if game.timing_calibration and not game.timing_calibration.confirmed:
+                    return "依照收到的回聲校準第八拍，讓兩座控制台同時確認。"
+                if game.timing_calibration and game.timing_calibration.confirmed and not game.timing_calibration.transferred:
+                    return "在藍色控制台送出測試，確認後傳送樣本與實驗資料。"
+                if game.time_link and game.time_link.received:
+                    return "在交叉路口查看回信，再選擇下一段座標路線。"
+                if game.world_coordinates:
+                    if not game.world_coordinates.intro_completed:
+                        return "走到座標輸入器，查看三位座標的操作說明。"
+                    if not game.world_coordinates.submitted_coordinate:
+                        return "調整三位座標並提交。"
+        if room == ZERO_SPACE and game.zero_investigation and not game.zero_investigation.door_opened:
+            zero = game.zero_investigation
+            if zero.photo_phase != "complete":
+                return "調查房間照片並翻到背面，等照片記憶播放完成。"
+            missing = [key for key in ("d_clock", "d_mirror", "d_diary") if key not in zero.seen]
+            if missing:
+                names = {"d_clock": "時鐘", "d_mirror": "鏡子", "d_diary": "日記"}
+                return f"調查{names[missing[0]]}，找齊房間裡的三件線索。"
+            return "調查房門，離開零號房間。"
+
+        if room == "E2_HALL":
+            return ("把第六頁的校準紀錄交給錨點終端。"
+                    if game.has_item("echo_reading") else "依序進入過去、現在和未來三扇門，找齊刻痕、拓印和校準紀錄。")
+        if room in ("E2_PAST", "E2_NOW", "E2_FUTURE", "E3_WARD", "E3_MACHINE", "E3_HALL", "E4_LAB"):
+            branch = game.echo_branch
+            if branch:
+                if room == "E2_PAST":
+                    return "門框缺角和房間裡的彩帶，似乎藏著可以互相對照的形狀。"
+                if room == "E2_NOW":
+                    return ("現在房間的門框刻痕值得留下來比對。" if branch.progress >= 1
+                            else "先回偏移白廊，留意過去房間門框上的痕跡。")
+                if room == "E2_FUTURE":
+                    return ("日記裡也許還藏著一段尚未發現的紀錄。" if branch.progress >= 2
+                            else "先找出過去與現在兩個房間留下的對照線索。")
+                if room == "E3_MACHINE":
+                    return "機房的分流閥和病房設備之間，似乎有管線相連。"
+                if room == "E3_WARD":
+                    return ("呼吸器的錄音裡，似乎藏著一段數字線索。"
+                            if branch.progress >= 5 else "先留意機房裡的管線與病房設備之間的關聯。")
+                if room == "E3_HALL":
+                    return ("白門讀數器或許能讀取病房留下的線索。"
+                            if branch.progress >= 6 else "先找出病房設備留下了什麼訊息。")
+                if room == "E4_LAB":
+                    return ("控制台似乎還有一份紀錄尚未取回。" if branch.progress >= 8
+                            else "先弄清白門讀數器需要讀取哪一項線索。")
+
+        if room == "CH2_CORRIDOR":
+            if not game.has_event("ch2_terminal_rules_seen"):
+                return "查看白色走廊中央的時間終端，閱讀三扇時間門的通行條件。"
+            return "選擇已解鎖的時間門，前往對應病房。"
+        if room == "T0":
+            return "查看書桌上的陪伴日記，整理散落的頁面。"
+        if room == "T7":
+            return "查看牆上的電路圖，接通未來病房的電路。"
+        if room == "T3":
+            return "查看床邊時間膠囊，找出打開它的方法。"
+        return (self._get_space_hud_metadata(room).get("objective")
+                or "查看畫面中可互動的物件，尋找下一個線索。")
 
     def get_current_tutorial_text(self, game):
         """依序回傳五階段新手教學提示；全部完成或切換至下個空間則回傳 None。"""
@@ -3174,17 +3332,25 @@ class GameUI:
                 pygame.draw.rect(screen, fill, card_rect, border_radius=3)
                 pygame.draw.rect(screen, border, card_rect, width=1, border_radius=3)
 
-                left_icon_rect = pygame.Rect(card_rect.x + 18, card_rect.centery - 18, 36, 36)
-                text_x = left_icon_rect.right + 18
+                thumbnail_rect = pygame.Rect(
+                    card_rect.x + 12,
+                    card_rect.centery - min(26, card_rect.height // 3),
+                    min(96, max(68, card_rect.width // 5)),
+                    min(52, card_rect.height - 20),
+                )
+                text_x = thumbnail_rect.right + 14
 
                 buttons[item["id"]] = card_rect
-                pygame.draw.rect(screen, (30, 52, 50), left_icon_rect, border_radius=4)
-                pygame.draw.rect(screen, (95, 155, 145), left_icon_rect, width=1, border_radius=4)
-                if item["id"] == "bad_end_01" and (art := self.load_image(ENDINGS[item["id"]]["art"])):
-                    door = art.subsurface((403, 24, 72, 72))
-                    screen.blit(pygame.transform.smoothscale(door, left_icon_rect.size), left_icon_rect)
+                pygame.draw.rect(screen, (10, 18, 19), thumbnail_rect, border_radius=3)
+                art = self.load_image(ENDINGS[item["id"]].get("art"))
+                if art is not None and art.get_width() > 0 and art.get_height() > 0:
+                    crop = thumbnail_rect.fit(art.get_rect())
+                    crop.center = art.get_rect().center
+                    preview = pygame.transform.smoothscale(art.subsurface(crop), thumbnail_rect.size)
+                    screen.blit(preview, thumbnail_rect)
                 else:
-                    self._draw_menu_icon(screen, "codex", left_icon_rect, (165, 245, 205))
+                    self._draw_menu_icon(screen, "codex", thumbnail_rect, (165, 245, 205))
+                pygame.draw.rect(screen, (95, 155, 145), thumbnail_rect, width=1, border_radius=3)
 
                 t_surf = pygame.font.SysFont("microsoftjhenghei", 18, bold=True).render(
                     item["title"], True, (242, 248, 246)

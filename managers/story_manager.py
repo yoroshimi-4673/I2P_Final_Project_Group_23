@@ -386,11 +386,26 @@ class StoryManager:
             self.dialogue_after_action = None
 
     def inspect_chapter2_terminal(self):
-        """播放白色通道終端機規則說明。"""
-
+        """播放符合目前解鎖狀態的白色通道終端說明。"""
+        doors = (("T0", "T+0"), ("T7", "T+7"), ("T3", "T-3"))
+        unlocked = [label for space, label in doors if self.game.is_time_door_unlocked(space)]
+        locked = [label for space, label in doors if not self.game.is_time_door_unlocked(space)]
+        lines = [dict(line) for line in self.dialogues.get("scene_09_terminal", [])]
+        available_text = "目前可進入：" + ("、".join(unlocked) if unlocked else "沒有已解鎖的門") + "。"
+        summary_text = (("、".join(unlocked) + " 已開啟。") if unlocked else "三扇時間門目前都未開啟。")
+        if locked:
+            summary_text += "尚未解鎖：" + "、".join(locked) + "。"
+        if unlocked:
+            summary_text += "先進入已開啟的時間門，依房內線索解鎖後續時間。"
+        for line in lines:
+            if line.get("speaker") == "終端機" and line.get("text", "").startswith("目前可進入："):
+                line["text"] = available_text
+            elif line.get("speaker") == "黎琛" and "其他兩扇" in line.get("text", ""):
+                line["text"] = summary_text
         self.start_dialogue(
             "scene_09_terminal",
-            after_action="open_anchor_terminal"
+            after_action="open_anchor_terminal",
+            lines=lines
         )
 
     def is_time_door_unlocked(
@@ -592,7 +607,9 @@ class StoryManager:
         if object_id not in ("t3_bed", "t3_desk", "t3_wardrobe"):
             return False
         self.game.complete_event(object_id + "_searched")
-        self.start_dialogue("scene_12_wrong_search", after_action="return_to_space")
+        if not self.game.has_event("scene_12_wrong_search_seen"):
+            self.game.complete_event("scene_12_wrong_search_seen")
+            self.start_dialogue("scene_12_wrong_search", after_action="return_to_space")
         return True
 
 

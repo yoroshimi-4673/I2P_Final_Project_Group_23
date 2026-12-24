@@ -100,8 +100,13 @@ class StoryDialogueBox:
             portrait_rect = pygame.Rect(left, box.centery - length // 2, length, length)
             left = portrait_rect.right + px(self.config["portrait_gap"])
         footer = pygame.Rect(left, box.bottom - px(48), max(1, box.right - px(19) - left), px(25))
-        top = box.top + px(17)
-        body_top = top + (name_font.get_height() + px(2) if name else 0)
+        top = box.top + px(25)
+        if name:
+            body_top = top + name_font.get_height() + px(2)
+        elif mode == "normal":
+            body_top = top + px(12)
+        else:
+            body_top = top
         body_width = footer.width
 
         base_body_size = px(self.config["body_font_size"])

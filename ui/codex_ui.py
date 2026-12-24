@@ -988,28 +988,15 @@ class CodexUI:
         )
 
 
-        pygame.draw.rect(
+        if not self.game_ui.draw_console_frame(
             screen,
-            (
-                42,
-                45,
-                58
-            ),
             modal,
-            border_radius=12
-        )
-
-        pygame.draw.rect(
-            screen,
-            (
-                210,
-                210,
-                225
-            ),
-            modal,
-            width=2,
-            border_radius=12
-        )
+            asset_path="assets/素材庫/UI/UI框/圖鑑框.png",
+            corner_ratio=0.24,
+            max_border=24,
+        ):
+            pygame.draw.rect(screen, (42, 45, 58), modal, border_radius=12)
+            pygame.draw.rect(screen, (210, 210, 225), modal, width=2, border_radius=12)
 
 
         item_id = (
@@ -1082,7 +1069,7 @@ class CodexUI:
         screen.blit(
             title_surface,
             (
-                modal.x + 30,
+                modal.x + 48,
                 modal.y + 25
             )
         )
@@ -1093,7 +1080,7 @@ class CodexUI:
         # ====================================================
 
         icon_rect = pygame.Rect(
-            modal.x + 30,
+            modal.x + 42,
             modal.y + 80,
             120,
             120
@@ -1128,7 +1115,7 @@ class CodexUI:
         # ====================================================
 
         text_x = (
-            modal.x + 175
+            modal.x + 185
         )
 
         text_y = (
@@ -1136,7 +1123,7 @@ class CodexUI:
         )
 
         text_width = (
-            modal.width - 205
+            modal.width - 215
         )
 
         lines = wrap_text(

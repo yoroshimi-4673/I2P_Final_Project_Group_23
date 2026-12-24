@@ -1053,12 +1053,8 @@ class InteractionUI:
         for index, (key, label) in enumerate(actions):
             area = pygame.Rect(0, modal.bottom - 60, 150, 38)
             area.right = modal.right - 25 - (len(actions) - 1 - index) * 165
-            obj = self.objects.get(self.current_object_id, {})
-            drawn = key == "operate" and obj.get("operate_asset") and self.game_ui.draw_asset(
-                screen, obj["operate_asset"], area)
-            if not drawn:
-                self.game_ui.draw_button(screen, label, area, area.collidepoint(mouse_pos),
-                                         enabled=available if key == "enter" else True)
+            self.game_ui.draw_button(screen, label, area, area.collidepoint(mouse_pos),
+                                     enabled=available if key == "enter" else True)
             buttons[key] = area
         return buttons
 
@@ -1338,12 +1334,22 @@ class InteractionUI:
         overlay.fill((20, 20, 25, 210))
         screen.blit(overlay, (0, 0))
         area = screen.get_rect().inflate(-16, -16)
-        bounds = self.game_ui.get_fitted_image_rect(image, area)
+        origin_bounds = self.game_ui.get_fitted_image_rect(image, area)
+        bounds = origin_bounds.move(0, -max(1, round(screen.get_height() * 0.04)))
+        bounds.top = max(6, bounds.top)
+        self._terminal_art_origin_bounds = origin_bounds
         cache_key = (asset, bounds.size)
         if getattr(self, "_terminal_art_key", None) != cache_key:
             self._terminal_art_image = pygame.transform.smoothscale(image, bounds.size)
             self._terminal_art_key = cache_key
+        footer_height = min(self.game_ui.scale_y(screen, 138), screen.get_height() // 3)
+        footer_top = screen.get_height() - footer_height - self.game_ui.scale_y(screen, 8)
+        visible_bottom = max(bounds.top + 1, footer_top - self.game_ui.scale_y(screen, 6))
+        old_clip = screen.get_clip()
+        art_clip = pygame.Rect(bounds.left, bounds.top, bounds.width, visible_bottom - bounds.top)
+        screen.set_clip(old_clip.clip(art_clip))
         screen.blit(self._terminal_art_image, bounds)
+        screen.set_clip(old_clip)
         return bounds
 
     @staticmethod
@@ -1353,6 +1359,16 @@ class InteractionUI:
                            bounds.y + round(y * bounds.height / 1024),
                            max(1, round(width * bounds.width / 1536)),
                            max(1, round(height * bounds.height / 1024)))
+
+    def draw_terminal_footer(self, screen, bounds):
+        height = min(self.game_ui.scale_y(screen, 138), screen.get_height() // 3)
+        footer = pygame.Rect(bounds.x, screen.get_height() - height - self.game_ui.scale_y(screen, 8),
+                             bounds.width, height)
+        self.game_ui.draw_console_frame(
+            screen, footer, asset_path="assets/素材庫/UI/UI框/控制台框.png",
+            corner_ratio=0.22, draw_center=False, max_border=22
+        )
+        return footer
 
     def draw_terminal_fragments(self, screen, mouse_pos, bounds):
         layout = self.game_ui.ui_layout["puzzle_layouts"]["anchor_fragment_slots"]
@@ -1370,26 +1386,40 @@ class InteractionUI:
                 self.game_ui.draw_item_asset(screen, item, icon)
             if not completed:
                 buttons["slot:" + slot_id] = rect
-        for index, item in enumerate(("past_fragment", "present_fragment", "future_fragment")):
+
+        footer = self.draw_terminal_footer(screen, bounds)
+        loose_items = ("past_fragment", "present_fragment", "future_fragment")
+        for index, item in enumerate(loose_items):
             if completed or not self.game.has_item(item) or item in slots.values():
                 continue
-            rect = self.terminal_art_rect(bounds, 190 + index * 440, 740, 260, 90)
+            width = min(self.game_ui.scale_x(screen, 150), footer.width // 4)
+            height = max(1, footer.height - self.game_ui.scale_y(screen, 38))
+            rect = pygame.Rect(0, footer.top + self.game_ui.scale_y(screen, 8), width, height)
+            rect.centerx = footer.left + round(footer.width * (index + 1) / 4)
             position = self.puzzle_controller.anchor_fragment_positions.get(item)
             if position is not None:
                 rect.topleft = position
             if not self.game_ui.draw_item_asset(screen, item, rect):
-                self.game_ui.draw_button(screen, self.objects[item]["name"], rect, rect.collidepoint(mouse_pos))
+                self.game_ui.draw_button(screen, self.objects[item]["name"], rect,
+                                         rect.collidepoint(mouse_pos))
             buttons["fragment:" + item] = rect
-        close = self.terminal_art_rect(bounds, 1240, 880, 200, 65)
-        self.game_ui.draw_button(screen, "返回" if completed else "關閉", close, close.collidepoint(mouse_pos))
+
+        close = self.terminal_art_rect(bounds, 1265, 65, 180, 60)
+        self.game_ui.draw_button(screen, "返回" if completed else "關閉",
+                                 close, close.collidepoint(mouse_pos))
         buttons["close"] = close
         message = (self.result or {}).get("message", "")
         if completed:
             message = "錨點驗證通過。"
             if self.game.has_event("space_d_unlocked"):
                 message += " D 空間已解鎖。"
-        area = self.terminal_art_rect(bounds, 100, 900, 1080, 80)
-        self.draw_multiline_text(screen, message, area.x, area.y, area.width, font=self.game_ui.font_small)
+        if message:
+            area = pygame.Rect(footer.left + self.game_ui.scale_x(screen, 18),
+                               footer.bottom - self.game_ui.scale_y(screen, 26),
+                               footer.width - self.game_ui.scale_x(screen, 36),
+                               self.game_ui.scale_y(screen, 20))
+            self.draw_multiline_text(screen, message, area.x, area.y, area.width,
+                                     font=self.game_ui.font_small)
         return buttons
 
     def draw_terminal_age_fields(self, screen, mouse_pos, bounds):
@@ -1414,8 +1444,13 @@ class InteractionUI:
             rect = self.terminal_art_rect(bounds, 260 + index * 350, 802, 260, 65)
             self.game_ui.draw_button(screen, label, rect, rect.collidepoint(mouse_pos))
             buttons[key] = rect
-        area = self.terminal_art_rect(bounds, 200, 885, 1080, 90)
-        self.draw_multiline_text(screen, (self.result or {}).get("message", ""), area.x, area.y, area.width, font=self.game_ui.font_small)
+        footer = self.draw_terminal_footer(screen, bounds)
+        area = pygame.Rect(footer.left + self.game_ui.scale_x(screen, 18),
+                           footer.bottom - self.game_ui.scale_y(screen, 26),
+                           footer.width - self.game_ui.scale_x(screen, 36),
+                           self.game_ui.scale_y(screen, 20))
+        self.draw_multiline_text(screen, (self.result or {}).get("message", ""),
+                                 area.x, area.y, area.width, font=self.game_ui.font_small)
         return buttons
 
     def draw_anchor_fragments(self, screen, mouse_pos):
@@ -1528,7 +1563,6 @@ class InteractionUI:
             bounds = self.draw_chapter2_terminal_art(screen)
             if bounds is not None:
                 buttons = self.draw_terminal_age_fields(screen, mouse_pos, bounds)
-                self.draw_white_wall(screen)
                 return buttons
 
         overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)

@@ -995,14 +995,14 @@
             123,
             46
         ],
-        "ui_asset": "assets/素材庫/UI/互動標記_裂隙.png"
+        "ui_asset": "assets/素材庫/UI/互動標記ui.png"
     },
     "d1_bed": {
         "name": "床底裂縫",
         "type": "rift",
         "target_space": "D3",
         "description": "裂隙通往 D3。",
-        "ui_asset": "assets/素材庫/UI/互動標記_裂隙.png"
+        "ui_asset": "assets/素材庫/UI/互動標記ui.png"
     },
     "d_palm": {
         "name": "掌心的 7",
@@ -1086,27 +1086,27 @@
         "type": "rift",
         "target_space": "D1",
         "description": "裂隙通往 D1。",
-        "ui_asset": "assets/素材庫/UI/互動標記_裂隙.png"
+        "ui_asset": "assets/素材庫/UI/互動標記ui.png"
     },
     "d2_pipe": {
         "name": "天花板管道",
         "type": "rift",
         "target_space": "D3",
         "description": "裂隙通往 D3。",
-        "ui_asset": "assets/素材庫/UI/互動標記_裂隙.png"
+        "ui_asset": "assets/素材庫/UI/互動標記ui.png"
     },
     "d3_door_rift": {
         "name": "門邊空氣裂隙",
         "type": "rift",
         "target_space": "D1",
         "description": "裂隙通往 D1。",
-        "ui_asset": "assets/素材庫/UI/互動標記_裂隙.png"
+        "ui_asset": "assets/素材庫/UI/互動標記ui.png"
     },
     "d3_valve_rift": {
         "name": "牆壁裂縫",
         "type": "rift",
         "target_space": "D2",
         "description": "裂隙通往 D2。",
-        "ui_asset": "assets/素材庫/UI/互動標記_裂隙.png"
+        "ui_asset": "assets/素材庫/UI/互動標記ui.png"
     }
 }
