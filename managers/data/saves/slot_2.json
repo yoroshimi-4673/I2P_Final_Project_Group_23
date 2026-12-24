@@ -1,0 +1,65 @@
+{
+    "game_state": "choice",
+    "current_scene": "scene_04_choice",
+    "current_space": null,
+    "inventory": [],
+    "chapter2_time": {
+        "curtains": {
+            "T3": true,
+            "T0": true,
+            "T7": true
+        },
+        "capsule_open": false,
+        "planted": false,
+        "watered_t3": false,
+        "watered_t0": false,
+        "future_fragment_acquired": false,
+        "ashed": [],
+        "consumed": []
+    },
+    "flower_version": 2,
+    "discovered_items": [],
+    "knowledge": [],
+    "unlocked_objects": [],
+    "inspected_objects": [],
+    "solved_puzzles": [],
+    "t7_circuit_board": null,
+    "story_events": [],
+    "puzzle_attempts": {},
+    "scene13_anchor_slots": {
+        "past": null,
+        "present": null,
+        "future": null
+    },
+    "chapter": 0,
+    "game_over_reason": null,
+    "play_time": 0.974027156829834,
+    "player": {
+        "x": null,
+        "y": null,
+        "width": null,
+        "height": null,
+        "direction": null
+    },
+    "hotbar": {
+        "selected_slot": 0,
+        "offset": 0
+    },
+    "session": {
+        "screen_size": [
+            800,
+            600
+        ],
+        "checkpoint_id": "AS-01"
+    },
+    "save_metadata": {
+        "slot": 2,
+        "saved_at": "2026-12-24T12:35:22",
+        "chapter": 0,
+        "chapter_name": "Chapter 1",
+        "space": null,
+        "space_name": "scene_04_choice",
+        "play_time": 0.974027156829834,
+        "thumbnail": null
+    }
+}
