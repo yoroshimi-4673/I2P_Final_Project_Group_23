@@ -58,7 +58,7 @@ class HudFrameIntegrationTests(unittest.TestCase):
                 self.assertFalse(source.subsurface(opening).get_bounding_rect())
         self.assertTrue(frames["console"].endswith("/控制台框.png"))
         handle = self.fixture.objects["d_handle"]["ui_asset"]
-        self.assertEqual(handle, "assets/素材庫/第三章/金屬把手.png")
+        self.assertEqual(handle, "assets/素材庫/第三章/物件/金屬水龍頭把手.png")
         self.assertEqual(self.ui.load_image(handle).get_size(), (362, 362))
 
         def unique_object_keys(pairs):

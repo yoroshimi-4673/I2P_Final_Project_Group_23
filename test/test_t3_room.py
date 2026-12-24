@@ -190,11 +190,11 @@ class T3RoomTests(unittest.TestCase):
         room = self.f.layout["spaces"]["T3"]
         manager = MapManager(copy.deepcopy(self.f.layout), gui, self.f.game)
         furniture_bodies = {
-            "desk_body": (138, 237, 109, 69),
-            "safe_body": (300, 209, 69, 50),
-            "bed_body": (407, 205, 79, 113),
-            "bedside_table_body": (510, 221, 55, 76),
-            "wardrobe_body": (604, 157, 95, 132),
+            "desk_body": (138, 264, 109, 69),
+            "safe_body": (300, 236, 69, 50),
+            "bed_body": (407, 232, 79, 113),
+            "bedside_table_body": (510, 248, 55, 76),
+            "wardrobe_body": (604, 204, 95, 132),
         }
         for size in ((800, 600), (640, 480), (1280, 720)):
             surface = pygame.Surface(size)
@@ -220,11 +220,11 @@ class T3RoomTests(unittest.TestCase):
                     self.assertEqual(manager.get_collision_rects(space, surface), expected)
             self.assertEqual(
                 runtime["interaction_rects"]["t3_windowsill"],
-                gui.scale_rect(surface, room["objects"]["t3_windowsill"]),
+                gui.scale_rect(surface, dict(x=360, y=150, width=45, height=47)),
             )
             gui.draw_space(surface, self.f.game, (0, 0))
         npc = room["decorations"]["young_li_nian"]
-        self.assertEqual((npc["x"], npc["y"], npc["width"], npc["height"]), (445, 253, 83, 113))
+        self.assertEqual((npc["x"], npc["y"], npc["width"], npc["height"]), (445, 280, 83, 113))
         sheet = gui.load_image(npc["asset"])
         self.assertEqual(sheet.get_size(), (1252, 1120))
         key = ("decoration_frame", npc["asset"], 4, 4, 0, 0)
@@ -263,18 +263,18 @@ class T3RoomTests(unittest.TestCase):
         manager = MapManager(copy.deepcopy(f.layout), f.game_ui, f.game)
         runtime = manager.build_space_runtime_data("T3", self.screen)
         npc = runtime["collision_rects"]["young_li_nian"]
-        walls = list(runtime["collision_rects"].values())
+        walls = [*runtime["collision_rects"].values(), *runtime["collision_polygons"].values()]
         polygon = runtime["walkable_polygon"]
         player = Player(0, 0)
         manager.place_player(player, "T3", self.screen)
         self.assertTrue(player.is_footprint_walkable(player.rect.center, walls, polygon))
-        player.rect.center = (395, 297)
+        player.rect.center = (395, 324)
         player.position.update(player.rect.topleft)
         for _ in range(60):
             player.update(1 / 60, {pygame.K_d}, walls, 800, 600, polygon)
         self.assertEqual(player.get_collision_rect().right, npc.left)
         planner = PathfindingManager(f.game_ui)
-        route = planner.find_path("T3", self.screen, player, (570, 297), walls, polygon)
+        route = planner.find_path("T3", self.screen, player, (570, 324), walls, polygon)
         self.assertGreater(len(route), 1)
         player.set_path(route)
         for _ in range(300):
@@ -282,7 +282,7 @@ class T3RoomTests(unittest.TestCase):
             self.assertFalse(player.get_collision_rect().colliderect(npc))
             if not player.path_points:
                 break
-        self.assertEqual(player.rect.center, (570, 297))
+        self.assertEqual(player.rect.center, (570, 324))
         for name, region in runtime["interaction_rects"].items():
             with self.subTest(target=name):
                 self.assertTrue(planner.find_path("T3", self.screen, player, region.center,

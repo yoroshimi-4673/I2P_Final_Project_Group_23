@@ -592,6 +592,12 @@ class InteractionController:
                 return
             if action in ("confirm", "submit"):
                 action = "submit_anchor"
+        if action == "travel":
+            return self.story_manager.switch_room(lambda: self._echo_action(obj, action))
+        return self._echo_action(obj, action)
+
+    def _echo_action(self, obj, action):
+        ui = self.interaction_ui
         result = self.story_manager.chapter4.echo.action(obj, action)
         if result == "placeholder":
             ui.open_message(CROSSROADS_TARGETS[obj], obj)
@@ -1329,7 +1335,7 @@ class InteractionController:
                         return self.show_dialogue_item_notification("d_handle")
                     elif obj == "d_white_door":
                         self.interaction_ui.close()
-                        self.story_manager.chapter3.start_front_room()
+                        self.story_manager.switch_room(self.story_manager.chapter3.start_front_room, warm=True)
                     else:
                         self.interaction_ui.open_chapter_mechanism(obj)
                 self.reset_interaction_focus()
@@ -1379,7 +1385,7 @@ class InteractionController:
                 self.interaction_ui.mode = "circuit"
                 self.reset_interaction_focus()
             elif leave is not None and leave.collidepoint(mouse_pos):
-                self.leave_t7_circuit()
+                self.story_manager.switch_room(self.leave_t7_circuit)
             return
 
         # ========================================================
@@ -1487,13 +1493,12 @@ class InteractionController:
                         )
                     )
 
-                    self.interaction_ui.confirm_rift()
+                    def enter_rift():
+                        self.interaction_ui.confirm_rift()
+                        if self.game.current_space == target_space:
+                            self.pending_entry_rift = source_rift_id
 
-                    # 成功切換後交給新Space使用對應入口出生點
-                    if self.game.current_space == target_space:
-                        self.pending_entry_rift = (
-                            source_rift_id
-                        )
+                    self.story_manager.switch_room(enter_rift)
 
             elif buttons[
                 "cancel"
@@ -1513,7 +1518,7 @@ class InteractionController:
                 mouse_pos
             ):
 
-                self.confirm_time_room_exit()
+                self.story_manager.switch_room(self.confirm_time_room_exit)
                 return
 
             if buttons["cancel"].collidepoint(

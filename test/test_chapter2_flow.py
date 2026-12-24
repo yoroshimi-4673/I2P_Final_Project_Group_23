@@ -39,6 +39,8 @@ def load_data(name):
 
 
 def home_function(name, namespace):
+    from ui.scene_effects import illustration
+    namespace.setdefault("illustration", illustration)
     from ui.terminal_readings import remember_terminal_line
     namespace.setdefault("remember_terminal_line", remember_terminal_line)
     from story.final_story import D_DOOR, D_PHOTO, D_WAKE

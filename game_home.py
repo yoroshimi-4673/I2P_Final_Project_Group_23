@@ -52,6 +52,7 @@ from controllers.settings_controller import SettingsController
 from managers.audio_manager import AudioManager, MenuVoice
 from ui.audio_preview import AudioPreview
 from managers.audio_events import AudioEvents
+from ui.scene_effects import SceneEffects, illustration
 from controllers.save_controller import SaveController
 from ui.demo_ending import DemoEnding
 from controllers.developer_controller import DeveloperController
@@ -505,6 +506,11 @@ def draw_dialogue_background(
         dialogue_controller.dialogue_id
     )
 
+    cg = illustration(dialogue_controller)
+    if cg and dialogue_id not in C_DIALOGUES:
+        game_ui.draw_background_asset(surface, cg)
+        return False
+
     if dialogue_id == "c3_water_ending":
         if story_manager.water and not game.demo_mode:
             story_manager.water.draw(game_ui, surface)
@@ -523,7 +529,7 @@ def draw_dialogue_background(
         surface.fill((12, 18, 24))
         default = ("三〇七病房_白天過場.png" if dialogue_id in (D_WAKE, D_DOOR, D_PHOTO)
                    else "原始實驗室_過場.png")
-        game_ui.draw_background_asset(surface, line.get("background", "assets/素材庫/第四章/原始場景/" + default))
+        game_ui.draw_background_asset(surface, cg or line.get("background", "assets/素材庫/第四章/原始場景/" + default))
         if time := line.get("clock"):
             area = game_ui.scale_rect(surface, dict(x=18, y=16, width=70, height=122))
             pygame.draw.rect(surface, (20, 27, 34), area)
@@ -1024,6 +1030,7 @@ def reset_gameplay_ui():
     global parkour_jump
     save_controller.reset_autosave_ui()
     effects.reset()
+    vfx.clear()
     parkour_keys.clear()
     parkour_jump = False
     interaction_controller.basketball.close()
@@ -1571,7 +1578,7 @@ def draw_game_over(
 def story_dialogue_page_end(line, dialogue_id, start):
     # 以繪製所用的探索視窗計算分頁
     full_screen = (
-        dialogue_id in ECHO_BACKGROUNDS or dialogue_id in C_DIALOGUES
+        illustration(dialogue_controller) or dialogue_id in ECHO_BACKGROUNDS or dialogue_id in C_DIALOGUES
         or dialogue_id in (GOOD_END, "intro", "scene_14", "scene_15", "scene_04_choice_result", "chapter_1_end")
         or (dialogue_id or "").startswith(("scene_17", "scene_18", "scene_19",
                                            "scene_20_a", "scene_21_a", "scene_22_a"))
@@ -1756,8 +1763,10 @@ def open_preview():
         menu_voice.update(0, audio, enabled=ui_screen == UI_MENU, idle=False)
 
 
+vfx = SceneEffects(game_ui.load_image)
+story_manager.room_effect = vfx.travel
 effects = AudioEvents(game, dialogue_controller, interaction_ui, puzzle_controller, save_controller,
-                      interaction_controller)
+                      interaction_controller, feedback=vfx.play)
 audio = AudioManager()
 preview = AudioPreview(audio, game_ui)
 preview_allowed_on_open = False
@@ -1828,6 +1837,11 @@ while running:
     # Events
     # ========================================================
 
+    nearby_target = None
+    if ui_screen == UI_GAME and ui_overlay is None and not preview.active:
+        vfx.update(dt)
+    else:
+        vfx.clear()
     interaction_controller.update_race()
     basketball = interaction_controller.basketball
     basketball.update(dt)
@@ -1851,6 +1865,9 @@ while running:
                 continue
 
         if event.type == pygame.KEYDOWN and event.key in ENTER and getattr(event, "repeat", False):
+            continue
+        if vfx.blocked and event.type in (pygame.KEYDOWN, pygame.KEYUP, pygame.MOUSEBUTTONDOWN,
+                                          pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION, pygame.MOUSEWHEEL):
             continue
         focus.point(event)
         if route_focus_key(event):
@@ -2326,7 +2343,8 @@ while running:
         and interaction_ui.mode != "item_notification"
     ):
 
-        dialogue_controller.update(dt)
+        if not vfx.blocked:
+            dialogue_controller.update(dt)
         if dialogue_controller.dialogue_id == "scene_15" and dialogue_controller.current_index == 1:
             bridge_animation.update(dt)
 
@@ -2363,7 +2381,7 @@ while running:
         parkour_jump = False
         if game.parkour is not None:
             game.parkour.jump_requested = False
-    if can_navigate_scene() and game.current_space in ROOMS:
+    if not vfx.blocked and can_navigate_scene() and game.current_space in ROOMS:
         game.chapter3_mechanisms.update_exploration(game, dt)
         if game.collapse.update(dt):
             game.complete_event("collapse_countdown_expired")
@@ -2589,7 +2607,7 @@ while running:
             collision_polygons = space_data["collision_polygons"]
             obstacles = [*collision_rects.values(), *collision_polygons.values()]
 
-            if can_navigate_scene() and not hide_player_this_frame:
+            if not vfx.blocked and can_navigate_scene() and not hide_player_this_frame:
 
                 if interact_pressed:
 
@@ -2851,6 +2869,9 @@ while running:
         )
     ):
         last_gameplay_frame = screen.copy()
+        if ui_overlay is None:
+            vfx.draw(screen, game, dialogue_controller, interaction_controller,
+                     nearby_target["id"] if nearby_target else None, story_manager.chapter2_entry_playing)
 
     if ui_overlay == "save":
         save_buttons = save_ui.draw(screen, mouse_pos, save_controller, external_focus=True)
@@ -2885,7 +2906,11 @@ while running:
     # Mouse Click
     # ========================================================
 
-    if not (developer_controller.is_open or preview.active):
+    if vfx.blocked:
+        click_pos = None
+        pressed_keys.clear()
+        navigation_controller.cancel()
+    elif not (developer_controller.is_open or preview.active):
         keyboard_click = focused_click()
         if keyboard_click is not None:
             click_pos = keyboard_click
