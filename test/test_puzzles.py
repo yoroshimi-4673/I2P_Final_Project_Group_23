@@ -429,6 +429,11 @@ class PuzzleTests(unittest.TestCase):
         self.assertFalse(ui.is_open())
         self.assertEqual(self.game.game_state, GAME_OVER)
         self.assertEqual(self.game.game_over_reason, "space_c_locked")
+        self.assertTrue(interaction.retry_challenge())
+        self.assertEqual((self.game.current_space, self.game.game_state), ("C", SPACE))
+        interaction.open_object("exit_door")
+        self.assertEqual(self.controller.input_text, "")
+        self.assertEqual(self.controller.remaining_attempts, 3)
 
     def test_binary_password_submits_on_sixth_digit(self):
         ui, interaction, story = self.make_ui()

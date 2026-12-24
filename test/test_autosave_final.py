@@ -168,7 +168,7 @@ class FinalAutosave(unittest.TestCase):
                         self.assertEqual(c.notice_lines(), ("自動存檔完成", f"存檔 {slot}") if ms < 2000 else None)
                 after = snapshot()
                 self.assertEqual({k for k in before if after[k] != before[k]}, {f"slot_{slot}.json"})
-                self.assertEqual(g.current_scene, "chapter_2_end")
+                self.assertEqual(g.current_scene, "scene_15")
                 self.assertEqual(saves.get_save_slot_info(slot)["status"], "DATA")
             s.autosave_enabled = False
             d["story_manager"].start_scene_14()

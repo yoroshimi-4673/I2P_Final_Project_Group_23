@@ -116,9 +116,16 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual(self.c.race.phase, stop)
             self.assertTrue(self.g.egg_save_locked)
         else:
-            for i in range(67):
-                tick += 120
-                self.f.click(str(6 + i % 2))
+            for round_number in (1, 2, 3):
+                if round_number > 1:
+                    self.f.click("start")
+                    tick += 3000
+                    self.c.update_race()
+                self.assertEqual(self.c.race.round_number, round_number)
+                for i in range(67):
+                    tick += 80
+                    self.f.click(str(6 + i % 2))
+                self.assertEqual(self.g.has_item(MEDAL), round_number == 3)
             self.f.click("ok")
             self.assertEqual(self.c.race.result, "player")
         self.f.click("leave")
@@ -146,7 +153,7 @@ class IntegrationTests(unittest.TestCase):
         self.f.play_chapter2_to_anchor()
         self.r.interact("door_d", "enter")
         self.r.drain_dialogues()
-        self.assertTrue(self.story.start_chapter3())
+        self.assertTrue(self.g.has_event("chapter_2_completed"))
         self.r.drain_dialogues()
         self.assertEqual(self.g.current_space, "D1")
         self.check_rewards(REWARDS[:4])

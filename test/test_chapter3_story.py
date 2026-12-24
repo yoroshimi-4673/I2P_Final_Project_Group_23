@@ -193,14 +193,14 @@ class Chapter3StoryTests(unittest.TestCase):
                 self.assertEqual(self.game.chapter, 2)
                 self.f.finish()
                 self.assertEqual((self.game.current_scene, self.game.chapter4_route, self.game.chapter),
-                                 ("chapter_3_end", route, 3))
+                                 (f"scene_20_{route.lower()}", route, 3))
                 self.assertTrue(self.game.has_event("chapter_3_completed"))
                 self.assertFalse(self.game.has_event("ending_5_unlocked"))
                 save_manager.save_game(self.game, 1)
                 restored = GameManager()
                 self.assertTrue(save_manager.load_game(restored, 1))
-                self.assertEqual((restored.current_scene, restored.chapter4_route), ("chapter_3_end", route))
-                self.assertTrue(self.story.chapter3.continue_to_chapter4())
+                self.assertEqual((restored.current_scene, restored.chapter4_route), (f"scene_20_{route.lower()}", route))
+                self.assertFalse(self.story.chapter3.continue_to_chapter4())
                 entry_scenes = {"A": "scene_20_a", "B": "scene_20_b", "C": "scene_20_c"}
                 self.assertEqual(self.game.current_scene, entry_scenes[route])
 

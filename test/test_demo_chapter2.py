@@ -281,6 +281,12 @@ class DemoChapter2Tests(unittest.TestCase):
         self.assertFalse(self.f.interaction.retry_demo_anchor())
         self.assertEqual(self.game.game_state, GAME_OVER)
         self.assert_d_locked()
+        self.assertTrue(self.f.interaction.retry_challenge())
+        self.assertEqual(self.f.manager.get_remaining_attempts(AGE), 3)
+        self.assertTrue(self.game.anchor_fragments_are_placed())
+        self.submit_age("14")
+        self.f.read_current_dialogue()
+        self.assertTrue(self.game.anchor_verification_complete())
 
     def test_full_demo_route_and_ending(self):
         f = self.f

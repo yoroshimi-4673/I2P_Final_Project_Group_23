@@ -982,8 +982,10 @@ def finish_dialogue_and_open_ready_puzzle():
         interaction_controller.sync_chapter3_evidence()
     if action == "open_anchor_terminal":
         interaction_controller.open_anchor_terminal()
-    if action in ("chapter_2_end", "chapter_3_end") and not (gm_trial_mode or game.demo_mode):
-        save_controller.autosave_active_slot(screen.get_size())
+    if action in ("chapter_2_end", "chapter_3_end"):
+        if not (gm_trial_mode or game.demo_mode):
+            save_controller.autosave_active_slot(screen.get_size())
+        story_manager.resume_chapter_boundary()
     if action == "chapter4_b_respawn":
         last_player_space = None  # 下一輪醒來從病房門口開始
     if action == "chapter4_zero_photo":
@@ -1035,6 +1037,7 @@ def reset_gameplay_ui():
         story_manager.reset_story_state()
     interaction_ui.close()
     interaction_controller.reset_puzzle_completion()
+    interaction_ui.wall_transition = None
     interaction_controller.pending_post_interaction_dialogue = None
     interaction_controller.reset_interaction_focus()
     puzzle_controller.reset_anchor_drag_state()
@@ -1186,6 +1189,10 @@ def open_game_save(return_after_save=False):
         if return_after_save:
             handle_save_action(("menu", None))  # 試玩返回主選單時略過存檔
         return
+    if game.game_state == GAME_OVER:
+        if return_after_save:
+            handle_save_action(("menu", None))
+        return
     if game.egg_save_locked:
         if return_after_save and story_manager.water:
             handle_save_action(("menu", None))
@@ -1256,7 +1263,9 @@ def restore_loaded_session(session):
     last_player_space = game.current_space if has_map_position else None
     last_gameplay_frame = None
 
-    if game.current_scene in ROUTE_A_SCENES | ROUTE_B_SCENES | ROUTE_C_SCENES and story_manager.chapter4.restore(session.get("dialogue")):
+    if story_manager.resume_chapter_boundary():
+        pass
+    elif game.current_scene in ROUTE_A_SCENES | ROUTE_B_SCENES | ROUTE_C_SCENES and story_manager.chapter4.restore(session.get("dialogue")):
         pass
     elif game.current_scene == BAD_END:
         story_manager.chapter3.show_bad_end()
@@ -1529,7 +1538,7 @@ def draw_game_over(
 
     game_ui.draw_button(
         screen,
-        "重新挑戰" if puzzle_manager.can_retry_demo_anchor() else "重新開始",
+        "重新挑戰",
         buttons["restart"],
         buttons["restart"].collidepoint(
             mouse_pos
@@ -2438,6 +2447,9 @@ while running:
                 game.complete_event("tutorial_closed")
             last_player_space = game.current_space  # 記錄已放置角色的目前空間
 
+    # GM 直接跳至章末也不顯示舊版過場選單。
+    if ui_screen == UI_GAME and game.game_state == SUCCESS:
+        story_manager.resume_chapter_boundary()
     if save_controller.pending_checkpoint_id:
         ready = (ui_screen == UI_GAME and ui_overlay is None and last_player_space == game.current_space
                  and not interaction_ui.notification and not interaction_controller.race
@@ -2766,12 +2778,10 @@ while running:
                 ending_buttons = game_ui.draw_good_end_01(screen, mouse_pos, ending_id)
             elif game.current_scene == "demo_end":
                 ending_buttons = demo_ending.draw(screen, mouse_pos, game_ui)
-            elif game.current_scene == "chapter_2_end":
-                ending_buttons = game_ui.draw_chapter2_end(screen, mouse_pos, allow_save=not gm_trial_mode)
-            elif game.current_scene in ("chapter_3_end", "chapter_4_a_pending", "chapter_4_b_pending", "chapter_4_c_pending"):
+            elif game.current_scene in ("chapter_4_a_pending", "chapter_4_b_pending", "chapter_4_c_pending"):
                 ending_buttons = game_ui.draw_chapter2_end(
                     screen, mouse_pos, allow_save=not gm_trial_mode, chapter=3, route=game.chapter4_route,
-                    pending=game.current_scene != "chapter_3_end",
+                    pending=True,
                 )
             else:
                 ending_buttons = game_ui.draw_success_end(screen, mouse_pos)
@@ -2836,7 +2846,12 @@ while running:
 
 
         # ====================================================
-        # Interaction Overlay（最上層，避免被右側面板遮擋）
+        # 最後一次失敗的確認框需蓋在白牆上，其他謎題則在白牆下。
+        final_wall = (interaction_ui.mode == "multi_input"
+                      and (puzzle_controller.last_result or {}).get("status") == "final_failure_pending")
+        if final_wall:
+            interaction_ui.draw_white_wall(screen)
+        # Interaction Overlay
         # ====================================================
 
         if (
@@ -2861,6 +2876,8 @@ while running:
         else:
             interaction_controller.last_buttons = {}
 
+        if not final_wall and game.game_state != GAME_OVER:
+            interaction_ui.draw_white_wall(screen)
 
     # ========================================================
     # Settings Overlay
@@ -2889,7 +2906,7 @@ while running:
                 mouse_pos,
                 settings_controller.volume,
                 autosave_enabled=settings_controller.autosave_enabled,
-                allow_save=(ui_screen == UI_GAME and not (gm_trial_mode or game.demo_mode or game.egg_save_locked)),
+                allow_save=(ui_screen == UI_GAME and game.game_state != GAME_OVER and not (gm_trial_mode or game.demo_mode or game.egg_save_locked)),
                 trial_mode=(ui_screen == UI_GAME and (gm_trial_mode or game.demo_mode)),
                 allow_load=(ui_screen == UI_GAME and not game.demo_mode and (
                     (game.current_scene in ("c3_water_ending", "water_world_end") and not gm_trial_mode)
@@ -3203,12 +3220,10 @@ while running:
                     mouse_pos
                 ):
 
-                    if interaction_controller.retry_demo_anchor():
-                        continue  # 局部重試保留房間進度與位置
-                    if game.demo_mode:
-                        start_chapter2_demo()
-                    else:
-                        start_new_game()
+                    if interaction_controller.retry_challenge():
+                        navigation_controller.cancel()
+                        pressed_keys.clear()
+                        vfx.clear()
 
 
                 elif game_over_buttons[
@@ -3240,10 +3255,7 @@ while running:
                 if ending_buttons.get("retry") and ending_buttons["retry"].collidepoint(mouse_pos):
                     retry_chapter3()
                 elif ending_buttons.get("continue") and ending_buttons["continue"].collidepoint(mouse_pos):
-                    if game.current_scene == "chapter_3_end":
-                        story_manager.chapter3.continue_to_chapter4()
-                    else:
-                        story_manager.start_chapter3()
+                    story_manager.chapter3.continue_to_chapter4()
                 elif ending_buttons.get("save") and ending_buttons["save"].collidepoint(mouse_pos):
                     open_game_save()
                 elif not game.demo_mode and ending_buttons.get("load") and ending_buttons["load"].collidepoint(mouse_pos):

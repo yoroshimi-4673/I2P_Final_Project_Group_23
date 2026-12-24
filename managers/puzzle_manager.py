@@ -394,25 +394,25 @@ class PuzzleManager:
             "far"
         )
 
-    def can_retry_demo_anchor(self):
-        puzzle_id = "anchor_age_verification"
-        return (  # 僅允許試玩版重試本次白牆失敗
-            self.game.demo_mode
-            and self.game.game_state == GAME_OVER
-            and self.get_failure_stage(puzzle_id) == "consumed"
-            and self.game.game_over_reason == self.puzzles[puzzle_id]["failure"]["reason"]
-            and self.game.anchor_age_is_ready()
-            and not self.is_solved(puzzle_id)
-        )
-
-    def retry_demo_anchor(self):
-        if not self.can_retry_demo_anchor():
-            return False
-        self.game.puzzle_attempts.pop("anchor_age_verification", None)  # 恢復資料設定的初始嘗試次數
-        self.game.game_over_reason = None
-        self.game.game_state = SPACE
-        return True
-
+    def retry_challenge(self):
+        """失敗不會移動玩家或發獎，僅需重設當次挑戰的次數。"""
+        game = self.game
+        if game.game_state != GAME_OVER:
+            return None
+        rooms = {"chapter1_password": "C", "t3_time_capsule": "T3",
+                 "anchor_age_verification": "CH2_CORRIDOR"}
+        for key, room in rooms.items():
+            failure = self.puzzles[key]["failure"]
+            if game.game_over_reason != failure["reason"] and not (
+                    not game.game_over_reason and game.current_space == room
+                    and self.get_remaining_attempts(key) == 0):
+                continue
+            game.puzzle_attempts.pop(key, None)
+            game.game_over_reason = None
+            game.current_space = room
+            game.game_state = SPACE
+            return key
+        return None
 
     # ========================================================
     # Rewards

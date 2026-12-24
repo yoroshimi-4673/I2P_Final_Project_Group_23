@@ -72,6 +72,7 @@ class PolishTests(unittest.TestCase):
 
     def test_wall_interpolation(self):
         f = self.world.f
+        f.game.current_space = "CH2_CORRIDOR"
         f.puzzle.current_puzzle_id = "anchor_age_verification"
         with patch.object(pygame.time, "get_ticks") as clock, patch.object(f.manager, "get_failure_stage") as stage:
             previous = 0

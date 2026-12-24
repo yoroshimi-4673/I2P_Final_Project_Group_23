@@ -110,7 +110,7 @@ class Scene14Tests(unittest.TestCase):
         self.assertEqual(f.game.chapter, 2)
         self.assertTrue(f.game.has_event("chapter_2_completed"))
         self.assertEqual((f.game.current_scene, f.game.current_space, f.game.game_state),
-                         ("chapter_2_end", None, SUCCESS))
+                         ("scene_15", None, DIALOGUE))
 
     def test_dark_scene_and_success_screen(self):
         f = self.f

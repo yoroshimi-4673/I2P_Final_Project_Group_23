@@ -45,10 +45,10 @@ class Chapter3FlowTests(unittest.TestCase):
         self.game.solve_puzzle("chapter1_password")
         f.story.start_scene_14()
         f.finish()
-        self.assertEqual((self.game.current_scene, self.game.game_state), ("chapter_2_end", SUCCESS))
+        self.assertEqual((self.game.current_scene, self.game.game_state), ("scene_15", DIALOGUE))
         self.assertEqual(set(f.game_ui.draw_chapter2_end(self.screen, (-1, -1))),
                          {"continue", "save", "menu", "settings"})
-        self.assertTrue(f.story.start_chapter3())
+        self.assertTrue(self.game.has_event("chapter_2_completed"))
         self.assertFalse(f.story.start_chapter3())
         self.assertEqual((f.dialogue.dialogue_id, self.game.collapse.remaining), ("scene_15", 37))
         self.assertEqual(len(f.dialogue.lines), 7)

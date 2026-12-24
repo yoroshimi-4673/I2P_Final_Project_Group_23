@@ -382,5 +382,5 @@ class Chapter2ProgressionTests(TestCase):
             f.open("door_d")
             f.click("enter")
             f.read_current_dialogue()
-            self.assertEqual((recovered.current_scene, recovered.game_state), ("chapter_2_end", SUCCESS))
+            self.assertEqual((recovered.current_scene, recovered.game_state), ("scene_15", DIALOGUE))
             self.assertEqual(save_manager.get_save_path(1).read_bytes(), original)

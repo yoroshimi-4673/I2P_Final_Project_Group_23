@@ -98,7 +98,7 @@ class InteractionController:
             if self.audio_sink:
                 self.audio_sink(race, race.events)
             race.events.clear()
-            if race.result == "player" and self.game.grant_achievement("d67_medal"):
+            if race.champion and self.game.grant_achievement("d67_medal"):
                 ui.push_current()
                 ui.notification = achievement_notification("d67_medal", ui.objects)
                 ui.mode = "item_notification"
@@ -177,9 +177,14 @@ class InteractionController:
         race.update()
         race.start()
         if preset != "egg_67_countdown":
-            offset += COUNTDOWN_MS + 9000
-            for i in range(TARGET):
-                race.press(6 + i % 2)
+            while not race.champion:
+                offset += COUNTDOWN_MS + 4000
+                for i in range(TARGET):
+                    race.press(6 + i % 2)
+                if race.result != "player":
+                    break
+                if not race.champion:
+                    race.start()
         self.update_race()
         if preset == "egg_67_owned":
             self.close_race()
@@ -694,12 +699,24 @@ class InteractionController:
         return result
 
     def retry_demo_anchor(self):
-        if not self.puzzle_controller.puzzle_manager.retry_demo_anchor():
-            return False
-        self.puzzle_controller.reset_anchor_drag_state()
-        self.open_anchor_age_verification()  # 重建驗證介面並清除失敗輸入
-        return True
+        return self.game.demo_mode and self.game.anchor_age_is_ready() and self.retry_challenge()
 
+    def retry_challenge(self):
+        pc = self.puzzle_controller
+        key = pc.puzzle_manager.retry_challenge()
+        if not key:
+            return False
+        self.interaction_ui.close()
+        pc.password_dial_states.pop(key, None)
+        self.reset_interaction_focus()
+        if key == "anchor_age_verification":
+            self.interaction_ui.wall_transition = None
+            pc.reset_anchor_drag_state()
+            if self.game.anchor_fragments_are_placed():
+                self.open_anchor_age_verification()
+            else:
+                self.open_anchor_terminal()
+        return True
 
     def input_password_digit(self, digit):
         binary_lock = self.puzzle_controller.current_puzzle_id == "chapter1_password"

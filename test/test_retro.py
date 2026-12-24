@@ -300,10 +300,10 @@ class RetroTests(unittest.TestCase):
         f.open("door_d")
         f.click("enter")
         for _ in range(12):
-            if g.game_state != DIALOGUE:
+            if g.game_state != DIALOGUE or g.current_scene == "scene_15":
                 break
             f.read_current_dialogue()
-        self.assertTrue(f.story.start_chapter3())
+        self.assertTrue(g.has_event("chapter_2_completed"))
         self.assertEqual(g.current_scene, "scene_15")
         f.read_current_dialogue()
         self.assertEqual(g.current_space, "D1")

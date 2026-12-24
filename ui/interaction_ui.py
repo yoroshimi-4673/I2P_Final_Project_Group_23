@@ -69,7 +69,6 @@ class InteractionUI:
         self.result = None
 
         self.puzzle_controller.close_puzzle()
-        self.wall_transition = None
 
         self.photo_id = None
 
@@ -1525,7 +1524,15 @@ class InteractionUI:
     def draw_white_wall(self, screen):
         """由剩餘次數與版面設定推導白牆範圍。"""
 
-        if self.puzzle_controller.current_puzzle_id != "anchor_age_verification":
+        puzzle = "anchor_age_verification"
+        if self.game.anchor_verification_complete():
+            self.wall_transition = None
+            return
+        if self.game.current_space not in ("CH2_CORRIDOR", "T0", "T7", "T3"):
+            return
+        if (self.puzzle_controller.current_puzzle_id != puzzle
+                and puzzle not in self.game.puzzle_attempts):
+            self.wall_transition = None
             return
         config = self.game_ui.ui_layout["chapter2_effects"]["white_wall"]
         stage = self.puzzle_controller.puzzle_manager.get_failure_stage(
@@ -1551,7 +1558,6 @@ class InteractionUI:
     def draw_multi_input(self, screen, mouse_pos):
         """分別顯示三個時間年齡及共用數字輸入。"""
 
-        self.draw_white_wall(screen)
         if (self.puzzle_controller.last_result or {}).get("status") == "final_failure_pending":
             # 白牆吞沒後先保留畫面等待玩家確認
             overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)

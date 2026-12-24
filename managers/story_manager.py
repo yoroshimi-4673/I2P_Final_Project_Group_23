@@ -776,6 +776,16 @@ class StoryManager:
         self.game.game_state = SUCCESS
         self.mark_checkpoint("AS-04")
 
+    def resume_chapter_boundary(self):
+        """AS-04/08 儲存完成狀態後才切章，讀舊檔沿用同一路徑。"""
+        if self.game.game_state != SUCCESS or self.game.demo_mode:
+            return False
+        if self.game.current_scene == "chapter_2_end":
+            return self.start_chapter3()
+        if self.game.current_scene == "chapter_3_end":
+            return self.chapter3.continue_to_chapter4()
+        return False
+
     def start_chapter3(self):
         if self.game.current_scene != "chapter_2_end" or not self.game.has_event("chapter_2_completed"):
             return False

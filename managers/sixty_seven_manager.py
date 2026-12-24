@@ -1,8 +1,8 @@
-"""67 王的單場狀態，時間一律為單調時鐘的毫秒。"""
+"""67 王的三輪競賽，時間一律為單調時鐘的毫秒。"""
 from time import monotonic_ns
 
 TARGET = 67
-COMPUTER_MS = 15000
+ROUND_TIMES = (10000, 8000, 6700)
 PENALTY_MS = 670
 COUNTDOWN_MS = 3000
 INTRO_MS = 390
@@ -15,6 +15,7 @@ def now_ms():
 
 class Race:
     def __init__(self, clock=now_ms):
+        self.round_number = 1
         self.clock = clock
         self.origin = clock()
         self.phase = "intro"
@@ -25,12 +26,20 @@ class Race:
         self.error = False
 
     @property
+    def computer_ms(self):
+        return ROUND_TIMES[self.round_number - 1]
+
+    @property
+    def champion(self):
+        return self.result == "player" and self.round_number == len(ROUND_TIMES)
+
+    @property
     def next_digit(self):
         return 6 + self.correct_count % 2
 
     @property
     def computer_count(self):
-        return min(TARGET, self.elapsed_ms * TARGET // COMPUTER_MS) if self.phase in ("race", "result") else 0
+        return min(TARGET, self.elapsed_ms * TARGET // self.computer_ms) if self.phase in ("race", "result") else 0
 
     @property
     def total_ms(self):
@@ -44,6 +53,8 @@ class Race:
     def start(self):
         if self.phase not in ("rules", "result"):
             return
+        if self.result == "player":
+            self.round_number = 1 if self.champion else self.round_number + 1
         self.phase = "countdown"
         self.origin = self.clock()
         self.elapsed_ms = self.mistakes = self.correct_count = 0
@@ -67,8 +78,8 @@ class Race:
             self.elapsed_ms -= COUNTDOWN_MS
             self.phase = "race"
             self.events.append("67_go")
-        if self.elapsed_ms >= COMPUTER_MS:
-            self.elapsed_ms = COMPUTER_MS
+        if self.elapsed_ms >= self.computer_ms:
+            self.elapsed_ms = self.computer_ms
             self._finish("computer")
 
     def _finish(self, result):
@@ -93,8 +104,13 @@ class Race:
         self.correct_count += 1
         self.events.append(f"67_key_{digit}")
         if self.correct_count == TARGET:
-            self._finish("player" if self.score < 1500 else "tie" if self.score == 1500 else "computer")
+            limit = self.computer_ms // 10
+            self._finish("player" if self.score < limit else "tie" if self.score == limit else "computer")
 
     def cancel(self):
+        self.round_number = 1
+        self.result = None
+        self.elapsed_ms = self.mistakes = self.correct_count = 0
+        self.events.clear()
         self.phase = "closed"
         self.held.clear()

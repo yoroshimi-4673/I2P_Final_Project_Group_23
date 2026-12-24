@@ -111,11 +111,11 @@ class EggAudioTests(unittest.TestCase):
 
     def test_race_repeat_result_and_exit(self):
         self.start_race()
-        for result in ("player", "player", "tie", "computer"):
+        for result in ("player", "player", "tie", "computer", "player"):
             self.tick += 3000
             self.c.update_race()
             self.assertEqual(self.collect(), ["SFX_67_go"])
-            self.tick += {"player": 8000, "tie": 14999, "computer": 15000}[result]
+            self.tick += {"player": 6000, "tie": 6699, "computer": 6700}[result]
             if result == "computer":
                 self.c.update_race()
             else:

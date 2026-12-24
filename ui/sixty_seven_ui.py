@@ -50,28 +50,30 @@ def draw_race(panel, screen, mouse):
         frame = min(6, 1 + race.elapsed_ms * 6 // INTRO_MS)
         ui.draw_asset(screen, ROOT + f"過場_挑戰者登場/{frame:02}.png", box(237, 20, 210, 210))
         if phase == "rules":
-            label("你想當67王嗎，先打敗我", 246, GOLD, 34)
+            label("第 1/3 輪　目標 10.00 秒", 246, GOLD, 34)
             label("從 6 開始，交替按 6、7，共按對 67 下。", 297)
             label("按錯不計次，每次加罰 0.67 秒。", 334)
-            label("獲勝可得『67王』徽章。", 371, MINT)
+            label("依序挑戰 10、8、6.70 秒，三輪全勝獲得「67王」徽章。", 371, MINT)
             button("start", "開始比賽", 133, 410)
     else:
         ui.draw_asset(screen, ROOT + "67王挑戰者.png", box(47, 26, 90, 90))
         if phase == "result":
-            heading = {"player": "你是 67 王！", "tie": "平手", "computer": "電腦勝出"}[race.result]
+            heading = {"player": "你是 67 王！" if race.champion else "本輪勝利", "tie": "平手", "computer": "電腦勝出"}[race.result]
         elif phase == "countdown":
             heading = f"準備起跑   {(COUNTDOWN_MS - race.elapsed_ms + 999) // 1000}"
         else:
             heading = f"下一鍵   {race.next_digit}"
-        label(heading, 73, GOLD, 42)
+        label(heading, 62, GOLD, 38)
+        label(f"第 {race.round_number}/3 輪　目標 {race.computer_ms / 1000:.2f} 秒", 110, MINT, 23)
         bar("玩家", race.correct_count, 146, MINT)
         bar("電腦", race.computer_count, 201, GOLD)
         score = "未完成" if phase == "result" and race.correct_count < TARGET else f"{race.score / 100:.2f} 秒"
-        label(f"玩家（含加罰） {score}     電腦  15.00 秒", 257)
+        label(f"玩家（含加罰） {score}     電腦  {race.computer_ms / 1000:.2f} 秒", 257)
         label(f"按錯 {race.mistakes} 次     累計加罰 +{race.mistakes * PENALTY_MS / 1000:.2f} 秒", 296,
               RED if race.error else WHITE)
         if phase == "result":
-            button("start", "再比一次", 133, 410)
+            action = "再挑戰三輪" if race.champion else "下一輪" if race.result == "player" else "重試本輪"
+            button("start", action, 133, 410)
         else:
             for digit, x in ((6, 180), (7, 354)):
                 button(str(digit), str(digit), x, 329, 150, phase == "race" and race.next_digit == digit)

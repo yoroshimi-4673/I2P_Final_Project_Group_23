@@ -567,6 +567,8 @@ def save_game(
 ):  # 將目前所有重要遊戲狀態寫入JSON存檔
     if getattr(game, "demo_mode", False):
         raise ValueError("Demo sessions cannot be saved")
+    if game.game_state == GAME_OVER or (game.game_over_reason and game.game_state == PASSWORD):
+        raise ValueError("Cannot overwrite a checkpoint with a failed challenge")
     if getattr(game, "egg_save_locked", False):
         raise ValueError("Saving is disabled for this Easter egg session")
     path = get_save_path(slot)
@@ -838,6 +840,12 @@ def load_game(
         "game_over_reason",
         None
     )
+
+    # 舊檔可能存到最後白牆確認前，不能回到零次機會的輸入框。
+    if (game.game_state == SPACE and game.puzzle_attempts.get("anchor_age_verification") == 0
+            and not game.anchor_verification_complete() and game.current_space == "CH2_CORRIDOR"):
+        game.game_state = GAME_OVER
+        game.game_over_reason = "white_wall_consumed_corridor"
 
     game.play_time = save_data.get(
         "play_time",

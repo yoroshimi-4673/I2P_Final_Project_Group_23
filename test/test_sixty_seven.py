@@ -51,10 +51,10 @@ class RaceTests(unittest.TestCase):
         self.assertTrue(r.error)
         r.press(7)
         self.assertFalse(r.error)
-        self.time += 7500
+        self.time += 5000
         r.update()
         self.assertEqual(r.computer_count, 33)
-        self.time += 7499
+        self.time += 4999
         r.press(6)
         self.assertEqual((r.phase, r.correct_count, r.computer_count), ("race", 3, 66))
         self.time += 1
@@ -66,7 +66,7 @@ class RaceTests(unittest.TestCase):
         self.assertEqual(r.events.count("67_result_retry"), 1)
 
     def test_rounding_and_restart(self):
-        for total, result in ((14994, "player"), (14995, "tie"), (15004, "tie"), (15005, "computer")):
+        for total, result in ((9994, "player"), (9995, "tie"), (10004, "tie"), (10005, "computer")):
             with self.subTest(total=total):
                 self.time = 0
                 self.r = Race(lambda: self.time)
@@ -238,8 +238,9 @@ class CornerTests(unittest.TestCase):
                 self.addCleanup(save_manager.get_save_path(slot).unlink, missing_ok=True)
             save_manager.save_game(self.g, 2)
             self.open()
-            for total, result, name in ((14995, "tie", "09-tie"), (15005, "computer", "10-computer"),
-                                        (12000, "player", "08-win"), (13000, "player", "08-repeat")):
+            for total, result, name in ((9995, "tie", "09-tie"), (10005, "computer", "10-computer"),
+                                        (8500, "player", "08-round1"), (7900, "player", "08-round2"),
+                                        (6500, "player", "08-win"), (9000, "player", "08-repeat")):
                 r = self.c.race
                 self.assertTrue(self.g.egg_save_locked)
                 with self.assertRaises(ValueError):
@@ -251,14 +252,14 @@ class CornerTests(unittest.TestCase):
                 self.c.update_race()
                 self.assertEqual(r.result, result)
                 self.assertFalse(self.g.egg_save_locked)
-                if total == 12000:
+                if total == 6500:
                     self.assertEqual(self.f.ui.notification["sound_event"], "achievement_unlocked")
                     self.shot("11-medal")
                     self.f.click("ok")
                 self.assertEqual(self.f.ui.mode, "sixty_seven")
-                self.assertEqual(self.g.inventory.count(MEDAL), int(result == "player"))
+                self.assertEqual(self.g.inventory.count(MEDAL), int(total in (6500, 9000)))
                 self.shot(name)
-                if total != 13000:
+                if total != 9000:
                     self.f.click("start")
                     self.tick(3000)
             self.f.click("leave")
@@ -305,7 +306,7 @@ class CornerTests(unittest.TestCase):
                 save.execute_action(("save", 1))
                 self.assertFalse(save.autosave_active_slot((800, 600)))
             write.assert_not_called()
-            self.tick(15000)
+            self.tick(10000)
             self.assertEqual(self.c.race.result, "computer")
             self.assertFalse(self.g.egg_save_locked or self.g.has_item(MEDAL))
 

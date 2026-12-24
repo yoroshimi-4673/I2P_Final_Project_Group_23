@@ -889,6 +889,12 @@ class Chapter2FlowTests(unittest.TestCase):
                 self.assertEqual(self.puzzle.dial_digits, list(map(int, answer)))
         self.assertEqual(self.game.game_state, GAME_OVER)
         self.assertEqual(self.game.game_over_reason, "time_loop_broken")
+        self.assertTrue(self.interaction.retry_challenge())
+        self.assertEqual(self.game.current_space, "T3")
+        self.assertTrue(self.game.has_knowledge("number_0347"))
+        self.open("t3_time_capsule")
+        self.assertEqual(self.puzzle.dial_digits, [0] * 4)
+        self.assertEqual(self.puzzle.remaining_attempts, 3)
         self.build(GameManager())
         self.game.enter_space("CH2_CORRIDOR")
         self.game.current_scene = "scene_13_anchor_terminal"

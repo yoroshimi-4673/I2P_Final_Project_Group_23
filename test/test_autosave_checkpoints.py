@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 
 import pygame
 
-from game_states import CHOICE, COUNTING, GAME_OVER, SPACE, SUCCESS
+from game_states import CHOICE, COUNTING, DIALOGUE, GAME_OVER, SPACE, SUCCESS
 from managers import save_manager as saves
 from story.chapter4_story import INTRO, B_INTRO, C_INTRO
 from test import test_chapter2_flow as flow, test_egg_integration as eggs
@@ -133,10 +133,17 @@ class Checkpoints(unittest.TestCase):
             self.assertEqual(data["session"]["checkpoint_id"], key)
             self.assertFalse(c.autosave_active_slot((800, 600)))
             self.assertEqual(c.last_autosave_result.status, "duplicate")
+            fields = ("game_state", "current_scene", "current_space", "inventory", "discovered_items",
+                      "knowledge", "chapter", "solved_puzzles", "scene13_anchor_slots")
+            expected = data
+            if n in (4, 8):
+                from copy import deepcopy
+                self.assertEqual((data["game_state"], data["current_scene"]), (SUCCESS, f"chapter_{data['chapter']}_end"))
+                expected = {field: deepcopy(getattr(g, field)) for field in fields}
+                self.assertEqual(expected["game_state"], DIALOGUE)
             yield from load(raw)
-            for field in ("game_state", "current_scene", "current_space", "inventory", "discovered_items",
-                          "knowledge", "chapter", "solved_puzzles", "scene13_anchor_slots"):
-                self.assertEqual(getattr(g, field), data[field], (key, field))
+            for field in fields:
+                self.assertEqual(getattr(g, field), expected[field], (key, field))
             if n in (2, 3, 5):
                 self.assertEqual(data["session"]["player_viewport_size"], [524, 393])
                 player = d["player"]
@@ -234,9 +241,8 @@ class Checkpoints(unittest.TestCase):
         self.assertEqual(c.last_autosave_result.checkpoint_id, "AS-03")
         f.finish()
         yield from verify(4)
-        self.assertEqual((g.game_state, g.current_scene), (SUCCESS, "chapter_2_end"))
+        self.assertEqual((g.game_state, g.current_scene), (DIALOGUE, "scene_15"))
         self.assertTrue(g.has_event("chapter_2_completed"))
-        yield runner.click(runner.last["ending_buttons"]["continue"])
         f.finish()
         yield []
         self.assertEqual(g.current_scene, "scene_16")
@@ -302,6 +308,5 @@ class Checkpoints(unittest.TestCase):
                 yield from load(original)
             choose(key)
             yield from verify(8)
-            self.assertEqual((g.current_scene, g.game_state, g.chapter4_route), ("chapter_3_end", SUCCESS, key))
-            yield runner.click(runner.last["ending_buttons"]["continue"])
+            self.assertEqual((g.game_state, g.chapter4_route), (DIALOGUE, key))
             self.assertEqual(g.current_scene, scene)

@@ -82,7 +82,10 @@ class FullGameRoutes(unittest.TestCase):
         self.assertEqual(self.game.current_scene, scene)
         option = dict(self.story.dialogues[scene]["options"][key], id=key)
         self.story.start_choice_result(option)
-        self.drain_dialogues()
+        if scene == "scene_19_choice":
+            self.read_dialogue()  # Check AS-08 before the first chapter-four checkpoint.
+        else:
+            self.drain_dialogues()
 
     def interact(self, target, action):
         self.f.open(target)
@@ -99,7 +102,8 @@ class FullGameRoutes(unittest.TestCase):
         self.interact("door_d", "enter")
         self.drain_dialogues()
         self.assertEqual(save_manager.get_save_path(1).exists(), self.settings.autosave_enabled)
-        self.assertTrue(self.story.start_chapter3())
+        self.assertEqual(self.game.current_space, "D1")
+        self.assertTrue(self.game.has_event("chapter_2_completed"))
         self.drain_dialogues()
         for target, action in (
             ("d1_bed", "enter"), ("d_valve", "operate"), ("d3_valve_rift", "enter"),
@@ -118,7 +122,8 @@ class FullGameRoutes(unittest.TestCase):
             self.story.chapter3.update_counting(10, roll=lambda lo, hi: 2)
         self.drain_dialogues()
         self.choose("scene_19_choice", route)
-        self.assertTrue(self.story.chapter3.continue_to_chapter4())
+        self.assertEqual(self.game.chapter4_route, route)
+        self.assertTrue(self.game.has_event("chapter_3_completed"))
         checkpoint = save_manager.get_save_slot_info(1)
         if self.settings.autosave_enabled:
             self.assertEqual(checkpoint["status"], "DATA")
