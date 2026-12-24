@@ -166,11 +166,10 @@ class FullGameRoutes(unittest.TestCase):
         for action in ("carve", "present", "rub", "future", "reply"):
             self.assertTrue(self.chapter.time_link_action(action))
         self.drain_dialogues()
-        for beat in (6, 1, 4):
-            self.assertTrue(self.chapter.timing_action(("plan_beat", beat)))
-        self.assertTrue(self.chapter.timing_action("blue"))
-        for _ in range(8):
-            self.assertTrue(self.chapter.timing_action("step"))
+        for beat in (1, 4, 6):
+            self.assertTrue(self.chapter.timing_action(("send", beat)))
+            self.assertFalse(self.chapter.timing_action("transfer"))
+            self.chapter.update_timing(1.04)
         self.drain_dialogues()
         self.assertTrue(self.chapter.timing_action("transfer"))
         self.drain_dialogues()

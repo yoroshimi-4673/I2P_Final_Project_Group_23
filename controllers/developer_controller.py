@@ -129,9 +129,9 @@ DEV_PRESETS = {
         ("chapter4_c_carved", "已刻下三角 · T+0"),
         ("chapter4_c_rubbed", "已完成拓印 · T+7"),
         ("chapter4_c_reply", "回信完成 · 劇情"),
-        ("chapter4_c_timing", "雙向校準 · 初始"),
-        ("chapter4_c_test", "單一訊號試送"),
-        ("chapter4_c_error", "錯誤排程 · 兩窗對準"),
+        ("chapter4_c_timing", "相差兩拍 · 初始"),
+        ("chapter4_c_test", "相差兩拍 · 第二輪"),
+        ("chapter4_c_error", "相差兩拍 · 第三輪重試"),
         ("chapter4_c_confirmed", "校準成功 · 敲門對話"),
         ("chapter4_c_transfer", "樣本傳輸 · 劇情"),
         ("chapter4_c_receive", "T+0 · 接下回訊"),
@@ -691,17 +691,11 @@ class DeveloperController:
         timing = self.story.chapter4.timing_action
         if stage == "timing":
             return
-        if stage == "test":
-            timing(("test_beat", 4))
-            timing("send_test")
-            timing("blue")
-            return
-        # 以正式播放產生成功與失敗結果
         for beat in (1, 4, 7 if stage == "error" else 6):
-            timing(("plan_beat", beat))
-        timing("blue")
-        timing(("play", "plan"))
-        self.story.chapter4.update_timing(6.0)
+            timing(("send", beat))
+            self.story.chapter4.update_timing(1.04)
+            if stage == "test":
+                return
         if stage in ("error", "confirmed"):
             return
         finish()

@@ -215,33 +215,31 @@ class EffectsTest(unittest.TestCase):
     def timing(self, beat):
         t = self.g.timing_calibration = TimingCalibration()
         self.g.game_state = "timing_calibration"
-        t.select_test_beat(beat)
-        t.send_test()
-        t.select_side("blue")
-        t.play("test")
         self.baseline()
+        self.assertTrue(t.send(beat))
         return t
 
     def test_signals_and_cancellation(self):
         t = self.timing(1)
-        t.update(BEAT_DURATION)
         self.check("c4_signal_send")
-        t.step()
-        self.check("c4_beat_tick")
-        t.step()
-        self.check("c4_signal_receive", "c4_beat_window")
-        t = self.timing(2)
-        t.update(3 * BEAT_DURATION)
-        self.check("c4_signal_send", "c4_beat_tick")
-        t.step()
-        self.check("c4_signal_miss")
+        t.update(BEAT_DURATION)
+        self.check()
+        t.update(BEAT_DURATION)
+        self.check("c4_signal_receive")
+        for beat in (2, 7, 8):
+            t = self.timing(beat)
+            t.update(3 * BEAT_DURATION)
+            self.check("c4_signal_send", "c4_signal_miss")
+            t.update(5)
+            self.check()
         t = self.timing(1)
-        t.step()
         self.check("c4_signal_send")
         self.g.game_state = "space"
         t.update(5)
         self.check()
         self.g.complete_event("c4_calibrated")
+        self.check()
+        self.g.complete_event("c4_transferred")
         self.check("c4_link_delivered")
 
     def test_parkour_edges(self):

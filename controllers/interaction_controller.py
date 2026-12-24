@@ -592,6 +592,12 @@ class InteractionController:
                 return
             if action in ("confirm", "submit"):
                 action = "submit_anchor"
+        if action == "travel":
+            return self.story_manager.switch_room(lambda: self._echo_action(obj, action))
+        return self._echo_action(obj, action)
+
+    def _echo_action(self, obj, action):
+        ui = self.interaction_ui
         result = self.story_manager.chapter4.echo.action(obj, action)
         if result == "placeholder":
             ui.open_message(CROSSROADS_TARGETS[obj], obj)
@@ -1119,6 +1125,9 @@ class InteractionController:
             return
         if self.interaction_ui.mode == "item_notification" and event.key in (pygame.K_ESCAPE, pygame.K_RETURN):
             notification = self.interaction_ui.notification or {}
+            if notification.get("item_id") == "t7_letter":
+                self.open_newly_collected_t7_letter()
+                return
             if notification.get("achievement"):
                 self.show_next_item_notification()
                 return
@@ -1240,8 +1249,7 @@ class InteractionController:
 
 
             if self.interaction_ui.mode == "readable":
-                self.interaction_ui.close()
-                self.finish_interaction_sequence()
+                self.close_readable()
 
             elif self.interaction_ui.mode == "password":
                 self.interaction_ui.close()
@@ -1254,13 +1262,16 @@ class InteractionController:
                 self.finish_interaction_sequence()
 
     def open_inventory_document(self, item_id, item_data):
-        """開啟背包文件，首次讀信時啟動原有劇情。"""
+        """開啟背包文件。"""
         self.interaction_ui.open_readable(item_id)
-        if (
-            item_data.get("knowledge_reward") == "future_age_14"
-            and not self.game.t7_letter_is_read()
-        ):
+
+    def close_readable(self):
+        """關閉文件後記錄首次閱讀並播放讀信劇情。"""
+        item_id = self.interaction_ui.current_object_id
+        self.interaction_ui.close()
+        if item_id == "t7_letter" and not self.game.t7_letter_is_read():
             self.story_manager.complete_t7_letter()
+        self.finish_interaction_sequence()
 
 
     def handle_click(
@@ -1324,7 +1335,7 @@ class InteractionController:
                         return self.show_dialogue_item_notification("d_handle")
                     elif obj == "d_white_door":
                         self.interaction_ui.close()
-                        self.story_manager.chapter3.start_front_room()
+                        self.story_manager.switch_room(self.story_manager.chapter3.start_front_room, warm=True)
                     else:
                         self.interaction_ui.open_chapter_mechanism(obj)
                 self.reset_interaction_focus()
@@ -1374,7 +1385,7 @@ class InteractionController:
                 self.interaction_ui.mode = "circuit"
                 self.reset_interaction_focus()
             elif leave is not None and leave.collidepoint(mouse_pos):
-                self.leave_t7_circuit()
+                self.story_manager.switch_room(self.leave_t7_circuit)
             return
 
         # ========================================================
@@ -1482,13 +1493,12 @@ class InteractionController:
                         )
                     )
 
-                    self.interaction_ui.confirm_rift()
+                    def enter_rift():
+                        self.interaction_ui.confirm_rift()
+                        if self.game.current_space == target_space:
+                            self.pending_entry_rift = source_rift_id
 
-                    # 成功切換後交給新Space使用對應入口出生點
-                    if self.game.current_space == target_space:
-                        self.pending_entry_rift = (
-                            source_rift_id
-                        )
+                    self.story_manager.switch_room(enter_rift)
 
             elif buttons[
                 "cancel"
@@ -1508,7 +1518,7 @@ class InteractionController:
                 mouse_pos
             ):
 
-                self.confirm_time_room_exit()
+                self.story_manager.switch_room(self.confirm_time_room_exit)
                 return
 
             if buttons["cancel"].collidepoint(
@@ -1880,8 +1890,7 @@ class InteractionController:
         elif mode == "readable":
 
             if buttons["close"].collidepoint(mouse_pos):
-                self.interaction_ui.close()
-                self.finish_interaction_sequence()
+                self.close_readable()
 
         elif mode == "item":
 
@@ -1909,7 +1918,9 @@ class InteractionController:
             ):
                 notification = self.interaction_ui.notification or {}
                 station = notification.get("echo_station")
-                if notification.get("achievement"):
+                if notification.get("item_id") == "t7_letter":
+                    self.open_newly_collected_t7_letter()
+                elif notification.get("achievement"):
                     self.show_next_item_notification()
                 elif notification.get("zero_photo"):
                     self.interaction_ui.close()
@@ -1946,6 +1957,11 @@ class InteractionController:
                 else:
                     self.return_from_interaction()
 
+
+    def open_newly_collected_t7_letter(self):
+        """確認取得信件後直接顯示內容，閱讀後才可繼續。"""
+        self.interaction_ui.close()
+        self.open_inventory_document("t7_letter", self.interaction_ui.objects["t7_letter"])
 
     def open_container_child(
         self,

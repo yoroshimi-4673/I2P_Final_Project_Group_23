@@ -2066,6 +2066,9 @@ class GameUI:
     # ========================================================
 
     def get_space_background_asset(self, game, background):
+        time_state = getattr(game, "chapter2_time", None)
+        if background.get("open_asset") and time_state and time_state.curtains.get(game.current_space):
+            return background["open_asset"]
         conditions = (game.chapter3_mechanisms.background_conditions(game)
                       if game.current_space in ROOMS and hasattr(game, "chapter3_mechanisms") else {})
         # 按設定優先序套用即時供電與水槽版本
@@ -3183,6 +3186,10 @@ class GameUI:
                 if item["id"] == "bad_end_01" and (art := self.load_image(ENDINGS[item["id"]]["art"])):
                     door = art.subsurface((403, 24, 72, 72))
                     screen.blit(pygame.transform.smoothscale(door, left_icon_rect.size), left_icon_rect)
+                elif item["id"] != "water_world" and (art := self.load_image(ENDINGS[item["id"]]["art"])):
+                    crop = left_icon_rect.fit(art.get_rect())
+                    crop.center = art.get_rect().center
+                    screen.blit(pygame.transform.smoothscale(art.subsurface(crop), left_icon_rect.size), left_icon_rect)
                 else:
                     self._draw_menu_icon(screen, "codex", left_icon_rect, (165, 245, 205))
 

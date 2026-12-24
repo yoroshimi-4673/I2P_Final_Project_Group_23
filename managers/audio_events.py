@@ -4,8 +4,7 @@ from math import ceil
 from story.water_ending import SCENE as WATER, END as WATER_END
 
 from game_states import CHOICE, DIALOGUE, GAME_OVER, PARKOUR, PASSWORD, SPACE, TIMING_CALIBRATION
-from mechanisms.chapter4.timing_calibration import RECEIVE_WINDOWS, SIGNAL_DELAY
-from story.chapter4_story import B_WAKE, B_WAX, B_WOOD
+from story.chapter4_story import B_WAKE, B_WAX, B_WOOD, B_IMPRINTED, C_MERGE
 
 ZERO = {
     "zero_photo_knock_1": "c4_zero_knock",
@@ -19,7 +18,7 @@ SPECIAL = {
     "t3_capsule_opened": "ch2_time_capsule",
     "d_handle_installed": "ch3_handle_fit",
     "d_white_door_opened": "world_door_open",
-    "c4_calibrated": "c4_link_delivered",
+    "c4_transferred": "c4_link_delivered",
     "anchor_fragments_placed": "ui_puzzle_clear",
     "echo_flow_ward": "c4_reverse_water",
 }
@@ -44,12 +43,15 @@ class Snapshot:
         self.state = game.game_state
         self.events = frozenset(game.story_events)
         self.items = frozenset(game.discovered_items)
+        self.held = frozenset(game.inventory)
         self.solved = frozenset(game.solved_puzzles)
         self.screen, self.overlay = screen, overlay
         self.controls = controls
         self.save = save.mode
         self.mode, self.obj = ui.mode, ui.current_object_id
         note = ui.notification or {}
+        self.reward = note.get("item_id") if ui.mode == "item_notification" else None
+        self.reward_status = note.get("status")
         self.badge = note.get("item_id") if ui.mode == "item_notification" and note.get(
             "sound_event") == "achievement_unlocked" else None
         self.depth = len(ui.parent_stack)
@@ -76,9 +78,8 @@ class Snapshot:
         self.seconds = ceil(game.collapse.remaining or 0)
         self.phase = getattr(game.counting, "phase", None)
         self.timing = game.timing_calibration
-        self.test_signal = self.timing.test_signal if self.timing else None
-        self.cursor = self.timing.cursor if self.timing else 0
-        self.preview = self.timing.preview if self.timing else None
+        self.attempts = self.timing.attempts if self.timing else 0
+        self.arrivals = self.timing.arrivals if self.timing else 0
         self.run = game.parkour
         if self.run:
             r = self.run
@@ -92,22 +93,13 @@ def simulation(old, new):
             old.scene == new.scene and new.scene in ("chapter_3_count", "scene_19_a", "scene_19_b", "scene_19_c")):
         if new.seconds < old.seconds and old.power == new.power:
             yield "ch3_timer_critical" if new.seconds <= 3 else "ch3_timer_tick"
-    # Follow actual beat crossings, including manual steps and the last confirmation frame.
     t = new.timing
     if t and old.timing is t and old.state == TIMING_CALIBRATION and (
             new.state == TIMING_CALIBRATION or "c4_calibrated" in new.events - old.events):
-        start = old.cursor if old.preview == new.preview and new.cursor >= old.cursor else 0
-        for beat in range(start + 1, new.cursor + 1):
-            if beat in t.sent:
-                yield "c4_signal_send"
-            if beat - SIGNAL_DELAY // 2 in t.sent:
-                yield "c4_beat_tick"
-            if beat - SIGNAL_DELAY in t.sent:
-                if beat in RECEIVE_WINDOWS:
-                    yield "c4_signal_receive"
-                    yield "c4_beat_window"
-                else:
-                    yield "c4_signal_miss"
+        if new.attempts > old.attempts:
+            yield "c4_signal_send"
+        if new.arrivals > old.arrivals:
+            yield "c4_signal_receive" if t.hit else "c4_signal_miss"
     r = new.run
     if not r or old.run is not r or old.state != PARKOUR or old.section != new.section:
         return
@@ -144,9 +136,11 @@ def operation(old, new, game, objects):
         ("delete_confirm_2", "delete_confirm_1"),
     }:
         return "ui_back"
-    if new.test_signal is not None and new.test_signal != old.test_signal and new.state == TIMING_CALIBRATION:
-        return "c4_signal_send"
+    if "c4_calibrated" in added:
+        return None
     if old.scene != new.scene:
+        if new.scene in (B_IMPRINTED, C_MERGE) and new.state == DIALOGUE:
+            return "ui_puzzle_clear"
         if new.scene == "scene_18_c":
             return "ch3_bad_ending"
         if new.scene in (B_WAKE, B_WAX, B_WOOD):
@@ -234,7 +228,8 @@ def operation(old, new, game, objects):
 
 class AudioEvents:
     """Transient comparisons only. Never serialized with a game or a save."""
-    def __init__(self, game, dialogue, ui, puzzle, save, interaction=None):
+    def __init__(self, game, dialogue, ui, puzzle, save, interaction=None, *, feedback=None):
+        self.feedback = feedback
         self.interaction = interaction
         if interaction:
             interaction.audio_sink = interaction.basketball.audio_sink = self.capture
@@ -242,6 +237,7 @@ class AudioEvents:
         self.reset()
 
     def reset(self):
+        self.deferred_success = None
         self.round_events = []
         self.countdown = None
         self.shot = None
@@ -303,11 +299,41 @@ class AudioEvents:
         old = self.previous
         new = self.previous = Snapshot(*self.sources, screen, overlay, controls)
         new.error = new.error or board_error
-        if self.egg_feedback(old, new) or not old:
+        egg = self.egg_feedback(old, new)
+        if not old:
+            return
+        solved = new.solved - old.solved
+        awarded = new.reward and new.reward != old.reward
+        pending = self.interaction.story_manager.pending_puzzle_id if self.interaction else None
+        start = (pending and new.state == DIALOGUE and new.line[0] == pending
+                 and (old.state != DIALOGUE or old.line[0] != pending))
+        if start:
+            self.deferred_success = pending
+        applied = self.deferred_success in solved
+        if applied:
+            self.deferred_success = None
+        success = (start or (solved and not applied)
+                   or (new.state == DIALOGUE and new.scene != old.scene and new.scene in (B_IMPRINTED, C_MERGE))
+                   or "anchor_fragments_placed" in new.events - old.events)
+        if self.feedback and screen == "game" and not overlay:
+            if "c4_calibrated" in new.events - old.events:
+                self.feedback("echo")
+            elif success:
+                self.feedback("clear")
+            elif awarded or (new.items - old.items and not applied):
+                self.feedback("item")
+        if egg:
             return
         timed = list(simulation(old, new))
         self.pending.extend(timed)
         cue = operation(old, new, game, ui.objects)
+        if start and pending not in ("t7_circuit", "t3_time_capsule"):
+            cue = "ui_puzzle_clear"
+        elif applied and cue == "ui_puzzle_clear":
+            cue = None
+        elif (awarded and new.reward_status == "item_found" and not new.badge
+              and new.reward in new.held - old.held and cue in (None, "ui_select")):
+            cue = "ui_item_get"
         if timed and cue == "ui_select":
             return
         if cue and (interactive or cue not in ("ui_select", "ui_back", "ui_dialogue_next")):

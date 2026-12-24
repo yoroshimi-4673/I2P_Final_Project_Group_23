@@ -21,7 +21,6 @@ from managers.pathfinding_manager import PathfindingManager
 from player import Player
 from test import test_chapter2_flow as flow
 from ui.developer_ui import DeveloperUI
-from ui.echo_station_ui import PANELS
 
 
 pygame = flow.pygame
@@ -69,7 +68,41 @@ class Chapter4EchoTests(unittest.TestCase):
         for digit in digits:
             self.press_key(pygame.key.key_code(digit), digit)
 
-    def test_panel_controls_follow_artwork_and_close_without_progress(self):
+    def test_layered_icons_use_original_artwork(self):
+        targets = {k for k in self.f.ui.objects if k.startswith(("e2_", "e3_", "e4_")) and "ui_asset" in self.f.ui.objects[k]} | {"c4_echo_door", "c_terminal"} | {"e2_exit_past", "e2_exit_now", "e2_exit_future",
+                                 "e3_ward_machine", "e3_ward_hall", "e3_machine_ward",
+                                 "e3_machine_hall", "e3_hall_ward", "e3_hall_machine"}
+        targets.update(("d_sink", "d_tank", "d_valve", "d_ventilator", "d_wheel",
+                        "d_white_door", "d1_cabinet"))
+        for target in targets:
+            with self.subTest(target=target):
+                path, crop = self.f.ui.interaction_icon(target)
+                if path is None:
+                    self.fail("Expected artwork for " + target)
+                    continue
+                self.assertTrue(path.startswith("assets/素材庫/"))
+                image = self.f.game_ui.load_image(path)
+                self.assertIsNotNone(image)
+                if crop is not None:
+                    self.assertTrue(image.get_rect().contains(pygame.Rect(crop)))
+                else:
+                    self.assertTrue("/物件/" in path or path.endswith("/互動標記_裂隙.png") or crop is not None)
+
+    def test_requested_object_art_and_reserved_previews(self):
+        chapter_3 = "assets/素材庫/第三章/物件/"
+        chapter_4 = "assets/素材庫/第四章/物件/"
+        passage = 'assets/素材庫/UI/互動標記_裂隙.png'
+        for target in ("d1_cabinet", "d1_bed", "d2_cabinet", "d2_pipe", "d3_door_rift",
+                       "d3_valve_rift"):
+            self.assertEqual(self.f.ui.interaction_icon(target), (passage, None))
+        self.assertEqual(self.f.ui.interaction_icon("e4_chute"), (chapter_4 + "掌上讀取終端.png", None))
+        self.assertEqual(self.f.ui.interaction_icon("e3_gate"), (chapter_3 + "白門_獨立物件.png", None))
+        for target in ("c4_echo_door", "e2_exit_past", "e2_exit_now", "e2_exit_future",
+                       "e3_ward_machine", "e3_ward_hall", "e3_machine_ward",
+                       "e3_machine_hall", "e3_hall_ward", "e3_hall_machine"):
+            self.assertEqual(self.f.ui.interaction_icon(target), (chapter_4 + "時間門.png", None))
+
+    def test_layered_panel_controls_close_without_progress(self):
         for size in ((640, 480), (800, 600), (1280, 960)):
             screen = pygame.Surface(size)
             for target, x, action in (("c_terminal", 368, "continue"), ("c4_echo_door", 400, "enter"),
@@ -79,17 +112,12 @@ class Chapter4EchoTests(unittest.TestCase):
                     self.assertTrue(self.f.interaction.open_object(target))
                     scene = self.game.current_scene
                     controls = self.f.ui.draw(screen, (-1, -1))
-                    art = self.f.game_ui.load_image(ECHO_ART + "UI/主控制台.png")
-                    panel = self.f.game_ui.get_fitted_image_rect(art, screen.get_rect().inflate(-32, -32))
-                    for key, left, top, right, bottom in (
-                        ("back", x, 368, x + 90, 413), (action, x + 100, 368, 638, 413),
-                        ("panel_close", 598, 119, 638, 158),
-                    ):
-                        rect = controls[key]
-                        self.assertEqual(rect.topleft, (panel.x + round(panel.w * left / 768),
-                                                       panel.y + round(panel.h * top / 564)))
-                        self.assertEqual(rect.bottomright, (panel.x + round(panel.w * right / 768),
-                                                           panel.y + round(panel.h * bottom / 564)))
+                    panel = pygame.Rect(0, 0, min(590, size[0] - 40), min(420, size[1] - 40))
+                    panel.center = screen.get_rect().center
+                    self.assertTrue(all(panel.contains(rect) for rect in controls.values()))
+                    self.assertIn(action, controls)
+                    self.assertFalse(controls["back"].colliderect(controls[action]))
+                    self.assertFalse(controls["panel_close"].colliderect(controls[action]))
                     self.f.interaction.handle_click(controls, controls["back"].midright)
                     self.assertTrue(self.f.ui.is_open())
                     self.f.interaction.handle_click(controls, controls["panel_close"].center)
@@ -389,9 +417,8 @@ class Chapter4EchoTests(unittest.TestCase):
                     self.assertEqual(dials, {(0, 1), (0, -1), (1, 1), (1, -1)} if preset == "gate" else set())
                     self.assertTrue(all(screen.get_rect().contains(rect) for rect in controls.values()))
                     if preset in ("anchor", "gate"):
-                        # 按照正式底圖範圍檢查操作熱區
-                        art = ui.load_image(f"{ECHO_ART}UI/{PANELS[target]}.png")
-                        panel = ui.get_fitted_image_rect(art, screen.get_rect().inflate(-32, -32))
+                        panel = pygame.Rect(0, 0, min(590, size[0] - 40), min(420, size[1] - 40))
+                        panel.center = screen.get_rect().center
                         self.assertTrue(all(panel.contains(rect) for rect in controls.values()))
 
                     if preset == "anchor":

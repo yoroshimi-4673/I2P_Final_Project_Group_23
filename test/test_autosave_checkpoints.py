@@ -77,6 +77,14 @@ class Checkpoints(unittest.TestCase):
             setattr(f, name, d[name])
         f.layout = d["ui_layout"]
         f.story = story = d["story_manager"]
+        # Scripted clicks below can span several rooms between two event polls.
+        def advance_room(change, warm):
+            vfx = d["vfx"]
+            vfx.travel(change, warm)
+            self.assertTrue(vfx.blocked)
+            vfx.update(.640 if warm else .420)
+            self.assertFalse(vfx.blocked)
+        story.room_effect = advance_room
         f.ui = d["interaction_ui"]
         f.interaction = d["interaction_controller"]
         f.manager = d["puzzle_manager"]
