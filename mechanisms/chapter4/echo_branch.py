@@ -27,6 +27,16 @@ ROOMS = {
     "E3_HALL": ("e3_gate", "e3_hall_ward", "e3_hall_machine"),
     "E4_LAB": ("e4_clock", "e4_chute", "e4_home"),
 }
+# The frame and dispenser remain part of the room after their one-time interaction.
+PICKUPS = {"e2_frame": Progress.MARK, "e2_paper": Progress.TRACE,
+           "e2_page": Progress.READING, "e4_chute": Progress.PAGE}
+
+
+def collected(game, target):
+    branch = getattr(game, "echo_branch", None)
+    return bool(target in PICKUPS and branch and branch.progress >= PICKUPS[target])
+
+
 DESTINATIONS = {
     "e2_past": "E2_PAST", "e2_now": "E2_NOW", "e2_future": "E2_FUTURE",
     **dict.fromkeys(("e2_exit_past", "e2_exit_now", "e2_exit_future"), "E2_HALL"),

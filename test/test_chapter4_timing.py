@@ -94,7 +94,8 @@ class Chapter4TimingTests(unittest.TestCase):
         ending_manager.unlock.assert_not_called()
         self.assertEqual((self.game.current_scene, self.game.current_space, self.game.game_state),
                          (CROSSROADS, LAB_SPACE, SPACE))
-        for item in (LAST_RECORD, FUTURE_REPLY, "d_palm"):
+        self.assertTrue(self.game.has_event("palm_evidence"))
+        for item in (LAST_RECORD, FUTURE_REPLY):
             self.assertEqual(self.game.inventory.count(item), 1)
             self.assertTrue(self.game.has_discovered_item(item))
         self.assertFalse(self.game.has_event("chapter_4_completed"))
@@ -117,7 +118,8 @@ class Chapter4TimingTests(unittest.TestCase):
                 self.preset(suffix)
                 self.assertEqual(self.game.current_scene, scene)
                 self.assertTrue(self.game.chapter3_trial)
-                self.assertTrue(self.game.has_item("d_palm"))
+                self.assertTrue(self.game.has_event("palm_evidence"))
+                self.assertFalse(self.game.has_item("d_palm"))
                 self.assertTrue(self.game.lab_investigation.palm_read)
                 self.assertTrue(self.game.time_link.queued)
         maps = MapManager(self.f.layout, ui, self.game)

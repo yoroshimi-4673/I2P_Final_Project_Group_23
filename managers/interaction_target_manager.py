@@ -1,4 +1,5 @@
 import pygame
+from mechanisms.chapter4.echo_branch import collected as echo_collected
 from mechanisms.chapter2_time import curtain_blocks
 from mechanisms.chapter4.day_cycle import WARD, ward_target_available
 from mechanisms.chapter4.lab_investigation import LAB_SPACE, lab_target_available
@@ -115,7 +116,7 @@ class InteractionTargetManager:
         if object_id == "d67_corner" and (space_id != "D3" or not corner_available(self.game)):
             return None
         if space_id in ECHO_ROOMS and (
-                self.game.current_scene != ECHO_EXPLORE or not self.game.echo_branch
+                echo_collected(self.game, object_id) or self.game.current_scene != ECHO_EXPLORE or not self.game.echo_branch
                 or not self.game.echo_branch.contains(space_id, object_id)):
             return None
         if space_id == WARD and not ward_target_available(self.game, object_id):

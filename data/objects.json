@@ -1004,12 +1004,6 @@
         "description": "裂隙通往 D3。",
         "ui_asset": "assets/素材庫/UI/互動標記ui.png"
     },
-    "d_palm": {
-        "name": "掌心的 7",
-        "type": "item",
-        "description": "汗水暈開了其餘墨跡。只有七還看得清楚。",
-        "ui_asset": "assets/素材庫/第四章/物件/掌心的7.png"
-    },
     "d_tank": {
         "name": "水槽",
         "type": "inspectable",

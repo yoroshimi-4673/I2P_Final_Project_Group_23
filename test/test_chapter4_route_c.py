@@ -62,7 +62,8 @@ class Chapter4RouteCTests(unittest.TestCase):
         events = list(self.game.story_events)
         knowledge = list(self.game.knowledge)
         puzzles = list(self.game.solved_puzzles)
-        self.assertIn("d_palm", inventory)
+        self.assertNotIn("d_palm", inventory)
+        self.assertTrue(self.game.has_event("palm_evidence"))
         self.assertTrue(self.story.chapter3.continue_to_chapter4())
         self.assertTrue(self.game.collapse.paused)
         self.assertIsNone(self.game.counting)
@@ -88,7 +89,7 @@ class Chapter4RouteCTests(unittest.TestCase):
         finish()
         self.assertEqual((self.game.current_scene, self.game.game_state), (C_TIME_LINK, TIME_LINK))
         self.assertEqual(self.game.chapter, 3)
-        self.assertEqual(self.game.inventory, inventory)
+        self.assertEqual(self.game.inventory, [i for i in inventory if i != "photo_1"])
         self.assertEqual(self.game.story_events, events)
         self.assertEqual(self.game.knowledge, knowledge)
         self.assertEqual(self.game.solved_puzzles, puzzles)
@@ -157,7 +158,8 @@ class Chapter4RouteCTests(unittest.TestCase):
                     self.assertEqual(self.game.current_scene, scene)
                     self.assertTrue(self.game.chapter3_trial)
                     self.assertTrue(self.game.has_event("chapter_3_completed"))
-                    self.assertTrue(self.game.has_item("d_palm"))
+                    self.assertTrue(self.game.has_event("palm_evidence"))
+                    self.assertFalse(self.game.has_item("d_palm"))
                     if self.game.game_state == DIALOGUE:
                         self.f.dialogue.current_index = 1
                     saves._save(1, self.screen.get_size(), (640, 480), screenshot=None)

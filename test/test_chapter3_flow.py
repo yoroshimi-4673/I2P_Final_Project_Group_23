@@ -54,7 +54,7 @@ class Chapter3FlowTests(unittest.TestCase):
         self.assertEqual(len(f.dialogue.lines), 7)
         f.finish()
         self.assertEqual((f.dialogue.dialogue_id, self.game.current_space), ("scene_16", "D1"))
-        self.assertEqual(self.game.inventory.count("d_palm"), 1)
+        self.assertEqual(self.game.inventory.count("d_palm"), 0)
         f.finish()
         f.finish()
         self.assertEqual((self.game.game_state, self.game.current_space, self.game.chapter), (SPACE, "D1", 2))
@@ -133,8 +133,7 @@ class Chapter3FlowTests(unittest.TestCase):
             f.interaction.handle_click(buttons, buttons["enter"].center)
             self.assertEqual(self.game.current_space, "D1")
             self.assertEqual(f.interaction.pending_entry_rift, reverse)
-        f.ui.open_object("d_palm")
-        self.assertIn("七", f.ui.result["description"])
+        self.assertNotIn("d_palm", f.ui.objects)
 
     def test_countdown_is_d1_only_and_expiration_is_one_shot(self):
         f = self.f
@@ -251,6 +250,7 @@ class Chapter3FlowTests(unittest.TestCase):
         self.assertTrue(save_manager.load_game(restored, 1, clone, restored_session=session))
         self.assertEqual((restored.current_space, restored.chapter, restored.collapse.remaining), ("D1", 2, 36))
         self.assertTrue(restored.collapse.paused)
-        self.assertTrue(restored.has_item("d_palm"))
+        self.assertTrue(restored.has_event("palm_evidence"))
+        self.assertFalse(restored.has_item("d_palm"))
         self.assertEqual((clone.rect, clone.direction), (player.rect, 3))
         self.assertEqual(session["player_viewport_size"], [524, 393])

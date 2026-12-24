@@ -1,4 +1,24 @@
 {
+    "memory_projections": {
+        "T0": {
+            "background": "assets/素材庫/第二章/T+0/T+0_open.png",
+            "objects": ["t0_desk", "t0_bed", "t0_bedside_drawer", "t0_child_safe", "t0_wardrobe"],
+            "daughter": {
+                "asset": "assets/素材庫/角色/daughter.png",
+                "x": 380, "y": 196, "width": 100, "height": 100,
+                "sprite_sheet": {"column": 2, "row": 0, "columns": 4, "rows": 4}
+            }
+        },
+        "T3": {
+            "background": "assets/素材庫/第二章/T-3/T-3_open.png",
+            "objects": ["t3_wardrobe", "t3_bed", "t3_desk", "t3_safe", "t3_bedside_table"],
+            "decorations": ["young_li_nian"]
+        },
+        "T7": {
+            "background": "assets/素材庫/第二章/T+7/background_withblack.png",
+            "objects": ["t7_desk", "t7_broken_bed", "t7_calendar", "t7_safe", "t7_bedside_table", "t7_wardrobe"]
+        }
+    },
     "terminal_panel": {
         "frame": "console",
         "source": [
@@ -2223,6 +2243,13 @@
                     269
                 ]
             ],
+            "decorations": {
+                "li_nian": {
+                    "asset": "assets/素材庫/角色/daughter.png",
+                    "x": 87, "y": 105, "width": 100, "height": 104,
+                    "sprite_sheet": {"column": 0, "row": 0, "columns": 4, "rows": 4}
+                }
+            },
             "objects": {
                 "b_book": {
                     "x": 437,
@@ -2640,6 +2667,7 @@
             "background": {
                 "asset": "assets/素材庫/第三章/地圖/D3_走廊.png",
                 "variants": {
+                    "d_white_door_opened": "assets/素材庫/第三章/地圖/開門.png",
                     "d_power_ready": "assets/素材庫/第三章/地圖/D3_走廊_通電.png"
                 }
             },

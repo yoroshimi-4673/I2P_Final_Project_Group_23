@@ -138,7 +138,7 @@ def checkpoint_ready(game, key):
         return coords.can_return() and not coords.submitted_coordinate
     zero = game.zero_investigation
     return (coords.submitted_coordinate == "000" and zero is not None and not zero.seen and not zero.station
-            and zero.photo_phase == "unseen" and not zero.door_opened and not game.has_item("d_palm"))
+            and zero.photo_phase == "unseen" and not zero.door_opened)
 
 
 class Chapter4Story:
@@ -157,6 +157,7 @@ class Chapter4Story:
                 or game.chapter < 3 or not game.has_event("chapter_3_completed")):
             return False
         game.collapse.paused = True
+        game.prepare_inventory(4)
         game.counting = game.parkour = game.memory_doors = game.day_cycle = None
         game.lab_investigation = LabInvestigation()  # 新路線保留前三章正式進度
         game.time_link = None
@@ -291,6 +292,7 @@ class Chapter4Story:
             return False
         self.game.collapse.paused = True
         self.game.counting = None
+        self.game.prepare_inventory(4)
         self.game.day_cycle = DayCycle()  # 病房日常狀態獨立於前三章
         self.game.current_space = None
         self._play_b(B_INTRO)
@@ -401,7 +403,7 @@ class Chapter4Story:
                 or self.game.chapter4_route != "A"
                 or self.game.chapter < 3 or not self.game.has_event("chapter_3_completed")):
             return False
-        # 進入第四章時保留跨章進度與道具
+        self.game.prepare_inventory(4)
         self.game.collapse.paused = True
         self.game.counting = None
         self.game.memory_doors = MemoryDoors()

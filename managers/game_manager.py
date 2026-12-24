@@ -16,6 +16,25 @@ ANCHOR_FRAGMENT_TARGETS = {
     "present_fragment": "present",
     "future_fragment": "future",
 }
+# Only story props expire. Collectibles, achievements and unknown legacy items survive.
+LAST_USE = {
+    "fragment_1": 1, "fragment_2": 1, "photo_1": 3,
+    **dict.fromkeys(ITEM_SOURCE, 2), **dict.fromkeys(ANCHOR_FRAGMENT_TARGETS, 2),
+    "d_handle": 3,
+    **dict.fromkeys(("c4_last_record", "c4_future_reply", "c4_other_photo",
+                     "echo_mark", "echo_trace", "echo_reading", "echo_last_page"), 4),
+}
+
+
+def reconcile_inventory(inventory, discovered, slots, chapter):
+    for key in (*inventory, *slots.values()):
+        if key and key != "d_palm" and key not in discovered:
+            discovered.append(key)
+    discovered[:] = [key for key in discovered if key != "d_palm"]
+    inventory[:] = [key for key in inventory if key != "d_palm" and key not in slots.values()
+                    and LAST_USE.get(key, chapter) >= chapter]
+
+
 T3_ASH_ITEMS = ("rubbing_paper", "pencil", "t7_letter")
 T7_UNLOCK_MESSAGE = "T+7 已確認。T-3 解鎖。"
 
@@ -79,7 +98,7 @@ class GameManager:
     # ======== 圖鑑欄 ======== #
 
     def discover_item(self, item_id):  # 將曾經取得過的道具加入圖鑑紀錄
-        if item_id in ("d_seawater_filter", "ch2_basketball_court"):
+        if item_id in ("d_palm", "d_seawater_filter", "ch2_basketball_court"):
             return False
         if self.demo_mode and OBJECTS.get(item_id, {}).get("easter_egg"):
             return False
@@ -96,7 +115,7 @@ class GameManager:
 
     def acquire_items(self, item_id, objects=OBJECTS):
         """依取得順序回傳本次新增的道具，成就沿用存檔內的發現紀錄。"""
-        if item_id in self.scene13_anchor_slots.values():
+        if item_id == "d_palm" or item_id in self.scene13_anchor_slots.values():
             return []
         if item_id == "seed_bag" and self.chapter2_time.planted:
             return []
@@ -293,6 +312,18 @@ class GameManager:
 
 
     # ======== Chapter ======== #
+
+    def prepare_inventory(self, chapter):
+        reconcile_inventory(self.inventory, self.discovered_items, self.scene13_anchor_slots, chapter)
+
+    def place_fragment(self, item, slot):
+        if (item not in ANCHOR_FRAGMENT_TARGETS or ANCHOR_FRAGMENT_TARGETS[item] != slot
+                or self.scene13_anchor_slots[slot] or item not in self.inventory):
+            return False
+        self.scene13_anchor_slots[slot] = item
+        self.discover_item(item)
+        self.inventory.remove(item)
+        return True
 
     def complete_chapter(self, chapter_number):  # 更新玩家目前已經完成的最高章節
         if chapter_number > self.chapter:

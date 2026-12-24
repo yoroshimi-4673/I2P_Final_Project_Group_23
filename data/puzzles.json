@@ -237,11 +237,7 @@
         "success_message": "錨點驗證通過。",
         "wrong_message": "錨點驗證失敗。",
         "requirements": {
-            "items": [
-                "past_fragment",
-                "present_fragment",
-                "future_fragment"
-            ]
+            "anchor_slots_filled": true
         },
         "on_complete": {
             "type": "story_event",

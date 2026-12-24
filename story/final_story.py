@@ -130,7 +130,6 @@ class FinalStory:
         elif scene == D_ZERO:
             self.play(D_WAKE)
         elif scene == D_WAKE:
-            game.remove_item("d_palm")
             game.zero_investigation = ZeroInvestigation()
             self.show(ZERO_SCENE, SPACE, ZERO_SPACE)
         elif scene == D_PHOTO and game.zero_investigation.finish_photo():
