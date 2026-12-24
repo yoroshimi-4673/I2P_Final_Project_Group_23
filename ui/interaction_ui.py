@@ -1530,18 +1530,17 @@ class InteractionUI:
             return
         if self.game.current_space not in ("CH2_CORRIDOR", "T0", "T7", "T3"):
             return
-        if (self.puzzle_controller.current_puzzle_id != puzzle
-                and puzzle not in self.game.puzzle_attempts):
+        stage = self.puzzle_controller.puzzle_manager.get_failure_stage(puzzle)
+        if self.puzzle_controller.current_puzzle_id != puzzle and stage == "far":
             self.wall_transition = None
             return
         config = self.game_ui.ui_layout["chapter2_effects"]["white_wall"]
-        stage = self.puzzle_controller.puzzle_manager.get_failure_stage(
-            "anchor_age_verification"
-        )
         now = pygame.time.get_ticks()
         target = config["stages"].get(stage, 0)
         if self.wall_transition is None:
-            self.wall_transition = (now, 0, target)
+            # 讀檔後直接呈現既有遮蔽，首次開啟終端機才從零開始。
+            initial = target if stage != "far" and puzzle in self.game.puzzle_attempts else 0
+            self.wall_transition = (now, initial, target)
         start, initial, previous = self.wall_transition
         t = min(1, max(0, (now - start) / 300))
         ratio = initial + (previous - initial) * t * t * (3 - 2 * t)

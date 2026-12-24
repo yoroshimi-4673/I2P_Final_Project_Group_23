@@ -11,7 +11,7 @@ from mechanisms.chapter2_time import curtain_blocks
 from controllers.flower_controller import open_flower, operate_flower
 from controllers.button_focus import neighbor, rectangles
 from controllers.basketball_controller import BasketballController
-from managers.sixty_seven_manager import Race, BGM, COUNTDOWN_MS, INTRO_MS, TARGET, now_ms
+from managers.sixty_seven_manager import Race, BGM, COUNTDOWN_MS, INTRO_MS, ROUND_TIMES, TARGET, now_ms
 from managers.interaction_target_manager import court_revealed, corner_revealed, corner_available, filter_revealed
 from story.water_ending import FILTER
 
@@ -177,7 +177,7 @@ class InteractionController:
         race.update()
         race.start()
         if preset != "egg_67_countdown":
-            while not race.champion:
+            for _ in ROUND_TIMES:
                 offset += COUNTDOWN_MS + 4000
                 for i in range(TARGET):
                     race.press(6 + i % 2)
@@ -712,7 +712,10 @@ class InteractionController:
         if key == "anchor_age_verification":
             self.interaction_ui.wall_transition = None
             pc.reset_anchor_drag_state()
+            self.game.current_scene = "scene_13_anchor_terminal"
+            self.game.complete_event("scene_13_started")
             if self.game.anchor_fragments_are_placed():
+                self.game.complete_event("anchor_age_puzzle_ready")
                 self.open_anchor_age_verification()
             else:
                 self.open_anchor_terminal()

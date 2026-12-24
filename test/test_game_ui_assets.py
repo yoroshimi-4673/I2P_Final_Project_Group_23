@@ -100,16 +100,19 @@ class GameUIAssetTests(unittest.TestCase):
         hotbar = self.ui.draw_hotbar(self.screen, self.game, 0, 0, (0, 0))
         self.assertEqual(len(hotbar["slots"]), 5)
         settings = SimpleNamespace(volume=50)
-        item_controller = Mock()
-        item_controller.get_selected_item.return_value = "t7_letter"
+        from controllers.hotbar_controller import HotbarController
+        item_controller = HotbarController(self.game, self.ui, Mock(), Mock())
+        item_controller.open_item = Mock()
         open_codex = Mock()
         namespace = {
             "space_hud_buttons": buttons, "settings_controller": settings, "game": self.game,
             "show_interaction_markers": True, "open_codex": open_codex,
             "can_navigate_scene": lambda: True, "hotbar_controller": item_controller,
         }
+        namespace["navigation_controller"] = Mock()
+        namespace["handle_hotbar_click"] = home_function("handle_hotbar_click", namespace)
         click = home_function("handle_exploration_click", namespace)
-        for rect in (buttons["sound"], buttons["toggle_markers"], buttons["codex"], hotbar["inspect"]):
+        for rect in (buttons["sound"], buttons["toggle_markers"], buttons["codex"], hotbar["slots"][0]):
             # 以滑鼠事件座標呼叫探索點擊處理
             event = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=rect.center)
             click(event.pos, self.screen, [], [], {}, {}, hotbar, False)
@@ -117,7 +120,9 @@ class GameUIAssetTests(unittest.TestCase):
         self.assertFalse(namespace["show_interaction_markers"])
         open_codex.assert_called_once_with(from_settings=False)
         item_controller.open_item.assert_called_once_with("t7_letter")
-        self.assertIsNone(self.ui.draw_hotbar(self.screen, self.game, 1, 0, (0, 0))["inspect"])
+        self.assertNotIn("inspect", hotbar)
+        click(hotbar["slots"][1].center, self.screen, [], [], {}, {}, hotbar, False)
+        item_controller.open_item.assert_called_once_with("t7_letter")
 
     def test_time_room_marker_clicks(self):
         from managers.game_manager import GameManager

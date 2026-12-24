@@ -12,11 +12,20 @@
         "T3": {
             "background": "assets/素材庫/第二章/T-3/T-3_open.png",
             "objects": ["t3_wardrobe", "t3_bed", "t3_desk", "t3_safe", "t3_bedside_table"],
-            "decorations": ["young_li_nian"]
+            "daughter": {
+                "asset": "assets/素材庫/角色/daughter.png",
+                "x": 346, "y": 130, "width": 100, "height": 100,
+                "sprite_sheet": {"column": 2, "row": 0, "columns": 4, "rows": 4}
+            }
         },
         "T7": {
             "background": "assets/素材庫/第二章/T+7/background_withblack.png",
-            "objects": ["t7_desk", "t7_broken_bed", "t7_calendar", "t7_safe", "t7_bedside_table", "t7_wardrobe"]
+            "objects": ["t7_desk", "t7_broken_bed", "t7_calendar", "t7_safe", "t7_bedside_table", "t7_wardrobe"],
+            "daughter": {
+                "asset": "assets/素材庫/角色/daughter.png",
+                "x": 121, "y": 272, "width": 100, "height": 100,
+                "sprite_sheet": {"column": 2, "row": 0, "columns": 4, "rows": 4}
+            }
         }
     },
     "terminal_panel": {
@@ -779,7 +788,7 @@
         },
         "E2_PAST": {
             "background": {
-                "asset": "assets/素材庫/第四章/回聲門支線/地圖/第二章_T-3缺了一格的病房.png"
+                "asset": "assets/素材庫/第二章/T-3/T-3_open.png"
             },
             "hud": {
                 "chapter": "折返・第二章",
@@ -1060,7 +1069,7 @@
         },
         "E2_NOW": {
             "background": {
-                "asset": "assets/素材庫/第四章/回聲門支線/地圖/第二章_T+0左右顛倒的病房.png"
+                "asset": "assets/素材庫/第二章/T+0/T+0_open.png"
             },
             "hud": {
                 "chapter": "折返・第二章",
@@ -1333,7 +1342,7 @@
         },
         "E2_FUTURE": {
             "background": {
-                "asset": "assets/素材庫/第四章/回聲門支線/地圖/第二章_T+7時間停住的病房.png"
+                "asset": "assets/素材庫/第二章/T+7/background_withblack.png"
             },
             "hud": {
                 "chapter": "折返・第二章",
@@ -2246,14 +2255,14 @@
             "decorations": {
                 "li_nian": {
                     "asset": "assets/素材庫/角色/daughter.png",
-                    "x": 87, "y": 105, "width": 100, "height": 104,
+                    "x": 62, "y": 115, "width": 150, "height": 156,
                     "sprite_sheet": {"column": 0, "row": 0, "columns": 4, "rows": 4}
                 }
             },
             "objects": {
                 "b_book": {
-                    "x": 437,
-                    "y": 167,
+                    "x": 213,
+                    "y": 162,
                     "width": 49,
                     "height": 35,
                     "label": "彩色繪本",
@@ -2668,7 +2677,7 @@
                 "asset": "assets/素材庫/第三章/地圖/D3_走廊.png",
                 "variants": {
                     "d_white_door_opened": "assets/素材庫/第三章/地圖/開門.png",
-                    "d_power_ready": "assets/素材庫/第三章/地圖/D3_走廊_通電.png"
+                    "d_power_ready": "assets/素材庫/第三章/地圖/開門.png"
                 }
             },
             "hud": {

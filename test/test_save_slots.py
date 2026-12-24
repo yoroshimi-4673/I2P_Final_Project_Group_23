@@ -411,7 +411,7 @@ class SaveSlotTests(unittest.TestCase):
         screen = pygame.display.set_mode((800, 600))
         gui = GameUI({"base_resolution": {"width": 800, "height": 600}}, {}, {})
         buttons = gui.draw_settings_overlay(screen, (0, 0), 50)
-        self.assertEqual(set(buttons), {"save", "tutorial", "autosave", "slider", "codex", "menu", "close"})
+        self.assertEqual(set(buttons), {"language", "save", "tutorial", "autosave", "slider", "codex", "menu", "close"})
         settings = SettingsController()
         self.assertEqual(settings.handle_click(buttons, buttons["save"].center), "open_save")
         self.assertEqual(settings.handle_click(buttons, buttons["menu"].center), "go_menu")

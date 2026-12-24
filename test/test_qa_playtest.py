@@ -53,7 +53,8 @@ class PlaytestRegression(unittest.TestCase):
                     self.assertTrue(all(self.ui.get_sidebar_rect(screen).contains(rect) for rect in data["slots"]))
                     self.assertEqual(bool(data["right"]), total > 5)
                     self.assertFalse(data["left"])
-                    self.assertEqual(bool(data["inspect"]), total > 0)
+                    self.assertNotIn("inspect", data)
+                    self.assertEqual(data["visible_items"], list(reversed(self.game.inventory))[:5])
                     if not total:
                         self.assertIsNone(hotbar.get_selected_item())
                         continue

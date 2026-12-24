@@ -546,7 +546,7 @@ def draw_dialogue_background(
         # 病房活動接回既有探索對話分支
         if game.current_space is None or line.get("background"):
             default = (
-                "assets/素材庫/第三章/地圖/D3_走廊_通電.png"
+                "assets/素材庫/第三章/地圖/開門.png"
                 if dialogue_id in ("scene_21_b_imprinted", "scene_22_b")
                 else "assets/素材庫/第四章/原始場景/三〇七病房_白天過場.png"
             )
@@ -889,6 +889,7 @@ show_interaction_markers = False  # 預設隱藏，可由 HUD 手動開啟
 space_hud_buttons = {}
 save_controller = SaveController(
     settings=settings_controller, formal_play=lambda: ui_screen == UI_GAME and not gm_trial_mode,
+    retry_snapshot=puzzle_manager.retry_snapshot,
     game=game, player=player, hotbar_controller=hotbar_controller,
     dialogue_controller=dialogue_controller, story_manager=story_manager,
 )
@@ -1185,9 +1186,7 @@ def open_game_save(return_after_save=False):
         if return_after_save:
             handle_save_action(("menu", None))  # 試玩返回主選單時略過存檔
         return
-    if game.game_state == GAME_OVER:
-        if return_after_save:
-            handle_save_action(("menu", None))
+    if game.game_state == GAME_OVER and not return_after_save:
         return
     if game.egg_save_locked:
         if return_after_save and story_manager.water:
@@ -1259,7 +1258,7 @@ def restore_loaded_session(session):
     last_player_space = game.current_space if has_map_position else None
     last_gameplay_frame = None
 
-    if story_manager.resume_chapter_boundary():
+    if game.current_scene in ("chapter_2_end", "chapter_3_end") and story_manager.resume_chapter_boundary():
         pass
     elif game.current_scene in ROUTE_A_SCENES | ROUTE_B_SCENES | ROUTE_C_SCENES and story_manager.chapter4.restore(session.get("dialogue")):
         pass
@@ -1501,7 +1500,7 @@ def draw_game_over(
     button_height = 42
 
     buttons = {
-        "restart": pygame.Rect(
+        "menu": pygame.Rect(
             width // 2
             - button_width // 2,
 
@@ -1511,7 +1510,7 @@ def draw_game_over(
             button_height
         ),
 
-        "menu": pygame.Rect(
+        "settings": pygame.Rect(
             width // 2
             - button_width // 2,
 
@@ -1519,27 +1518,8 @@ def draw_game_over(
 
             button_width,
             button_height
-        ),
-
-        "settings": pygame.Rect(
-            width // 2
-            - button_width // 2,
-
-            height // 2 + 155,
-
-            button_width,
-            button_height
         )
     }
-
-    game_ui.draw_button(
-        screen,
-        "重新挑戰",
-        buttons["restart"],
-        buttons["restart"].collidepoint(
-            mouse_pos
-        )
-    )
 
     game_ui.draw_button(
         screen,
@@ -3220,18 +3200,6 @@ while running:
             elif game.game_state == GAME_OVER:
 
                 if game_over_buttons[
-                    "restart"
-                ].collidepoint(
-                    mouse_pos
-                ):
-
-                    if interaction_controller.retry_challenge():
-                        navigation_controller.cancel()
-                        pressed_keys.clear()
-                        vfx.clear()
-
-
-                elif game_over_buttons[
                     "menu"
                 ].collidepoint(
                     mouse_pos

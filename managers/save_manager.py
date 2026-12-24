@@ -567,7 +567,9 @@ def save_game(
 ):  # 將目前所有重要遊戲狀態寫入JSON存檔
     if getattr(game, "demo_mode", False):
         raise ValueError("Demo sessions cannot be saved")
-    if game.game_state == GAME_OVER or (game.game_over_reason and game.game_state == PASSWORD):
+    if game.game_state == GAME_OVER or (game.game_state == PASSWORD
+            and game.puzzle_attempts.get("anchor_age_verification") == 0
+            and not game.anchor_verification_complete()):
         raise ValueError("Cannot overwrite a checkpoint with a failed challenge")
     if getattr(game, "egg_save_locked", False):
         raise ValueError("Saving is disabled for this Easter egg session")

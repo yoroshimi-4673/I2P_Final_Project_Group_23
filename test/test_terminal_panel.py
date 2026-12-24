@@ -164,8 +164,9 @@ class TerminalPanelTests(unittest.TestCase):
                 self.game.inventory[:] = list(self.f.objects)[:count]
                 data = self.ui.draw_hotbar(screen, self.game, 0, 0, (-1, -1),
                                            top=hud["_sidebar_hotbar_top"], terminal_top=rect.top)
+                self.assertNotIn("inspect", data)
                 self.assertTrue(all(hit.bottom <= rect.top for hit in
-                                    [*data["slots"], *(data[k] for k in ("inspect", "left", "right") if data[k])]))
+                                    [*data["slots"], *(data[k] for k in ("left", "right") if data[k])]))
             self.assertNotIn("_terminal_top", self.ui.draw_space_hud(screen, self.game, show_terminal=False))
         self.game.enter_space("D1")
         narrow = pygame.Surface(SIZES[0])

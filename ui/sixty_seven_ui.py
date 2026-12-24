@@ -1,5 +1,6 @@
 """共用調查面板內的 67 王比賽。"""
 import pygame
+from localization import translate
 from managers.sixty_seven_manager import COUNTDOWN_MS, INTRO_MS, PENALTY_MS, TARGET
 
 ROOT = "assets/素材庫/彩蛋素材庫/03_67王/"
@@ -45,31 +46,36 @@ def draw_race(panel, screen, mouse):
         label(f"{count} / {TARGET}", y, x=581)
 
     phase = race.phase
+    target = translate("第 {round}/3 輪　目標 {time:.2f} 秒").format(
+        round=race.round_number, time=race.computer_ms / 1000)
     if phase in ("intro", "rules"):
         # 素材清單僅提供總時長，六幀等分，規則頁保留末幀。
         frame = min(6, 1 + race.elapsed_ms * 6 // INTRO_MS)
         ui.draw_asset(screen, ROOT + f"過場_挑戰者登場/{frame:02}.png", box(237, 20, 210, 210))
         if phase == "rules":
-            label("第 1/3 輪　目標 10.00 秒", 246, GOLD, 34)
+            label(target, 246, GOLD, 34)
             label("從 6 開始，交替按 6、7，共按對 67 下。", 297)
             label("按錯不計次，每次加罰 0.67 秒。", 334)
-            label("依序挑戰 10、8、6.70 秒，三輪全勝獲得「67王」徽章。", 371, MINT)
+            label("挑戰67王，三輪全勝獲得「67王」徽章。", 371, MINT)
             button("start", "開始比賽", 133, 410)
     else:
         ui.draw_asset(screen, ROOT + "67王挑戰者.png", box(47, 26, 90, 90))
         if phase == "result":
             heading = {"player": "你是 67 王！" if race.champion else "本輪勝利", "tie": "平手", "computer": "電腦勝出"}[race.result]
         elif phase == "countdown":
-            heading = f"準備起跑   {(COUNTDOWN_MS - race.elapsed_ms + 999) // 1000}"
+            heading = translate("準備起跑   {seconds}").format(seconds=(COUNTDOWN_MS - race.elapsed_ms + 999) // 1000)
         else:
-            heading = f"下一鍵   {race.next_digit}"
+            heading = translate("下一鍵   {key}").format(key=race.next_digit)
         label(heading, 62, GOLD, 38)
-        label(f"第 {race.round_number}/3 輪　目標 {race.computer_ms / 1000:.2f} 秒", 110, MINT, 23)
+        label(target, 110, MINT, 23)
         bar("玩家", race.correct_count, 146, MINT)
         bar("電腦", race.computer_count, 201, GOLD)
-        score = "未完成" if phase == "result" and race.correct_count < TARGET else f"{race.score / 100:.2f} 秒"
-        label(f"玩家（含加罰） {score}     電腦  {race.computer_ms / 1000:.2f} 秒", 257)
-        label(f"按錯 {race.mistakes} 次     累計加罰 +{race.mistakes * PENALTY_MS / 1000:.2f} 秒", 296,
+        score = (translate("未完成") if phase == "result" and race.correct_count < TARGET
+                 else translate("{score:.2f} 秒").format(score=race.score / 100))
+        label(translate("玩家（含加罰） {score}     電腦  {time:.2f} 秒").format(
+            score=score, time=race.computer_ms / 1000), 257)
+        label(translate("按錯 {count} 次     累計加罰 +{time:.2f} 秒").format(
+            count=race.mistakes, time=race.mistakes * PENALTY_MS / 1000), 296,
               RED if race.error else WHITE)
         if phase == "result":
             action = "再挑戰三輪" if race.champion else "下一輪" if race.result == "player" else "重試本輪"

@@ -35,11 +35,21 @@ class FinalPolish02(TestCase):
                 self.ui.draw_memory_scene(self.screen, self.g, scene)
                 frames.append(pygame.image.tostring(self.screen, "RGB"))
             self.assertEqual(frames[0], frames[1], room)
-        actor = layout["memory_projections"]["T0"]["daughter"]
-        self.assertEqual((actor["x"], actor["y"], actor["sprite_sheet"]["column"]), (380, 196, 2))
+            projection = layout["memory_projections"][room]
+            actor = projection["daughter"]
+            expected = {"T0": (380, 196), "T3": (346, 130), "T7": (121, 272)}
+            self.assertEqual((actor["x"], actor["y"]), expected[room])
+            self.assertEqual(actor["sprite_sheet"]["column"], 2)
+            self.assertNotIn(room.lower() + "_pot", projection["objects"])
+            self.assertNotIn("t3_time_capsule", projection["objects"])
+            echo = {"T3": "E2_PAST", "T0": "E2_NOW", "T7": "E2_FUTURE"}[room]
+            self.assertEqual(layout["spaces"][echo]["background"]["asset"], projection["background"])
         ward = layout["spaces"]["C4_WARD"]
         child = ward["decorations"]["li_nian"]
         self.assertEqual(child["sprite_sheet"]["column"], 0)
+        self.assertEqual(self.ui.scale_rect(self.screen, child), pygame.Rect(62, 115, 150, 156))
+        book = self.ui.scale_rect(self.screen, ward["objects"]["b_book"])
+        self.assertEqual((book.center, book.size), ((237, 179), (49, 35)))
         self.assertFalse(child.get("solid"))
         self.assertNotIn("li_nian", ward["objects"])
 

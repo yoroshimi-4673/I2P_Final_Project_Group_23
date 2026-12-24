@@ -217,7 +217,8 @@ class Chapter4EchoTests(unittest.TestCase):
         for room, preset in zip(ROOMS, ROOM_PRESETS, strict=True):
             self.preset(preset)
             self.assertEqual(room, self.game.current_space)
-            self.assertEqual(ui.load_image(self.f.layout["spaces"][room]["background"]["asset"]).get_size(), (800, 600))
+            size = (1536, 1024) if room in ("E2_PAST", "E2_NOW", "E2_FUTURE") else (800, 600)
+            self.assertEqual(ui.load_image(self.f.layout["spaces"][room]["background"]["asset"]).get_size(), size)
             data = maps.build_space_runtime_data(room, vp)
             objects, regions = data["object_rects"], data["interaction_rects"]
             walls, poly = list(data["collision_rects"].values()), data["walkable_polygon"]

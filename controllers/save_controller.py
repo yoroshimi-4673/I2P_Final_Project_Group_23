@@ -4,7 +4,7 @@ import logging
 import pygame
 
 import managers.save_manager as save_manager
-from game_states import CHOICE, DIALOGUE, PASSWORD, SPACE, SUCCESS
+from game_states import CHOICE, DIALOGUE, GAME_OVER, PASSWORD, SPACE, SUCCESS
 from story.chapter3_story import BAD_END
 from story.chapter4_story import CHECKPOINTS, CHECKPOINT_SCENES, PARKOUR_CHECKPOINT_IDS, checkpoint_ready
 from managers.interaction_target_manager import filter_available
@@ -30,7 +30,9 @@ class SaveController:
     START_ACTIONS = (("new", "開始新遊戲"), ("load", "讀取進度"), ("back", "返回"))
 
     def __init__(self, *, game=None, player=None, hotbar_controller=None,
-                 dialogue_controller=None, story_manager=None, settings=None, formal_play=None):
+                 dialogue_controller=None, story_manager=None, settings=None, formal_play=None,
+                 retry_snapshot=None):
+        self.retry_snapshot = retry_snapshot
         self.settings = settings
         self.formal_play = formal_play
         self._pending_map_save = None
@@ -262,6 +264,14 @@ class SaveController:
         session = {"screen_size": list(screen_size)}
         if player_viewport_size is not None:
             session["player_viewport_size"] = list(player_viewport_size)  # 區分新版與舊版角色座標基準
+        if self.game.game_state == GAME_OVER:
+            if (autosave or not self.return_after_save or not self.retry_snapshot
+                    or self.game.chapter3_trial or not self.player
+                    or (self.formal_play and not self.formal_play())):
+                raise ValueError("Only a manual return-to-menu save is allowed")
+            save_manager.save_game(self.retry_snapshot(), slot, self.player, self.hotbar_controller,
+                                   screenshot, session=session, validate=True)
+            return
         dialogue = self.dialogue_controller
         if dialogue is not None and not dialogue.finished and (
             self.game.game_state == DIALOGUE
@@ -435,7 +445,8 @@ class SaveController:
 
     def back(self):
         if (self.return_after_save and self.mode in ("return", "slots")
-                and getattr(self.game, "current_scene", None) == BAD_END):
+                and (getattr(self.game, "current_scene", None) == BAD_END
+                     or getattr(self.game, "game_state", None) == GAME_OVER)):
             return "game", None
         if self.mode == "delete_confirm_2":
             self.show("delete_confirm_1")

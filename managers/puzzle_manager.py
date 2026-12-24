@@ -1,3 +1,5 @@
+from copy import copy
+
 from game_states import GAME_OVER, SPACE
 from managers.interaction_manager import collect_item
 
@@ -394,6 +396,22 @@ class PuzzleManager:
             "far"
         )
 
+    def retry_snapshot(self):
+        """Only the save copy leaves GAME_OVER. Cancelling or a failed write changes nothing."""
+        game = copy(self.game)
+        game.puzzle_attempts = game.puzzle_attempts.copy()
+        key = PuzzleManager(game, self.puzzles, self.objects).retry_challenge()
+        if not key or game.current_space != self.game.current_space:
+            raise ValueError("No safe challenge position")
+        if key == "anchor_age_verification":
+            game.current_scene = "scene_13_anchor_terminal"
+            game.story_events = game.story_events.copy()
+            game.complete_event("scene_13_started")
+            if game.anchor_fragments_are_placed():
+                game.complete_event("anchor_age_puzzle_ready")
+                game.complete_event("anchor_age_ui_opened")
+        return game
+
     def retry_challenge(self):
         """失敗不會移動玩家或發獎，僅需重設當次挑戰的次數。"""
         game = self.game
@@ -402,10 +420,11 @@ class PuzzleManager:
         rooms = {"chapter1_password": "C", "t3_time_capsule": "T3",
                  "anchor_age_verification": "CH2_CORRIDOR"}
         for key, room in rooms.items():
-            failure = self.puzzles[key]["failure"]
+            failure = self.puzzles.get(key, {}).get("failure")
+            if not failure:
+                continue
             if game.game_over_reason != failure["reason"] and not (
-                    not game.game_over_reason and game.current_space == room
-                    and self.get_remaining_attempts(key) == 0):
+                    game.current_space == room and self.get_remaining_attempts(key) == 0):
                 continue
             game.puzzle_attempts.pop(key, None)
             game.game_over_reason = None

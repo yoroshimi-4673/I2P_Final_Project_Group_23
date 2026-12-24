@@ -133,7 +133,7 @@ class Chapter3MechanismTests(unittest.TestCase):
         self.assertEqual(self.game.collapse.remaining, 15)
         self.assertEqual(self.background("D1"), "D1_病房_通電")
         self.assertEqual(self.background("D2"), "D2_機房_空水槽通電")
-        self.assertEqual(self.background("D3"), "D3_走廊_通電")
+        self.assertEqual(self.background("D3"), "開門")
         self.assertIn("85", self.state.view(self.game, "d_ventilator")[0])
         self.assertFalse(self.game.has_event("d_white_door_opened"))
         self.game.collapse.remaining = 11

@@ -28,12 +28,8 @@ import pygame
 from managers.interaction_target_manager import court_revealed, filter_available, filter_revealed, corner_available, corner_revealed, pixel_revealed
 
 
-# Paper is baked into these 800x600 backgrounds. Draw matching strips from the
-# same image over collected pages, keeping the chute and its metal lip intact.
-# Each strip is (destination x, y, width, height, source x, source width).
+# Only the lab slip is baked into its background. Cover it after pickup.
 ECHO_COVERS = {
-    "E2_NOW": ("e2_paper", [(500, 295, 60, 62, 240, 60)]),
-    "E2_FUTURE": ("e2_page", [(229, 293, 46, 32, 330, 46)]),
     "E4_LAB": ("e4_chute", [(599, 135, 33, 26, 584, 14),
                             (604, 161, 31, 38, 575, 28),
                             (586, 199, 63, 27, 541, 44)]),
@@ -2178,16 +2174,8 @@ class GameUI:
         loc_lbl = self.font_small.render("位置", True, (150, 175, 172))
         screen.blit(loc_lbl, (loc_icon.right + 8, loc_box.centery - loc_lbl.get_height() // 2))
 
-        current_level = self.levels.get(game.current_space, {})
-        rate_str = ""
-        if "convergence_rate" in current_level:
-            rate = current_level["convergence_rate"]
-            if game.has_event("photo_back_seen") and game.current_space in ("A", "B", "C"):
-                rate = {"A": 81, "B": 55, "C": 37}[game.current_space]
-            rate_str = f" ({rate}%)"
-
         loc_val = localized_font("microsoftjhenghei", 15, bold=True).render(
-            f"{space_label}{rate_str}", True, (240, 246, 244)
+            space_label, True, (240, 246, 244)
         )
         screen.blit(loc_val, (loc_box.right - loc_val.get_width() - 10, loc_box.centery - loc_val.get_height() // 2))
 
@@ -2322,8 +2310,6 @@ class GameUI:
                 image = self.load_image(background_asset)
                 for x, y, width, height, source_x, source_width in strips:
                     patch = image.subsurface((source_x, y, source_width, height))
-                    if current_space == "E2_NOW":
-                        patch = pygame.transform.flip(patch, True, False)
                     rect = self.scale_rect(screen, dict(x=x, y=y, width=width, height=height))
                     screen.blit(pygame.transform.smoothscale(patch, rect.size), rect)
 
@@ -2418,6 +2404,8 @@ class GameUI:
 
             # 花盆與矮櫃共用點擊區。
             art_rect = self.scale_rect(screen, object_layout["draw_rect"]) if "draw_rect" in object_layout else rect
+            if object_id in ("e2_paper", "e2_page"):
+                self.draw_item_asset(screen, object_id, rect, padding=0)
             if render_mode == "background" and object_layout.get("draw_background_prop"):
                 self.draw_asset(screen, object_layout["asset"], rect)  # 獨立背景素材在角色之前繪製
             elif render_mode != "background":

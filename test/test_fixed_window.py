@@ -45,7 +45,7 @@ class FixedWindowTests(unittest.TestCase):
         yield []
         self.assertEqual(d["ui_overlay"], "settings")
         buttons = d["game_ui"].draw_settings_overlay(screen.copy(), (-1, -1), 50, allow_save=False)
-        self.assertEqual(set(buttons), {"tutorial", "autosave", "slider", "menu", "close", "codex"})
+        self.assertEqual(set(buttons), {"language", "tutorial", "autosave", "slider", "menu", "close", "codex"})
         yield r.click(buttons["tutorial"])
         self.assertTrue(d["tutorial_guide_open"])
         yield r.key(pygame.K_ESCAPE)
@@ -123,12 +123,14 @@ class FixedWindowTests(unittest.TestCase):
 
     def test_settings(self):
         v = self.v
+        from localization import get_language, set_language
+        self.addCleanup(set_language, get_language())
         settings = SettingsController()
         with patch.object(settings, "save_audio"):
             for save, load, trial in ((False, False, False), (True, False, False), (True, True, False),
                                       (False, True, False), (False, False, True), (False, True, True)):
                 buttons = v.game_ui.draw_settings_overlay(v.screen, (-1, -1), 100, save, trial, load)
-                expected = {"autosave", "slider", "menu", "close", "codex", "tutorial"}
+                expected = {"language", "autosave", "slider", "menu", "close", "codex", "tutorial"}
                 if save:
                     expected.add("save")
                 if load:
@@ -140,9 +142,16 @@ class FixedWindowTests(unittest.TestCase):
                     self.assertTrue(v.screen.get_rect().contains(rect))
                     action = settings.handle_click(buttons, rect.center)
                     self.assertEqual(action, {"slider": "volume", "menu": "go_menu", "close": "close_settings",
-                                              "autosave": "toggle_autosave", "tutorial": None}.get(k, "open_" + k))
+                                              "language": "toggle_language", "autosave": "toggle_autosave", "tutorial": None}.get(k, "open_" + k))
                 for x in (467, 545):
-                    self.assertIsNone(settings.handle_click(buttons, (x, 206)))
+                    point = (x, 206)
+                    expected_action = None
+                    if buttons["slider"].collidepoint(point):
+                        expected_action = "volume"
+                    elif buttons["autosave"].collidepoint(point):
+                        expected_action = "toggle_autosave"
+                    self.assertEqual(settings.handle_click(buttons, point), expected_action)
+                    self.assertIsNone(settings.handle_click(buttons, (x, buttons["language"].top - 5)))
                 slider = buttons["slider"]
                 settings.update_volume(slider, slider.midleft)
                 self.assertEqual(settings.volume, 0)

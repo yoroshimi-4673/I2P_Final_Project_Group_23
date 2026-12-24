@@ -40,6 +40,9 @@ def load_data(name):
 
 def home_function(name, namespace):
     from ui.scene_effects import illustration
+    from localization import translate
+    namespace.setdefault("translate", translate)
+    namespace.setdefault("GAME_OVER", GAME_OVER)
     namespace.setdefault("illustration", illustration)
     from ui.terminal_readings import remember_terminal_line
     namespace.setdefault("remember_terminal_line", remember_terminal_line)

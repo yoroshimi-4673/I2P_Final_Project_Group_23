@@ -62,7 +62,7 @@ class AutosaveTests(unittest.TestCase):
         s = SettingsController()
         s.toggle_autosave()
         before = path.read_bytes()
-        self.assertEqual(json.loads(before), dict(volume=37, muted=True, future=[1], autosave_enabled=True))
+        self.assertEqual(json.loads(before), dict(volume=37, muted=True, future=[1], autosave_enabled=True, language="zh-TW"))
         s = SettingsController()
         self.assertEqual((s.volume, s.last_volume, s.autosave_enabled), (0, 37, True))
         with patch.object(Path, "replace", side_effect=OSError), self.assertLogs(level="WARNING"):
