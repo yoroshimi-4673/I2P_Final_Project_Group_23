@@ -1,6 +1,11 @@
 import pygame
 
 from ui.dialogue_ui import wrap_text
+from localization import translate
+
+
+def enter_target_label(target_name):
+    return translate("進入{name}").format(name=translate(target_name))
 from ui.echo_station_ui import draw_station
 from ui.coordinate_ui import draw_photo_back
 from mechanisms.chapter4.zero_investigation import PHOTO as ZERO_PHOTO
@@ -1044,7 +1049,7 @@ class InteractionUI:
         buttons = {}
         if self.mode == "rift":
             available = self.result["status"] == "rift_available"
-            actions = (("cancel", "返回"), ("enter", "進入" + self.result["target_name"] if available else "無法進入"))
+            actions = (("cancel", "返回"), ("enter", enter_target_label(self.result["target_name"]) if available else "無法進入"))
         elif self.mode in ("chapter_mechanism", "flower", "flower_confirm") and self.result.get("action"):
             available = True
             actions = (("back", "返回"), ("operate", self.result["action"]))
@@ -1216,12 +1221,7 @@ class InteractionUI:
             == "rift_available"
         ):
 
-            enter_text = (
-                "進入"
-                + self.result[
-                    "target_name"
-                ]
-            )
+            enter_text = enter_target_label(self.result["target_name"])
 
         else:
 

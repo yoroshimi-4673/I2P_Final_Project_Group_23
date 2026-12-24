@@ -269,7 +269,7 @@ class SaveController:
         ):  # 一般遊戲仍可保存走廊字幕進度
             session["dialogue"] = {  # 保留原有對話存檔的欄位與結構
                 "id": dialogue.dialogue_id,
-                "lines": dialogue.lines,
+                "lines": getattr(dialogue, "source_lines", dialogue.lines),
                 "index": dialogue.current_index,
                 "visible_characters": dialogue.visible_characters,
                 "after_action": self.story_manager.dialogue_after_action,

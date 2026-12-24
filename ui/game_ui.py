@@ -1,3 +1,4 @@
+from localization import localized_font, translate
 from mechanisms.chapter4.echo_branch import collected as echo_collected
 from pathlib import Path
 from math import cos, tau
@@ -71,22 +72,22 @@ class GameUI:
         self.base_width = ui_layout["base_resolution"]["width"]
         self.base_height = ui_layout["base_resolution"]["height"]
 
-        self.font_title = pygame.font.SysFont(
+        self.font_title = localized_font(
             "microsoftjhenghei",
             40
         )
 
-        self.font_large = pygame.font.SysFont(
+        self.font_large = localized_font(
             "microsoftjhenghei",
             28
         )
 
-        self.font_ui = pygame.font.SysFont(
+        self.font_ui = localized_font(
             "microsoftjhenghei",
             20
         )
 
-        self.font_small = pygame.font.SysFont(
+        self.font_small = localized_font(
             "microsoftjhenghei",
             16
         )
@@ -435,6 +436,9 @@ class GameUI:
 
         gap = 8 if (icon_surf is not None or fallback_icon_type) else 0
         icon_w = icon_surf.get_width() if icon_surf is not None else (18 if fallback_icon_type else 0)
+        text_bounds = pygame.Rect(0, 0, max(1, rect.width - 12 - icon_w - gap), max(1, rect.height - 8))
+        if txt_surf.get_width() > text_bounds.width or txt_surf.get_height() > text_bounds.height:
+            txt_surf = self.scale_image_to_fit(txt_surf, text_bounds)
         total_w = icon_w + gap + txt_surf.get_width()
         start_x = rect.centerx - total_w // 2
 
@@ -1124,10 +1128,12 @@ class GameUI:
         text_surf = font.render(text, True, fg)
 
         has_icon = icon_type is not None or icon_asset is not None
-        if not has_icon and text_surf.get_width() > rect.width - 6:
-            text_surf = self.scale_image_to_fit(text_surf, rect.inflate(-6, -4))
         icon_size = 18
         gap = 8 if has_icon else 0
+        text_bounds = pygame.Rect(0, 0, max(1, rect.width - 12 - (icon_size + gap if has_icon else 0)),
+                                  max(1, rect.height - 6))
+        if text_surf.get_width() > text_bounds.width or text_surf.get_height() > text_bounds.height:
+            text_surf = self.scale_image_to_fit(text_surf, text_bounds)
         total_w = (icon_size if has_icon else 0) + gap + text_surf.get_width()
         start_x = rect.centerx - total_w // 2
 
@@ -1203,14 +1209,14 @@ class GameUI:
         if observation:
             clock = self.font_ui.render("03:47", True, (235, 242, 240))
             screen.blit(clock, clock.get_rect(center=(screen_width // 2, topbar_h // 2)))
-        mini_sub = pygame.font.SysFont("consolas", 11).render("C O U N T   T O   1 0 0", True, (135, 165, 160))
+        mini_sub = localized_font("consolas", 11).render("C O U N T   T O   1 0 0", True, (135, 165, 160))
         screen.blit(mini_title, (logo_box.right + 10, topbar_h // 2 - 15))
         screen.blit(mini_sub, (logo_box.right + 10, topbar_h // 2 + 3))
 
         top_btn_h = 40
         top_btn_y = (topbar_h - top_btn_h) // 2
-        settings_rect = pygame.Rect(screen_width - 122, top_btn_y, 106, top_btn_h)
-        sound_rect = pygame.Rect(settings_rect.x - 144, top_btn_y, 134, top_btn_h)
+        settings_rect = pygame.Rect(screen_width - 142, top_btn_y, 126, top_btn_h)
+        sound_rect = pygame.Rect(settings_rect.x - 210, top_btn_y, 200, top_btn_h)
 
         self._draw_layered_button(
             screen,
@@ -1246,7 +1252,7 @@ class GameUI:
         screen.blit(tag_surf, (left_x + 22, tag_y - 3))
 
         hero_font_size = max(44, self.scale_y(screen, 64))
-        hero_font = pygame.font.SysFont("microsoftjhenghei", hero_font_size, bold=True)
+        hero_font = localized_font("microsoftjhenghei", hero_font_size, bold=True)
         title_y = tag_y + self.scale_y(screen, 26)
 
         part1 = hero_font.render("數到", True, (242, 246, 245))
@@ -1255,7 +1261,7 @@ class GameUI:
         screen.blit(part2, (left_x + part1.get_width() + 2, title_y))
 
         sub_y = title_y + part1.get_height() + self.scale_y(screen, 8)
-        eng_font = pygame.font.SysFont("consolas", max(14, self.scale_y(screen, 17)), bold=True)
+        eng_font = localized_font("consolas", max(14, self.scale_y(screen, 17)), bold=True)
         eng_surf = eng_font.render("C O U N T   T O   1 0 0", True, (195, 210, 208))
         screen.blit(eng_surf, (left_x + 2, sub_y))
 
@@ -1270,9 +1276,11 @@ class GameUI:
 
         # 6. 左下方功能按鈕群
         btn_y1 = lore_y + self.scale_y(screen, 68)
-        btn_w = max(136, self.scale_x(screen, 148))
-        btn_h = max(44, self.scale_y(screen, 48))
         btn_gap_x = max(12, self.scale_x(screen, 14))
+        # Keep all three columns inside the screen while giving English labels room.
+        available_width = (screen_width - left_x - self.scale_x(screen, 24) - 2 * btn_gap_x) // 3
+        btn_w = min(max(160, self.scale_x(screen, 190)), available_width)
+        btn_h = max(44, self.scale_y(screen, 48))
         btn_gap_y = max(12, self.scale_y(screen, 14))
 
         buttons = {
@@ -1656,7 +1664,7 @@ class GameUI:
                 return "回到 T+7，用拓印紙和鉛筆拓印斷床床板上的刻痕。"
 
             if not game.has_event("t3_capsule_opened"):
-                return ("根據女兒敘述，解開時膠囊。"
+                return ("根據女兒敘述，解開時光膠囊。"
                         if room == "T3" else "進入 T-3 過去病房，打開床邊的時間膠囊。")
 
             if not game.t7_fragment_was_acquired():
@@ -1866,7 +1874,7 @@ class GameUI:
         slot_size = max(34, (inner_w - 6 * (visible_slots - 1)) // visible_slots)
         base_hotbar_y = max(sb_rect.y + 195, hotbar_top) if hotbar_top is not None else (sb_rect.y + 195)
         pager_h = 30 if len(game.inventory) > visible_slots else 0
-        top_y = base_hotbar_y + slot_size + 12 + 34 + pager_h + 12
+        top_y = base_hotbar_y + slot_size + pager_h + 12
         avail_h = sb_rect.bottom - pad - top_y
         if area is not None:
             sb_rect = area
@@ -2045,7 +2053,7 @@ class GameUI:
             self._draw_menu_icon(screen, "start", logo_box, (155, 240, 195))
 
         mini_title = self.font_small.render("數到100", True, (235, 242, 240))
-        mini_sub = pygame.font.SysFont("consolas", 11).render("C O U N T   T O   1 0 0", True, (135, 165, 160))
+        mini_sub = localized_font("consolas", 11).render("C O U N T   T O   1 0 0", True, (135, 165, 160))
         screen.blit(mini_title, (logo_box.right + 10, topbar_h // 2 - 15))
         screen.blit(mini_sub, (logo_box.right + 10, topbar_h // 2 + 3))
 
@@ -2090,11 +2098,11 @@ class GameUI:
         if not self.draw_shared_ui_asset(screen, "icons.scene", badge.inflate(-4, -4)):
             self._draw_menu_icon(screen, "start", badge, (165, 240, 200))
 
-        chap_surf = pygame.font.SysFont("microsoftjhenghei", 12).render(
+        chap_surf = localized_font("microsoftjhenghei", 12).render(
             f"{chapter_tag} ・ {space_label}" if chapter_tag else space_label, True, (150, 185, 180)
         )
         room_title = space_hud.get("room_title", space_label)
-        room_surf = pygame.font.SysFont("microsoftjhenghei", 20, bold=True).render(
+        room_surf = localized_font("microsoftjhenghei", 20, bold=True).render(
             room_title, True, (240, 246, 244)
         )
         title_y = sub_rect.y + (2 if framed_header else 5)  # 上移標題避免碰到長框下緣
@@ -2170,8 +2178,16 @@ class GameUI:
         loc_lbl = self.font_small.render("位置", True, (150, 175, 172))
         screen.blit(loc_lbl, (loc_icon.right + 8, loc_box.centery - loc_lbl.get_height() // 2))
 
-        loc_val = pygame.font.SysFont("microsoftjhenghei", 15, bold=True).render(
-            space_label, True, (240, 246, 244)
+        current_level = self.levels.get(game.current_space, {})
+        rate_str = ""
+        if "convergence_rate" in current_level:
+            rate = current_level["convergence_rate"]
+            if game.has_event("photo_back_seen") and game.current_space in ("A", "B", "C"):
+                rate = {"A": 81, "B": 55, "C": 37}[game.current_space]
+            rate_str = f" ({rate}%)"
+
+        loc_val = localized_font("microsoftjhenghei", 15, bold=True).render(
+            f"{space_label}{rate_str}", True, (240, 246, 244)
         )
         screen.blit(loc_val, (loc_box.right - loc_val.get_width() - 10, loc_box.centery - loc_val.get_height() // 2))
 
@@ -2180,7 +2196,9 @@ class GameUI:
         cur_y += 6 if compact else 12
 
         inv_title = self.font_small.render("道具欄", True, (185, 215, 210))
-        inv_count = self.font_small.render(f"{len(game.inventory)} 件", True, (145, 175, 170))
+        inv_count = self.font_small.render(
+            translate("{count} 件").format(count=len(game.inventory)), True, (145, 175, 170)
+        )
         screen.blit(inv_title, (sb_rect.x + pad, cur_y))
         screen.blit(inv_count, (sb_rect.right - pad - inv_count.get_width(), cur_y))
 
@@ -2567,13 +2585,12 @@ class GameUI:
         if top is not None:
             start_y = max(start_y, top)  # 長目標文字之後保留道具欄間距
 
-        inspect_gap, inspect_height, arrow_height = 12, 34, 25
+        arrow_height = 25
         if terminal_top is not None:
             # 留出固定終端機空間與道具翻頁列
             start_y = top if top is not None else start_y
-            inspect_gap = 4
-            inspect_height, arrow_height = (21, 16) if screen.get_height() <= 480 else (25, 19)
-            available = terminal_top - start_y - inspect_gap - inspect_height - arrow_height - 8
+            arrow_height = 16 if screen.get_height() <= 480 else 19
+            available = terminal_top - start_y - arrow_height - 8
             slot_size = min(slot_size, max(24, available))
 
         slot_rects = []
@@ -2594,7 +2611,7 @@ class GameUI:
                 border_radius=3
             )
 
-            num_surf = pygame.font.SysFont("consolas", 11).render(str(index + 1), True, (130, 155, 152))
+            num_surf = localized_font("consolas", 11).render(str(index + 1), True, (130, 155, 152))
             screen.blit(num_surf, (rect.x + 4, rect.y + 2))
 
             if index < len(visible_inventory):
@@ -2606,32 +2623,12 @@ class GameUI:
 
             slot_rects.append(rect)
 
-        selected_item_id = (
-            visible_inventory[selected_slot]
-            if 0 <= selected_slot < len(visible_inventory)
-            else None
-        )
-        inspect_rect = pygame.Rect(start_x, start_y + slot_size + inspect_gap, inner_w, inspect_height)
-        if selected_item_id:
-            item_name = self.objects.get(selected_item_id, {}).get("name", selected_item_id)
-            label = f"查看 {item_name}"
-        else:
-            label = "尚無道具"
-        enabled = selected_item_id is not None  # 選到道具才保留查看點擊區域
-        hovered = inspect_rect.collidepoint(mouse_pos)
-        if not self._draw_framed_hud_button(screen, label, inspect_rect, enabled=enabled, hovered=hovered):
-            self._draw_styled_menu_button(
-                screen, label, inspect_rect, hovered=hovered, enabled=enabled,
-                bg_color=(32, 58, 56), border_color=(115, 185, 165),
-                text_color=(215, 248, 232),
-            )
-
-        total = len(game.inventory)
+        total = len([item_id for item_id in game.inventory if item_id != "d_palm"])
         offset = max(0, min(hotbar_offset, self.get_hotbar_max_offset(game)))
         arrows = {"left": None, "right": None}
         if total > visible_slots:
             # 呈現頁面範圍與可用的翻頁方向
-            row_y = inspect_rect.bottom + 5
+            row_y = start_y + slot_size + 5
             for key, label, x, enabled in (
                 ("left", "<", start_x, offset > 0),
                 ("right", ">", start_x + inner_w - 31, offset + len(visible_inventory) < total),
@@ -2648,7 +2645,6 @@ class GameUI:
         return {
             "slots": slot_rects,
             **arrows,
-            "inspect": inspect_rect if selected_item_id else None,
             "visible_items": visible_inventory
         }
 
@@ -2666,6 +2662,7 @@ class GameUI:
         trial_mode=False,
         allow_load=False,
         autosave_enabled=False,
+        language="zh-TW",
     ):
         """繪製共用設定Overlay。"""
 
@@ -2697,7 +2694,7 @@ class GameUI:
 
         has_save_row = allow_save or trial_mode or allow_load
         modal_height = min(
-            414 if has_save_row else 340,
+            460 if has_save_row else 386,
             screen_height - 36
         )
 
@@ -2839,16 +2836,17 @@ class GameUI:
         option("autosave", "自動存檔：開啟" if autosave_enabled else "自動存檔：關閉", middle, 128)
         hint = self.font_small.render("開啟自動存檔後，將在特定章節事件自動存檔", True, (239, 219, 164))
         screen.blit(hint, hint.get_rect(center=(modal_rect.centerx, modal_rect.top + 190)))
-        option("tutorial", "新手教學", left, 225)
-        option("codex", "結局圖鑑", right, 225)
+        option("language", "Language: English" if language == "en" else "語言：繁體中文", middle, 215)
+        option("tutorial", "新手教學", left, 265)
+        option("codex", "結局圖鑑", right, 265)
         if allow_save:
-            option("save", "存檔", left if allow_load else middle, 280)
+            option("save", "存檔", left if allow_load else middle, 315)
         elif trial_mode:
             notice = self.font_small.render("試玩模式不支援正式存檔", True, (239, 219, 164))
             center = left + width // 2 if allow_load else modal_rect.centerx
             screen.blit(notice, notice.get_rect(center=(center, modal_rect.top + 299)))
         if allow_load:
-            option("load", "讀取存檔", right if allow_save or trial_mode else middle, 280)
+            option("load", "讀取存檔", right if allow_save or trial_mode else middle, 315)
 
         buttons["menu"] = pygame.Rect(left, modal_rect.bottom - 70, width, 38)
         buttons["close"] = pygame.Rect(right, modal_rect.bottom - 70, width, 38)
@@ -3000,7 +2998,7 @@ class GameUI:
         self.draw_shared_ui_asset(screen, "icons.gm", icon_box.inflate(-10, -10))
 
         sub_tag = self.font_small.render("測 試 模 式", True, (150, 185, 180))
-        title_font = pygame.font.SysFont("microsoftjhenghei", 30, bold=True)
+        title_font = localized_font("microsoftjhenghei", 30, bold=True)
         title_surf = title_font.render("GM 跳關", True, (242, 248, 246))
         screen.blit(sub_tag, (icon_box.right + 14, cur_y - 2))
         screen.blit(title_surf, (icon_box.right + 14, cur_y + 18))
@@ -3204,7 +3202,7 @@ class GameUI:
 
             # 右側文字
             text_x = thumb_rect.right + 14
-            st_title = pygame.font.SysFont("microsoftjhenghei", 18, bold=True).render(
+            st_title = localized_font("microsoftjhenghei", 18, bold=True).render(
                 stage["title"],
                 True,
                 (242, 248, 246) if enabled else (120, 135, 135)
@@ -3301,8 +3299,11 @@ class GameUI:
         if not self.draw_asset(screen, "assets/素材庫/UI/UI圖示/道具圖鑑.png", icon_box.inflate(-10, -10)):
             self._draw_menu_icon(screen, "codex", icon_box, (165, 245, 205))
 
-        sub_tag = self.font_small.render(f"已解鎖  {unlocked_count} / {len(endings)}", True, (175, 215, 200))
-        title_font = pygame.font.SysFont("microsoftjhenghei", 30, bold=True)
+        sub_tag = self.font_small.render(
+            translate("已解鎖 {count} / {total}").format(count=unlocked_count, total=len(endings)),
+            True, (175, 215, 200)
+        )
+        title_font = localized_font("microsoftjhenghei", 30, bold=True)
         title_surf = title_font.render("結局圖鑑", True, (242, 248, 246))
         screen.blit(sub_tag, (icon_box.right + 14, cur_y - 2))
         screen.blit(title_surf, (icon_box.right + 14, cur_y + 18))
@@ -3363,7 +3364,7 @@ class GameUI:
                     self._draw_menu_icon(screen, "codex", thumbnail_rect, (165, 245, 205))
                 pygame.draw.rect(screen, (95, 155, 145), thumbnail_rect, width=1, border_radius=3)
 
-                t_surf = pygame.font.SysFont("microsoftjhenghei", 18, bold=True).render(
+                t_surf = localized_font("microsoftjhenghei", 18, bold=True).render(
                     item["title"], True, (242, 248, 246)
                 )
                 d_surf = self.font_small.render(item["desc"], True, (170, 200, 195))
@@ -3394,7 +3395,7 @@ class GameUI:
                     text_x = left_icon_rect.right + 18
                     self._draw_lock_icon(screen, left_icon_rect)
                     lock_lbl = self.font_small.render("未解鎖", True, (130, 155, 152))
-                    q_surf = pygame.font.SysFont("microsoftjhenghei", 20, bold=True).render(
+                    q_surf = localized_font("microsoftjhenghei", 20, bold=True).render(
                         "？？？", True, (220, 232, 230)
                     )
                     screen.blit(lock_lbl, (text_x, card_rect.y + 13))

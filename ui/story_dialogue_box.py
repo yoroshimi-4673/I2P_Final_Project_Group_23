@@ -1,4 +1,5 @@
-﻿import re
+from localization import localized_font
+import re
 from functools import lru_cache
 
 import pygame
@@ -58,7 +59,7 @@ class StoryDialogueBox:
         if size not in self.fonts:
             if len(self.fonts) >= 24:
                 self.fonts.pop(next(iter(self.fonts)))
-            self.fonts[size] = pygame.font.SysFont("microsoftjhenghei", size)
+            self.fonts[size] = localized_font("microsoftjhenghei", size)
         return self.fonts[size]
 
     def layout(self, line, dialogue_id, size, area):

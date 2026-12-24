@@ -3,6 +3,7 @@ import logging
 import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from localization import LANGUAGES, set_language
 
 
 class SettingsController:
@@ -27,6 +28,16 @@ class SettingsController:
             pass
         except (OSError, ValueError) as exc:
             logging.warning("Cannot read audio settings: %s", exc)
+        self.language = self._settings.get("language", "zh-TW")
+        if self.language not in LANGUAGES:
+            self.language = "zh-TW"
+        set_language(self.language)
+
+    def toggle_language(self):
+        self.language = "en" if self.language == "zh-TW" else "zh-TW"
+        set_language(self.language)
+        self._dirty = True
+        self.save_audio()
 
     @property
     def volume(self):
@@ -47,7 +58,7 @@ class SettingsController:
         if not self._dirty:
             return
         self._settings.update(volume=self.last_volume, muted=self.volume == 0,
-                              autosave_enabled=self.autosave_enabled)
+                              autosave_enabled=self.autosave_enabled, language=self.language)
         temp = None
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -117,6 +128,10 @@ class SettingsController:
 
         if not settings_buttons:
             return None
+
+        if "language" in settings_buttons and settings_buttons["language"].collidepoint(mouse_pos):
+            self.toggle_language()
+            return "toggle_language"
 
         if "autosave" in settings_buttons and settings_buttons["autosave"].collidepoint(mouse_pos):
             self.toggle_autosave()

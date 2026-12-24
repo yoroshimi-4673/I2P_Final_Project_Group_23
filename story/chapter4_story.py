@@ -501,7 +501,7 @@ class Chapter4Story:
             if scene in C_DIALOGUES:
                 self._play(scene, "chapter4_c_dialogue")
                 if (scene == C_TIME_REPLY and saved_dialogue and saved_dialogue["id"] == scene
-                        and saved_dialogue["lines"][:len(self.story.dialogue_controller.lines)] == self.story.dialogue_controller.lines):
+                        and saved_dialogue["lines"][:len(self.story.dialogue_controller.source_lines)] == self.story.dialogue_controller.source_lines):
                     if saved_dialogue["index"] == len(self.story.dialogue_controller.lines):
                         self.story.dialogue_after_action = None
                         if self._enter_timing(intro=True):
@@ -509,7 +509,7 @@ class Chapter4Story:
                             self.story.dialogue_controller.visible_characters = saved_dialogue["visible_characters"]
                             self.story.dialogue_controller.page_start = saved_dialogue.get("page_start", 0)
                             return True
-                    saved_dialogue = dict(saved_dialogue, lines=self.story.dialogue_controller.lines)
+                    saved_dialogue = dict(saved_dialogue, lines=self.story.dialogue_controller.source_lines)
                 self._restore_dialogue_position(scene, saved_dialogue)
             else:
                 self._show_c(scene)
@@ -578,7 +578,7 @@ class Chapter4Story:
     def _restore_dialogue_position(self, scene, saved_dialogue):
         dialogue = self.story.dialogue_controller
         # 台詞版本相符才恢復對話位置
-        if saved_dialogue and saved_dialogue["id"] == scene and saved_dialogue["lines"] == dialogue.lines:
+        if saved_dialogue and saved_dialogue["id"] == scene and saved_dialogue["lines"] == dialogue.source_lines:
             dialogue.current_index = saved_dialogue["index"]
             dialogue.visible_characters = saved_dialogue["visible_characters"]
             dialogue.page_start = saved_dialogue.get("page_start", 0)

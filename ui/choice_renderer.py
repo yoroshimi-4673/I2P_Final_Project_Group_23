@@ -1,6 +1,7 @@
 ﻿import re
 
 import pygame
+from localization import translate
 
 from ui.button_renderer import ButtonRenderer
 from ui.story_dialogue_box import wrapped_spans
@@ -30,11 +31,12 @@ def draw_story_choices(screen, controller, box, mouse_pos, *, area=None, pressed
     portrait_size = px(64) if portrait is not None else 0
     offset = portrait_size + gap if portrait_size else 0
     prompt_width = max(1, inner - offset)
-    prompt_rows = wrapped_spans(controller.prompt, 0, prompt_font, prompt_width)
+    prompt = translate(controller.prompt)
+    prompt_rows = wrapped_spans(prompt, 0, prompt_font, prompt_width)
     title_height = 0 if chapter3 else title_font.get_linesize() + px(3)
     header = max(portrait_size, title_height + len(prompt_rows) * prompt_font.get_linesize())
 
-    labels = [option_label(option) for option in controller.options]
+    labels = [translate(option_label(option)) for option in controller.options]
     count = len(labels)
     # 實測字寬後決定橫排或直排
     text_padding = 2 * max(8, px(17)) + max(20, px(27)) + max(5, px(8))
@@ -59,7 +61,7 @@ def draw_story_choices(screen, controller, box, mouse_pos, *, area=None, pressed
         box.ui.draw_shared_ui_asset(screen, "icons.clue", icon)
         screen.blit(title_font.render("307 病房", True, (174, 227, 213)), (icon.right + px(6), y))
     for row, (start, end) in enumerate(prompt_rows):
-        label = prompt_font.render(controller.prompt[start:end].rstrip("\n"), True, (241, 247, 246))
+        label = prompt_font.render(prompt[start:end].rstrip("\n"), True, (241, 247, 246))
         screen.blit(label, (x + offset, y + title_height + row * prompt_font.get_linesize()))
 
     y += header + gap

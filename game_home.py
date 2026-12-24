@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 import pygame
+from localization import translate
 from controllers.button_focus import ARROWS, ENTER, ButtonFocus, rectangles
 
 from ui.codex_ui import CodexUI
@@ -431,12 +432,6 @@ def handle_exploration_click(
         return
 
     # 2. 處理右側面板「查看 [道具名]」按鈕與道具格點擊
-    if hotbar_data is not None:
-        inspect_btn = hotbar_data.get("inspect")
-        if inspect_btn is not None and inspect_btn.collidepoint(position):
-            hotbar_controller.open_item(hotbar_controller.get_selected_item())
-            return
-
     if handle_hotbar_click(hotbar_data, position):
         return
 
@@ -670,22 +665,23 @@ def draw_interaction_prompt(surface, target, animation=None):
     object_name = object_data.get("name") or object_layout.get("label")
     # 第二章時間門直接顯示門名
     if game.current_space in ("T0", "T7", "T3") and object_data.get("type") == "time_exit":
-        prompt_text = "[E]：離開房間"  # 房內出口使用獨立的離開提示
+        prompt_text = translate("[E]：離開房間")
 
     elif game.current_space == "CH2_CORRIDOR" and object_data.get("type") == "time_door":
 
         prompt_text = (
-            f"[E] {object_name}"
+            f"[E] {translate(object_name or '')}"
         )
 
     elif (interaction_label := object_layout.get("interaction_label")):
-        prompt_text = f"[E] 互動：{interaction_label}"  # 版面可指定背景物件的互動名稱
+        prompt_text = translate("[E] 互動：{name}").format(name=translate(interaction_label))
 
     elif object_id in ("t0_height_marks", "t7_height_marks", "t3_height_marks"):
-        prompt_text = "[E]互動: 門框"
+        prompt_text = translate("[E] 互動：{name}").format(name=translate("門框"))
 
     else:
-        prompt_text = f"[E] 互動：{object_name}" if object_name else "[E] 互動"
+        prompt_text = (translate("[E] 互動：{name}").format(name=translate(object_name))
+                       if object_name else translate("[E] 互動"))
 
     # 先用暫時文字取得真正尺寸
     measurement_surface = (
@@ -1672,7 +1668,8 @@ def focus_controls():
             buttons.update(rectangles(hotbar_data))
             for i, rect in enumerate(hotbar_data["slots"][:len(hotbar_data["visible_items"])]):
                 buttons[("slot", i)] = rect
-            default = "inspect"
+            if hotbar_data["visible_items"]:
+                default = ("slot", hotbar_controller.selected_slot)
     else:
         groups = {GAME_OVER: game_over_buttons, SUCCESS: ending_buttons, DAY_BOARD: day_buttons,
                   MEMORY_DOORS: memory_buttons, TIME_LINK: time_link_buttons, COORDINATES: coordinate_buttons,
@@ -2906,7 +2903,12 @@ while running:
                 mouse_pos,
                 settings_controller.volume,
                 autosave_enabled=settings_controller.autosave_enabled,
-                allow_save=(ui_screen == UI_GAME and game.game_state != GAME_OVER and not (gm_trial_mode or game.demo_mode or game.egg_save_locked)),
+                allow_save=(
+                    ui_screen == UI_GAME
+                    and game.game_state != GAME_OVER
+                    and not (gm_trial_mode or game.demo_mode or game.egg_save_locked)
+                ),
+                language=settings_controller.language,
                 trial_mode=(ui_screen == UI_GAME and (gm_trial_mode or game.demo_mode)),
                 allow_load=(ui_screen == UI_GAME and not game.demo_mode and (
                     (game.current_scene in ("c3_water_ending", "water_world_end") and not gm_trial_mode)
@@ -2961,6 +2963,9 @@ while running:
                 tutorial_guide_open = True
             else:
                 result = settings_controller.handle_click(settings_buttons, mouse_pos)
+
+            if result == "toggle_language" and not dialogue_controller.finished:
+                dialogue_controller.refresh_language()
 
             if result == "toggle_autosave" and not settings_controller.autosave_enabled:
                 save_controller.cancel_map_checkpoint()

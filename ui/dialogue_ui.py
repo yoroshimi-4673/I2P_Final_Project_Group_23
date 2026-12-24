@@ -1,4 +1,5 @@
 import pygame
+from localization import translate
 
 
 # ============================================================
@@ -35,7 +36,8 @@ class DialogueController:
 
         self.dialogue_id = dialogue_id
 
-        self.lines = lines
+        self.source_lines = lines
+        self.lines = [dict(line, text=translate(line.get("text", ""))) for line in lines]
 
         self.current_index = 0
 
@@ -47,6 +49,13 @@ class DialogueController:
         self.finished = (
             len(lines) == 0
         )
+
+    def refresh_language(self):
+        """Refresh the current dialogue when the settings language changes."""
+        source = getattr(self, "source_lines", [])
+        self.lines = [dict(line, text=translate(line.get("text", ""))) for line in source]
+        self.page_start = 0
+        self.visible_characters = 0
 
 
     def get_current_line(self):
@@ -354,53 +363,10 @@ def wrap_text(
 ):
     """依照像素寬度自動換行。"""
 
-    lines = []
+    from ui.story_dialogue_box import wrapped_spans
 
-    current_line = ""
-
-    for character in text:
-
-        if character == "\n":
-
-            lines.append(
-                current_line
-            )
-
-            current_line = ""
-
-            continue
-
-        test_line = (
-            current_line
-            + character
-        )
-
-        width = font.size(
-            test_line
-        )[0]
-
-        if (
-            width > max_width
-            and current_line
-        ):
-
-            lines.append(
-                current_line
-            )
-
-            current_line = character
-
-        else:
-
-            current_line = test_line
-
-    if current_line:
-
-        lines.append(
-            current_line
-        )
-
-    return lines
+    text = translate(text)
+    return [text[left:right].rstrip("\n ") for left, right in wrapped_spans(text, 0, font, max(1, max_width))]
 
 
 # ============================================================
