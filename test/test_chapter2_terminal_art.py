@@ -26,6 +26,9 @@ class Chapter2TerminalArtTests(unittest.TestCase):
         font = pygame.font.Font(None, 20)
         game_ui = SimpleNamespace(
             load_image=Mock(return_value=self.image),
+            scale_y=lambda screen, value: round(value * screen.get_height() / 600),
+            scale_x=lambda screen, value: round(value * screen.get_width() / 800),
+            draw_console_frame=Mock(),
             get_fitted_image_rect=lambda image, rect: GameUI.get_fitted_image_rect(None, image, rect),
             ui_layout=layout, font_ui=font, font_large=font, font_small=font,
             draw_button=Mock(), draw_item_asset=Mock(return_value=True),

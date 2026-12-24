@@ -7,7 +7,7 @@
         "answer": "111101",
         "max_attempts": 3,
         "solved_flag": "chapter1_password_solved",
-        "success_message": "ACCESS GRANTED",
+        "success_message": "認證成功",
         "reward_notification_order": "before_completion",
         "wrong_message": "密碼錯誤。",
         "rewards": [

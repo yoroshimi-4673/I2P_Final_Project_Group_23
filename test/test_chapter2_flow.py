@@ -778,8 +778,14 @@ class Chapter2FlowTests(unittest.TestCase):
             self.open(object_id)
             self.assertEqual(self.ui.mode, "container" if object_id == "t3_bed" else "inspectable")
             self.click("close" if object_id == "t3_bed" else "back")
-            self.expect_dialogue("scene_12_wrong_search")
-            self.finish()
+            self.assertTrue(g.has_event(object_id + "_searched"))
+            self.assertTrue(g.has_event("scene_12_wrong_search_seen"))
+            if object_id == "t3_bed":
+                self.expect_dialogue("scene_12_wrong_search")
+                self.finish()
+            else:
+                self.assertEqual(g.game_state, SPACE)
+                self.assertFalse(self.ui.is_open())
         self.open("t3_time_capsule")
         self.assertEqual(self.ui.mode, "message")
         self.assertIsNone(self.puzzle.current_puzzle_id)

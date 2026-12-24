@@ -26,6 +26,8 @@ class GameUIAssetTests(unittest.TestCase):
         self.events = set()
         self.game = SimpleNamespace(
             current_space="T0", inventory=["t7_letter"],
+            has_item=lambda key: key in self.game.inventory,
+            has_discovered_item=lambda key: key in self.game.inventory,
             has_event=self.events.__contains__, complete_event=self.events.add,
         )
         self.screen = pygame.Surface((800, 600))

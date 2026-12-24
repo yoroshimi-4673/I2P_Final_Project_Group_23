@@ -85,13 +85,15 @@ class Chapter4EchoTests(unittest.TestCase):
                 self.assertIsNotNone(image)
                 if crop is not None:
                     self.assertTrue(image.get_rect().contains(pygame.Rect(crop)))
+                elif target == "d1_cabinet":
+                    self.assertEqual(path, "assets/素材庫/UI/互動標記ui.png")
                 else:
                     self.assertTrue("/物件/" in path or path.endswith("/互動標記_裂隙.png") or crop is not None)
 
     def test_requested_object_art_and_reserved_previews(self):
         chapter_3 = "assets/素材庫/第三章/物件/"
         chapter_4 = "assets/素材庫/第四章/物件/"
-        passage = 'assets/素材庫/UI/互動標記_裂隙.png'
+        passage = 'assets/素材庫/UI/互動標記ui.png'
         for target in ("d1_cabinet", "d1_bed", "d2_cabinet", "d2_pipe", "d3_door_rift",
                        "d3_valve_rift"):
             self.assertEqual(self.f.ui.interaction_icon(target), (passage, None))

@@ -1328,6 +1328,8 @@ def handle_save_action(action):
         restore_loaded_session=restore_loaded_session, start_new_game=start_new_game,
     )
     if destination is None:
+        if action and action[0] in ("load", "new") and save_controller.mode is None and ui_overlay is None:
+            effects.select()
         return
     ui_overlay = "settings" if destination == "settings" else None
     if destination == "menu":
@@ -1337,6 +1339,7 @@ def handle_save_action(action):
             gm_trial_mode = False
         last_gameplay_frame = None
         ui_screen = UI_MENU
+        effects.pending.append("ui_back")
 
 
 # ============================================================
@@ -1604,6 +1607,7 @@ def observe_audio(interactive):
         getattr(game.time_link, "era", None), getattr(game.world_coordinates, "coordinate", None),
         (tuple(game.day_cycle.prefix), game.day_cycle.mark_tool) if game.day_cycle else (),
         timing.attempts if timing else None,
+        settings_controller.autosave_enabled,
     )
     effects.observe(ui_screen, ui_overlay, controls, interactive=interactive,
                     board_error=story_manager.chapter4.board_error)
@@ -1667,6 +1671,8 @@ def focus_controls():
         buttons = rectangles(groups.get(state, {}))
     if settings_button_rect:
         buttons["settings"] = settings_button_rect
+    if state == COUNTING:
+        return (state, game.counting.phase), buttons, default
     if state == TIMING_CALIBRATION:
         # The only enabled control during flight is settings. Restore beat focus on arrival.
         return (state, game.timing_calibration.playing), buttons, default
@@ -1703,7 +1709,11 @@ def route_focus_key(event):
 
 def focused_click():
     scope, buttons, default = focus_controls()
+    previous_key = focus.key
+    navigating = bool(focus.moves)
     action = focus.resolve(screen, scope, buttons, default)
+    if navigating and action is None and focus.key != previous_key and focus.key is not None:
+        effects.select()
     key = focus.key
     if ui_overlay == "save":
         if isinstance(key, int):
@@ -2925,25 +2935,15 @@ while running:
 
         elif ui_overlay == "settings":
 
+            result = None
             if tutorial_guide_open:
                 close_rect = tutorial_guide_buttons.get("close")
                 if close_rect and close_rect.collidepoint(mouse_pos):
                     tutorial_guide_open = False
-                continue
-
-            if (
-                settings_buttons.get("tutorial")
-                and settings_buttons["tutorial"].collidepoint(mouse_pos)
-            ):
+            elif settings_buttons.get("tutorial") and settings_buttons["tutorial"].collidepoint(mouse_pos):
                 tutorial_guide_open = True
-                continue
-
-            result = (
-                settings_controller.handle_click(
-                    settings_buttons,
-                    mouse_pos
-                )
-            )
+            else:
+                result = settings_controller.handle_click(settings_buttons, mouse_pos)
 
             if result == "toggle_autosave" and not settings_controller.autosave_enabled:
                 save_controller.cancel_map_checkpoint()
@@ -2993,7 +2993,7 @@ while running:
                 and menu_buttons["demo"].collidepoint(mouse_pos)
             ):
                 start_chapter2_demo()
-                effects.pending.append("ui_select")
+                effects.select()
 
             elif menu_buttons.get("codex") and menu_buttons["codex"].collidepoint(mouse_pos):
                 ending_codex_selection = None
@@ -3006,11 +3006,6 @@ while running:
 
             elif menu_buttons.get("sound") and menu_buttons["sound"].collidepoint(mouse_pos):
                 settings_controller.volume = 0 if settings_controller.volume > 0 else settings_controller.last_volume
-
-            elif menu_buttons.get("load") and menu_buttons["load"].collidepoint(mouse_pos):
-                save_controller.open_start()
-                save_controller.open_slots("load")  # 主選單接到既有讀檔欄位
-                ui_overlay = "save"
 
             elif (
                 DEVELOPER_MODE_ENABLED

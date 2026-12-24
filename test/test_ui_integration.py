@@ -275,7 +275,8 @@ class MainLoopIntegration(unittest.TestCase):
         saves.save_game(g, 1, p, session={"screen_size": [1024, 768], "player_viewport_size": [672, 504]})
         enter, escape = r.key(pygame.K_RETURN), r.key(pygame.K_ESCAPE)
         with patch.object(pygame.mixer.music, "play", wraps=pygame.mixer.music.play) as play:
-            yield from action(r.click(r.last["menu_buttons"]["load"]), "slots", "select")
+            yield from action(r.click(r.last["menu_buttons"]["start"]), "start", "select")
+            yield from action(r.click(d["save_buttons"]["load"]), "slots", "select")
             yield from action(r.click(d["save_buttons"]["reset"]), "delete_select", "select")
             yield from action(enter, "delete_confirm_1", "select")
             yield from action(r.key(pygame.K_LEFT), "delete_confirm_1", "select")

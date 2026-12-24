@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import gettempdir
 from uuid import uuid4
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pygame
 
@@ -327,9 +327,11 @@ class IntegrationTests(unittest.TestCase):
         self.spawn()
         env = dict(game=self.g, save_controller=self.save, screen=self.f.screen,
                    last_player_space=None, restore_loaded_session=None, start_new_game=None,
-                   reset_gameplay_ui=self.b.close, UI_MENU="menu", gm_trial_mode=True)
+                   reset_gameplay_ui=self.b.close, UI_MENU="menu", gm_trial_mode=True,
+                   effects=Mock(pending=[]))
         flow.home_function("handle_save_action", env)(("menu", None))
         self.assertEqual(env["ui_screen"], "menu")
+        self.assertEqual(env["effects"].pending, ["ui_back"])
         self.assertFalse(self.g.egg_save_locked or self.g.chapter3_trial or env["gm_trial_mode"])
 
 

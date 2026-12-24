@@ -81,6 +81,17 @@ class EffectsTest(unittest.TestCase):
             self.check()
             self.assertEqual(write.call_count, 3)
 
+    def test_one_confirmation_and_specific_cue_priority(self):
+        for specific in (None, "ui_back", "ui_invalid", "ui_save", "ui_item_get", "world_door_open"):
+            with self.subTest(cue=specific), patch.object(self.audio, "play_sfx") as play:
+                self.events.select()
+                self.events.select()
+                if specific:
+                    self.events.pending.append(specific)
+                self.events.flush(self.audio)
+                play.assert_called_once_with("SFX_" + (specific or "ui_select"))
+                self.assertFalse(self.events.pending)
+
     def test_dialogue_pages_photo(self):
         f = self.f
         f.story.start_new_game()

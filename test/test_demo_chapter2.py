@@ -184,7 +184,9 @@ class DemoChapter2Tests(unittest.TestCase):
                 self.game.demo_mode = demo
                 f.story.start_chapter2()
                 f.open("ch2_terminal")
-                self.assertEqual(f.dialogue.lines, f.dialogues["scene_09_terminal"])
+                expected = [dict(line) for line in f.dialogues["scene_09_terminal"]]
+                expected[-1]["text"] = "T+0 已開啟。尚未解鎖：T+7、T-3。先進入已開啟的時間門，依房內線索解鎖後續時間。"
+                self.assertEqual(f.dialogue.lines, expected)
                 self.assertEqual(len(f.dialogue.lines), 7)
                 self.assertNotIn("skip", StoryDialogueBox(f.game_ui).draw(self.screen, f.dialogue))
                 f.finish()

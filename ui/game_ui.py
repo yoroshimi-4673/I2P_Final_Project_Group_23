@@ -3,7 +3,7 @@ from math import cos, tau
 from functools import cached_property
 from game_states import SPACE
 
-from mechanisms.chapter3.counting_game import HINTS, START
+from mechanisms.chapter3.counting_game import HINTS
 from mechanisms.chapter4.memory_doors import MEMORIES
 from story.chapter4_story import RUN_PENDING
 from mechanisms.chapter4.day_cycle import ACTIVITIES, WARD, ward_target_available
@@ -851,7 +851,7 @@ class GameUI:
                 text = self.scale_image_to_fit(text, rect)
             screen.blit(text, text.get_rect(center=rect.center))
 
-        panel = area(40, 223, 720, 353)
+        panel = area(40, 239, 720, 321)
         pygame.draw.rect(screen, (18, 29, 34), panel, border_radius=6)
         waiting = counting.phase == "waiting"
         failed = counting.phase == "failed"
@@ -859,47 +859,37 @@ class GameUI:
             "waiting": "輪到黎琛", "player": "黎琛正在報數", "nian": "黎念正在報數",
             "failed": "黎念先數到了一百", "final": "報數完成",
         }[counting.phase]
-        write("目前數字", self.font_small, area(90, 236, 230, 25))
-        write(str(counting.number), self.font_title, area(90, 264, 230, 57))
-        write(speaker, self.font_large, area(340, 240, 370, 36))
-        write(f"坍縮剩餘　{counting.remaining}", self.font_ui, area(340, 283, 370, 30),
+        write("目前數字", self.font_small, area(90, 252, 230, 25))
+        write(str(counting.number), self.font_title, area(90, 278, 230, 57))
+        write(speaker, self.font_large, area(340, 256, 370, 36))
+        write(f"坍縮剩餘　{counting.remaining}", self.font_ui, area(340, 299, 370, 30),
               (240, 212, 155))
 
-        # 依角色保留各自最新的報數紀錄
-        for index, (role, name) in enumerate((("player", "黎琛"), ("nian", "黎念"))):
-            numbers = [n for who, n in counting.history if who == role]
-            if role == "nian":
-                numbers.insert(0, START)
-            log = "、".join(map(str, numbers[-5:])) or "—"
-            box = area(60 + index * 345, 327, 335, 41)
-            pygame.draw.rect(screen, (31, 48, 54), box, border_radius=4)
-            write(f"{name}　{log}", self.font_small, box.inflate(-12, -4), (190, 218, 215))
-
         if failed:
-            rect = area(280, 440, 240, 48)
+            rect = area(280, 406, 240, 48)
             self.draw_button(screen, "回到分支點重試", rect, rect.collidepoint(mouse_pos))
             return {"retry": rect}
 
         buttons = {}
         for amount in (1, 2, 3):
-            rect = area(60 + (amount - 1) * 230, 386, 220, 66)
+            rect = area(60 + (amount - 1) * 230, 352, 220, 76)
             enabled = counting.can_submit(amount)
             hovered = enabled and rect.collidepoint(mouse_pos)
             fill = (48, 88, 83) if hovered else (35, 64, 62) if enabled else (34, 40, 44)
             pygame.draw.rect(screen, fill, rect, border_radius=5)
             label_color = (240, 245, 240) if enabled else (159, 176, 177)
-            write(f"數 {amount} 個", self.font_ui, area(65 + (amount - 1) * 230, 390, 210, 27),
+            write(f"數 {amount} 個", self.font_ui, area(65 + (amount - 1) * 230, 359, 210, 27),
                   label_color)
             numbers = counting.upcoming[:amount]
             preview = "、".join(map(str, numbers)) if len(numbers) == amount else "—"
-            write(preview, self.font_small, area(65 + (amount - 1) * 230, 419, 210, 27), label_color)
+            write(preview, self.font_small, area(65 + (amount - 1) * 230, 391, 210, 27), label_color)
             if enabled:
                 buttons[amount] = rect
 
         hint = (HINTS[counting.hints - 1] if counting.hints else
                 "每回合數一至三個，跳過含 7 的數字。")
-        write(hint, self.font_small, area(60, 464, 680, 40), (240, 212, 155))
-        rect = area(338, 521, 124, 35)
+        write(hint, self.font_small, area(60, 441, 680, 40), (240, 212, 155))
+        rect = area(328, 494, 144, 44)
         if waiting and counting.hints < len(HINTS):
             self.draw_button(screen, "提示", rect, rect.collidepoint(mouse_pos))
             buttons["hint"] = rect
@@ -1277,8 +1267,7 @@ class GameUI:
             "sound": sound_rect,
             "settings": settings_rect,
             "start": pygame.Rect(left_x, btn_y1, btn_w, btn_h),
-            "load": pygame.Rect(left_x + (btn_w + btn_gap_x), btn_y1, btn_w, btn_h),
-            "codex": pygame.Rect(left_x, btn_y1 + btn_h + btn_gap_y, btn_w, btn_h),
+            "codex": pygame.Rect(left_x + btn_w + btn_gap_x, btn_y1, btn_w, btn_h),
         }
 
         # 開始遊戲（使用 警告框.png）
@@ -1293,16 +1282,6 @@ class GameUI:
             frame_path="assets/素材庫/UI/UI框/警告框.png",
         )
 
-        # 讀取進度（使用 按鍵框.png）
-        self._draw_layered_button(
-            screen,
-            "讀取進度",
-            buttons["load"],
-            icon_path="assets/素材庫/UI/UI圖示/存讀檔.png",
-            hovered=buttons["load"].collidepoint(mouse_pos),
-            font=self.font_ui,
-        )
-
         if developer_mode_enabled:
             buttons["gm_skip"] = pygame.Rect(left_x + (btn_w + btn_gap_x) * 2, btn_y1, btn_w, btn_h)
             self._draw_styled_menu_button(
@@ -1313,11 +1292,11 @@ class GameUI:
                 bg_color=(26, 40, 40),
                 border_color=(76, 106, 104),
                 icon_type="gm",
-                icon_asset="assets/素材庫/主選單/icon_gm.png"
+                icon_asset=self.ui_layout["shared_ui_assets"]["icons"]["gm"]
             )
 
         if demo_button_enabled:
-            buttons["demo"] = pygame.Rect(left_x + btn_w + btn_gap_x, btn_y1 + btn_h + btn_gap_y, btn_w, btn_h)
+            buttons["demo"] = pygame.Rect(left_x, btn_y1 + btn_h + btn_gap_y, btn_w, btn_h)
             self._draw_styled_menu_button(
                 screen, "Demo 版", buttons["demo"],
                 hovered=buttons["demo"].collidepoint(mouse_pos),
@@ -2089,7 +2068,6 @@ class GameUI:
         if not framed_header:
             pygame.draw.rect(screen, (62, 88, 86), sub_rect, width=1, border_radius=3)
 
-        current_level = self.levels.get(game.current_space, {})
         space_hud = self._get_space_hud_metadata(game.current_space)
         space_label = space_hud["name"]
         chapter_tag = space_hud.get("chapter", "")
@@ -2180,15 +2158,8 @@ class GameUI:
         loc_lbl = self.font_small.render("位置", True, (150, 175, 172))
         screen.blit(loc_lbl, (loc_icon.right + 8, loc_box.centery - loc_lbl.get_height() // 2))
 
-        rate_str = ""
-        if "convergence_rate" in current_level:
-            rate = current_level["convergence_rate"]
-            if game.has_event("photo_back_seen") and game.current_space in ("A", "B", "C"):
-                rate = {"A": 81, "B": 55, "C": 37}[game.current_space]
-            rate_str = f" ({rate}%)"
-
         loc_val = pygame.font.SysFont("microsoftjhenghei", 15, bold=True).render(
-            f"{space_label}{rate_str}", True, (240, 246, 244)
+            space_label, True, (240, 246, 244)
         )
         screen.blit(loc_val, (loc_box.right - loc_val.get_width() - 10, loc_box.centery - loc_val.get_height() // 2))
 
@@ -2988,7 +2959,7 @@ class GameUI:
         icon_box = pygame.Rect(pad_x, cur_y, 50, 50)
         pygame.draw.rect(screen, (24, 42, 42), icon_box, border_radius=4)
         pygame.draw.rect(screen, (105, 165, 155), icon_box, width=1, border_radius=4)
-        self.draw_asset(screen, "assets/素材庫/主選單/icon_gm.png", icon_box.inflate(-10, -10))
+        self.draw_shared_ui_asset(screen, "icons.gm", icon_box.inflate(-10, -10))
 
         sub_tag = self.font_small.render("測 試 模 式", True, (150, 185, 180))
         title_font = pygame.font.SysFont("microsoftjhenghei", 30, bold=True)

@@ -201,7 +201,7 @@ class RetroTests(unittest.TestCase):
         self.assertFalse(self.g.has_event(FOUND))
         self.assertTrue(self.f.interaction.open_object(target["id"], self.p, self.v))
         self.assertFalse(self.f.interaction.open_object(PIXEL, self.p, self.v))
-        self.assertEqual(self.ui.get_space_objective_text(self.g), "訊號已接通。去看看右上方的訊號門。")
+        self.assertEqual(self.ui.get_space_objective_text(self.g), "調查像素房右上角的訊號門，進入隱藏房間。")
 
     def test_demo_and_trials(self):
         self.approach_door()
