@@ -226,11 +226,10 @@ class ChapterFourSaves(unittest.TestCase):
             drain()
             yield from verify("AS-C03")
             self.assertFalse(g.timing_calibration.confirmed or g.timing_calibration.playing)
-            for beat in (6, 1, 4):
-                self.assertTrue(ch.timing_action(("plan_beat", beat)))
-            self.assertTrue(ch.timing_action("blue"))
-            for _ in range(8):
-                self.assertTrue(ch.timing_action("step"))
+            for beat in (1, 4, 6):
+                self.assertTrue(ch.timing_action(("send", beat)))
+                self.assertFalse(ch.timing_action("transfer"))
+                ch.update_timing(1.04)
             drain()
             yield from verify("AS-C04")
             self.assertTrue(g.timing_calibration.can_transfer)

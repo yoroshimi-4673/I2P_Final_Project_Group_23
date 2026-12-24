@@ -240,8 +240,6 @@ class Chapter4Story:
         timing = game.timing_calibration
         if game.chapter4_route != "C" or game.current_scene != C_TIMING or game.game_state != TIMING_CALIBRATION or not timing:
             return False
-        if action in ("violet", "blue"):
-            return timing.select_side(action)
         if action == "transfer":
             if not game.time_link or not game.time_link.queued or game.time_link.received or not timing.transfer():
                 return False
@@ -250,19 +248,8 @@ class Chapter4Story:
             game.add_item(LAST_RECORD)
             self._play(C_TRANSFER, "chapter4_c_dialogue")
             return True
-        if isinstance(action, tuple) and len(action) == 2:
-            verb, value = action
-            handlers = {"test_beat": timing.select_test_beat, "plan_beat": timing.toggle_plan_beat, "play": timing.play}
-            return handlers[verb](value) if verb in handlers else False
-        if action == "send_test":
-            return timing.send_test()
-        if action == "pause":
-            timing.pause()
-            return True
-        if action == "step" and timing.step():
-            self._show_timing_confirmation()
-            return True
-        return False
+        return (isinstance(action, tuple) and len(action) == 2
+                and action[0] == "send" and timing.send(action[1]))
 
     def update_timing(self, dt):
         if self.game.game_state == TIMING_CALIBRATION and self.game.current_scene == C_TIMING:
@@ -291,7 +278,6 @@ class Chapter4Story:
             self._show_c(C_TIMING)
         elif scene == C_TIMING_CONFIRMED and self.game.timing_calibration.confirmed:
             self.game.timing_calibration.confirmation_dialogue_done = True
-            self.game.timing_calibration.select_side("blue")
             self._show_c(C_TIMING)
         elif scene == C_TRANSFER and self.game.timing_calibration.transferred and self.game.time_link.open_return():
             self._show_c(C_TIME_RETURN)

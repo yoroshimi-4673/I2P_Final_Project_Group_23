@@ -2224,6 +2224,9 @@ class GameUI:
     # ========================================================
 
     def get_space_background_asset(self, game, background):
+        time_state = getattr(game, "chapter2_time", None)
+        if background.get("open_asset") and time_state and time_state.curtains.get(game.current_space):
+            return background["open_asset"]
         conditions = (game.chapter3_mechanisms.background_conditions(game)
                       if game.current_space in ROOMS and hasattr(game, "chapter3_mechanisms") else {})
         # 按設定優先序套用即時供電與水槽版本

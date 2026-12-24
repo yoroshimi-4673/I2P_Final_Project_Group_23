@@ -3653,6 +3653,7 @@
                 "curtain_asset": "assets/素材庫/第二章/T+0/curtain_T3_T0.png",
                 "curtain_rect": [537, 63, 468, 264],
                 "asset": "assets/素材庫/第二章/T+0/background_withblack.png",
+                "open_asset": "assets/素材庫/第二章/T+0/T+0_open.png",
                 "label": "T+0／307病房"
             },
             "player": {
@@ -4298,6 +4299,7 @@
                 "curtain_asset": "assets/素材庫/第二章/T-3/curtain_T3_T0.png",
                 "curtain_rect": [537, 63, 468, 264],
                 "asset": "assets/素材庫/第二章/T-3/background_withblack.png",
+                "open_asset": "assets/素材庫/第二章/T-3/T-3_open.png",
                 "label": "T-3／307病房"
             },
             "player": {

@@ -52,6 +52,7 @@ from controllers.settings_controller import SettingsController
 from managers.audio_manager import AudioManager, MenuVoice
 from ui.audio_preview import AudioPreview
 from managers.audio_events import AudioEvents
+from ui.scene_effects import SceneEffects, illustration
 from controllers.save_controller import SaveController
 from ui.demo_ending import DemoEnding
 from controllers.developer_controller import DeveloperController
@@ -505,6 +506,11 @@ def draw_dialogue_background(
         dialogue_controller.dialogue_id
     )
 
+    cg = illustration(dialogue_controller)
+    if cg and dialogue_id not in C_DIALOGUES:
+        game_ui.draw_background_asset(surface, cg)
+        return False
+
     if dialogue_id == "c3_water_ending":
         if story_manager.water and not game.demo_mode:
             story_manager.water.draw(game_ui, surface)
@@ -523,7 +529,7 @@ def draw_dialogue_background(
         surface.fill((12, 18, 24))
         default = ("三〇七病房_白天過場.png" if dialogue_id in (D_WAKE, D_DOOR, D_PHOTO)
                    else "原始實驗室_過場.png")
-        game_ui.draw_background_asset(surface, line.get("background", "assets/素材庫/第四章/原始場景/" + default))
+        game_ui.draw_background_asset(surface, cg or line.get("background", "assets/素材庫/第四章/原始場景/" + default))
         if time := line.get("clock"):
             area = game_ui.scale_rect(surface, dict(x=18, y=16, width=70, height=122))
             pygame.draw.rect(surface, (20, 27, 34), area)
@@ -625,13 +631,12 @@ def draw_dialogue_background(
     )
 
 
-def draw_interaction_prompt(
-    surface,
-    target
-):
+def draw_interaction_prompt(surface, target, animation=None):
     """依提示位置背景亮度自動產生高反差E鍵文字。"""
 
     if target is None:
+        if animation:
+            animation.draw_prompt(surface)
         return
 
     object_id = target[
@@ -803,10 +808,8 @@ def draw_interaction_prompt(
         backing_color
     )
 
-    surface.blit(
-        backing,
-        sample_rect.topleft
-    )
+    prompt_x -= sample_rect.x
+    prompt_y -= sample_rect.y
 
     # 先畫反色外框
     outline_surface = (
@@ -828,7 +831,7 @@ def draw_interaction_prompt(
         (1, 1)
     ):
 
-        surface.blit(
+        backing.blit(
             outline_surface,
             (
                 prompt_x + offset_x,
@@ -845,13 +848,11 @@ def draw_interaction_prompt(
         )
     )
 
-    surface.blit(
-        prompt_surface,
-        (
-            prompt_x,
-            prompt_y
-        )
-    )
+    backing.blit(prompt_surface, (prompt_x, prompt_y))
+    if animation:
+        animation.draw_prompt(surface, object_id, backing, sample_rect.topleft)
+    else:
+        surface.blit(backing, sample_rect.topleft)
 
 
 # ============================================================
@@ -888,7 +889,7 @@ OBSERVATION_MENU_CUE = pygame.event.custom_type()
 
 ui_overlay = None  # 記錄Settings等覆蓋式介面
 
-show_interaction_markers = True  # 控制是否顯示可互動物件標記
+show_interaction_markers = False  # 預設隱藏，可由 HUD 手動開啟
 space_hud_buttons = {}
 save_controller = SaveController(
     settings=settings_controller, formal_play=lambda: ui_screen == UI_GAME and not gm_trial_mode,
@@ -1024,6 +1025,7 @@ def reset_gameplay_ui():
     global parkour_jump
     save_controller.reset_autosave_ui()
     effects.reset()
+    vfx.clear()
     parkour_keys.clear()
     parkour_jump = False
     interaction_controller.basketball.close()
@@ -1207,8 +1209,6 @@ def update_timing_frame(dt):
         return
     if ui_screen == UI_GAME and ui_overlay is None:
         story_manager.chapter4.update_timing(dt)
-    else:
-        game.timing_calibration.pause()  # 遮罩期間保留拍數並暫停
 
 
 def update_final_frame(dt):
@@ -1571,7 +1571,7 @@ def draw_game_over(
 def story_dialogue_page_end(line, dialogue_id, start):
     # 以繪製所用的探索視窗計算分頁
     full_screen = (
-        dialogue_id in ECHO_BACKGROUNDS or dialogue_id in C_DIALOGUES
+        illustration(dialogue_controller) or dialogue_id in ECHO_BACKGROUNDS or dialogue_id in C_DIALOGUES
         or dialogue_id in (GOOD_END, "intro", "scene_14", "scene_15", "scene_04_choice_result", "chapter_1_end")
         or (dialogue_id or "").startswith(("scene_17", "scene_18", "scene_19",
                                            "scene_20_a", "scene_21_a", "scene_22_a"))
@@ -1603,7 +1603,7 @@ def observe_audio(interactive):
         tuple(tile["rotation"] for tile in puzzle_controller.circuit_tiles.values()),
         getattr(game.time_link, "era", None), getattr(game.world_coordinates, "coordinate", None),
         (tuple(game.day_cycle.prefix), game.day_cycle.mark_tool) if game.day_cycle else (),
-        (timing.side, timing.test_beat, tuple(timing.plan), timing.playing) if timing else None,
+        timing.attempts if timing else None,
     )
     effects.observe(ui_screen, ui_overlay, controls, interactive=interactive,
                     board_error=story_manager.chapter4.board_error)
@@ -1667,6 +1667,9 @@ def focus_controls():
         buttons = rectangles(groups.get(state, {}))
     if settings_button_rect:
         buttons["settings"] = settings_button_rect
+    if state == TIMING_CALIBRATION:
+        # The only enabled control during flight is settings. Restore beat focus on arrival.
+        return (state, game.timing_calibration.playing), buttons, default
     return (state, game.current_scene), buttons, default
 
 
@@ -1756,8 +1759,10 @@ def open_preview():
         menu_voice.update(0, audio, enabled=ui_screen == UI_MENU, idle=False)
 
 
+vfx = SceneEffects(game_ui.load_image)
+story_manager.room_effect = vfx.travel
 effects = AudioEvents(game, dialogue_controller, interaction_ui, puzzle_controller, save_controller,
-                      interaction_controller)
+                      interaction_controller, feedback=vfx.play)
 audio = AudioManager()
 preview = AudioPreview(audio, game_ui)
 preview_allowed_on_open = False
@@ -1828,6 +1833,10 @@ while running:
     # Events
     # ========================================================
 
+    if ui_screen == UI_GAME and ui_overlay is None and not preview.active:
+        vfx.update(dt, effects.pending.append)
+    elif ui_screen != UI_GAME or not (vfx.accent and vfx.accent.name == "echo"):
+        vfx.clear()
     interaction_controller.update_race()
     basketball = interaction_controller.basketball
     basketball.update(dt)
@@ -1851,6 +1860,9 @@ while running:
                 continue
 
         if event.type == pygame.KEYDOWN and event.key in ENTER and getattr(event, "repeat", False):
+            continue
+        if vfx.blocked and event.type in (pygame.KEYDOWN, pygame.KEYUP, pygame.MOUSEBUTTONDOWN,
+                                          pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION, pygame.MOUSEWHEEL):
             continue
         focus.point(event)
         if route_focus_key(event):
@@ -2326,7 +2338,8 @@ while running:
         and interaction_ui.mode != "item_notification"
     ):
 
-        dialogue_controller.update(dt)
+        if not vfx.blocked:
+            dialogue_controller.update(dt)
         if dialogue_controller.dialogue_id == "scene_15" and dialogue_controller.current_index == 1:
             bridge_animation.update(dt)
 
@@ -2363,7 +2376,7 @@ while running:
         parkour_jump = False
         if game.parkour is not None:
             game.parkour.jump_requested = False
-    if can_navigate_scene() and game.current_space in ROOMS:
+    if not vfx.blocked and can_navigate_scene() and game.current_space in ROOMS:
         game.chapter3_mechanisms.update_exploration(game, dt)
         if game.collapse.update(dt):
             game.complete_event("collapse_countdown_expired")
@@ -2589,7 +2602,7 @@ while running:
             collision_polygons = space_data["collision_polygons"]
             obstacles = [*collision_rects.values(), *collision_polygons.values()]
 
-            if can_navigate_scene() and not hide_player_this_frame:
+            if not vfx.blocked and can_navigate_scene() and not hide_player_this_frame:
 
                 if interact_pressed:
 
@@ -2674,7 +2687,7 @@ while running:
                         interaction_rects,
                         vp_surface
                     )
-                    draw_interaction_prompt(vp_surface, nearby_target)
+                    draw_interaction_prompt(vp_surface, nearby_target, vfx)
 
             draw_t7_power_outage_overlay(vp_surface)
 
@@ -2851,6 +2864,9 @@ while running:
         )
     ):
         last_gameplay_frame = screen.copy()
+        if ui_overlay is None:
+            vfx.draw(screen, game, dialogue_controller, interaction_controller,
+                     entry=story_manager.chapter2_entry_playing)
 
     if ui_overlay == "save":
         save_buttons = save_ui.draw(screen, mouse_pos, save_controller, external_focus=True)
@@ -2885,7 +2901,11 @@ while running:
     # Mouse Click
     # ========================================================
 
-    if not (developer_controller.is_open or preview.active):
+    if vfx.blocked:
+        click_pos = None
+        pressed_keys.clear()
+        navigation_controller.cancel()
+    elif not (developer_controller.is_open or preview.active):
         keyboard_click = focused_click()
         if keyboard_click is not None:
             click_pos = keyboard_click

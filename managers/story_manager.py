@@ -38,6 +38,7 @@ class StoryManager:
         self.before_water = None
         self.water = None
         self.autosave_event = None
+        self.room_effect = None
         self.water_pending = False
         self.game = game
         self.dialogue_controller = dialogue_controller
@@ -66,6 +67,13 @@ class StoryManager:
             "但你還沒解開自己。"
         )
 
+
+    def switch_room(self, change, *, warm=False):
+        """Keep direct story calls synchronous outside the running game."""
+        if self.room_effect is None or (not warm and self.game.collapse.remaining is not None
+                                        and not self.game.collapse.paused):
+            return change()
+        return self.room_effect(change, warm)
 
     def start_water(self, ui):
         game = self.game
@@ -993,17 +1001,18 @@ class StoryManager:
             self.game.game_state = SPACE
 
         elif action == "enter_t3":
-
-            if not self.enter_t3():
+            if self.is_time_door_unlocked("T3"):
+                self.switch_room(self.enter_t3)
+            else:
                 self.game.game_state = SPACE
 
         elif action == "enter_t0_from_door":
 
-            self.enter_t0()
+            self.switch_room(self.enter_t0)
 
         elif action == "enter_t7_from_door":
 
-            self.enter_t7()
+            self.switch_room(self.enter_t7)
 
         elif action == "open_t7_circuit":
 

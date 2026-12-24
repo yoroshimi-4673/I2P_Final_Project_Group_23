@@ -62,12 +62,10 @@ class Chapter4TimingTests(unittest.TestCase):
         self.assertEqual(self.game.current_scene, C_TIMING_INTRO)
         self.story.finish_dialogue_action()
         self.assertEqual(self.game.current_scene, C_TIMING)
-        for beat in (6, 1, 4):
-            self.assertTrue(chapter.timing_action(("plan_beat", beat)))
-        self.assertFalse(chapter.timing_action("transfer"))
-        chapter.timing_action("blue")
-        for _ in range(8):
-            self.assertTrue(chapter.timing_action("step"))
+        for beat in (1, 4, 6):
+            self.assertTrue(chapter.timing_action(("send", beat)))
+            self.assertFalse(chapter.timing_action("transfer"))
+            chapter.update_timing(1.04)
         self.assertEqual(self.game.current_scene, C_TIMING_CONFIRMED)
         self.assertFalse(chapter.timing_action("step"))
         self.assertFalse(chapter.timing_action("transfer"))
@@ -164,7 +162,7 @@ class Chapter4TimingTests(unittest.TestCase):
                 self.assertTrue(all(screen.get_rect().contains(rect) for rect in buttons.values()))
                 self.assertTrue(all(not rect.colliderect(ui.get_settings_button_rect(screen)) for rect in buttons.values()))
                 if stage == "timing":
-                    self.assertEqual(sum(("plan_beat", beat) in buttons for beat in range(1, 9)), 8)
+                    self.assertEqual(sum(("send", beat) in buttons for beat in range(1, 9)), 8)
                 if stage == "confirmed":
                     self.assertIn("transfer", buttons)
             self.preset("receive")
@@ -176,21 +174,26 @@ class Chapter4TimingTests(unittest.TestCase):
         click = flow.home_function("handle_timing_click", env)
         update = flow.home_function("update_timing_frame", env)
         buttons = timing_ui.draw(self.screen, (-1, -1), self.game.timing_calibration)
-        play = buttons[("play", "test")].center
+        play = buttons[("send", 4)].center
         self.assertTrue(click(buttons, play))
-        update(.6)
+        update(.28)
+        timing = self.game.timing_calibration
         for overlay in ("settings", "save", "developer"):
             env["ui_overlay"] = overlay
             update(4)
             self.assertFalse(click(buttons, play))
-            self.assertFalse(self.game.timing_calibration.playing)
-            self.assertEqual(self.game.timing_calibration.cursor, 1)
+            self.assertTrue(timing.playing)
+            self.assertEqual(timing.elapsed, .28)
+            self.assertEqual(timing.delivered, [3])
         env["ui_overlay"] = None
-        update(2)
-        self.assertEqual(self.game.timing_calibration.cursor, 1)
-        self.assertTrue(click(buttons, play))
-        update(.6)
-        self.assertEqual(self.game.timing_calibration.cursor, 2)
+        update(.28)
+        self.assertEqual(timing.delivered, [3, 6])
+        self.assertFalse(click(buttons, play))
+        update(.48)
+        self.assertFalse(timing.playing)
+        self.assertTrue(click(buttons, buttons[("send", 6)].center))
+        update(.28)
+        self.assertEqual(timing.elapsed, .28)
 
     def test_all_checkpoint_saves_and_legacy_pending(self):
         temp = Path(gettempdir()) / f"i2p-timing-{uuid4().hex}"
@@ -211,16 +214,11 @@ class Chapter4TimingTests(unittest.TestCase):
                     if stage in ("intro", "waiting"):
                         self.story.finish_dialogue_action()
                     elif stage == "partial":
-                        chapter.timing_action(("plan_beat", 6))
+                        self.assertTrue(chapter.timing_action(("send", 1)))
+                        chapter.update_timing(1.04)
                     elif stage in ("playing", "paused"):
-                        if stage == "playing":
-                            chapter.timing_action("violet")
-                            chapter.timing_action(("plan_beat", 8))
-                            chapter.timing_action("blue")
-                        chapter.timing_action(("play", "plan" if stage == "playing" else "test"))
-                        chapter.update_timing(2.4)
-                        if stage == "paused":
-                            chapter.timing_action("pause")
+                        self.assertTrue(chapter.timing_action(("send", 4)))
+                        chapter.update_timing(.35 if stage == "playing" else .6)
                     elif stage == "received":
                         chapter.time_link_action("receive")
                     elif stage == "legacy":
