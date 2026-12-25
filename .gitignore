@@ -5,4 +5,8 @@ __pycache__/
 
 .DS_Store
 Thumbs.db
-data/saves/
+
+# 遊戲存檔
+/data/saves/
+/managers/data/saves/
+/managers/data/save.json
