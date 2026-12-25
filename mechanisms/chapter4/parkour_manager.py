@@ -36,6 +36,8 @@ class ParkourManager:
         self.vx = self.vy = self.time = self.accumulator = 0.0
         self.grounded = True
         self.sliding = False
+        self.facing = 1
+        self.slide_changed_at = None
         self.jump_requested = False
         self.preview_remaining = 0.0
         self.message = ""
@@ -139,10 +141,15 @@ class ParkourManager:
         solids = [rect for rect, state in self.platforms() if state in ("solid", "flat")]
         hazards = self.hazards()
         overhead = [*solids, *hazards.values()]
+        was_sliding = self.sliding
         if slide and self.grounded:
             self.sliding = True
         elif self.sliding and not any(self.body(sliding=False).colliderect(rect) for rect in overhead):
             self.sliding = False  # 頭頂淨空後才恢復站立判定
+        if self.sliding != was_sliding:
+            self.slide_changed_at = self.time - dt
+        if direction:
+            self.facing = 1 if direction > 0 else -1
         if self.jump_requested and self.grounded and not self.sliding:
             self.vy = -PHYSICS["jump"]
             self.grounded = False

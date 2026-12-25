@@ -1,39 +1,306 @@
 {
-    "game_state": "choice",
-    "current_scene": "scene_04_choice",
+    "game_state": "dialogue",
+    "current_scene": "scene_21_a_echo_birthday",
     "current_space": null,
     "inventory": [],
     "chapter2_time": {
         "curtains": {
             "T3": true,
-            "T0": true,
-            "T7": true
+            "T0": false,
+            "T7": false
         },
-        "capsule_open": false,
-        "planted": false,
-        "watered_t3": false,
-        "watered_t0": false,
-        "future_fragment_acquired": false,
-        "ashed": [],
-        "consumed": []
+        "capsule_open": true,
+        "planted": true,
+        "watered_t3": true,
+        "watered_t0": true,
+        "future_fragment_acquired": true,
+        "ashed": [
+            "pencil",
+            "rubbing_paper",
+            "t0_fixed_diary",
+            "t7_letter"
+        ],
+        "consumed": [
+            "seed_bag",
+            "t0_diary_page_2",
+            "t0_diary_page_4",
+            "t0_diary_page_5"
+        ]
     },
     "flower_version": 2,
-    "discovered_items": [],
-    "knowledge": [],
+    "discovered_items": [
+        "fragment_1",
+        "fragment_2",
+        "photo_1",
+        "t0_diary_page_5",
+        "t0_diary_page_2",
+        "pencil",
+        "t0_diary_page_4",
+        "t0_fixed_diary",
+        "present_fragment",
+        "t7_letter",
+        "rubbing_paper",
+        "past_fragment",
+        "t3_note",
+        "seed_bag",
+        "watering_can",
+        "future_fragment",
+        "t3_knife",
+        "d_handle"
+    ],
+    "knowledge": [
+        "future_age_14",
+        "number_0347",
+        "terminal:loop_origin",
+        "terminal_message:two:迴圈起點：不存在。",
+        "terminal:anchor_locked",
+        "terminal_message:three:空間 D 分裂成三個互相連動的房間。打開白色的門。"
+    ],
     "unlocked_objects": [],
-    "inspected_objects": [],
-    "solved_puzzles": [],
-    "t7_circuit_board": null,
-    "story_events": [],
+    "inspected_objects": [
+        "a_displayer",
+        "t7_bedside_table",
+        "t7_wardrobe",
+        "d_tank",
+        "d_sink",
+        "d_valve",
+        "d_wheel",
+        "d_drain",
+        "d_ventilator",
+        "d_white_door"
+    ],
+    "solved_puzzles": [
+        "chapter1_password",
+        "t0_bedside_drawer",
+        "t0_diary_restore",
+        "t0_child_safe",
+        "t7_circuit",
+        "t7_desk_drawer",
+        "t3_time_capsule",
+        "anchor_age_verification"
+    ],
+    "t7_circuit_board": [
+        {
+            "row": 0,
+            "col": 1,
+            "type": "corner",
+            "rotation": 1
+        },
+        {
+            "row": 0,
+            "col": 2,
+            "type": "straight",
+            "rotation": 2
+        },
+        {
+            "row": 0,
+            "col": 3,
+            "type": "corner",
+            "rotation": 3
+        },
+        {
+            "row": 0,
+            "col": 5,
+            "type": "corner",
+            "rotation": 0
+        },
+        {
+            "row": 0,
+            "col": 6,
+            "type": "straight",
+            "rotation": 1
+        },
+        {
+            "row": 0,
+            "col": 7,
+            "type": "straight",
+            "rotation": 0
+        },
+        {
+            "row": 0,
+            "col": 8,
+            "type": "straight",
+            "rotation": 0
+        },
+        {
+            "row": 0,
+            "col": 9,
+            "type": "end",
+            "rotation": 3,
+            "rotatable": false
+        },
+        {
+            "row": 1,
+            "col": 1,
+            "type": "corner",
+            "rotation": 3
+        },
+        {
+            "row": 1,
+            "col": 2,
+            "type": "corner",
+            "rotation": 0
+        },
+        {
+            "row": 1,
+            "col": 3,
+            "type": "corner",
+            "rotation": 0
+        },
+        {
+            "row": 1,
+            "col": 4,
+            "type": "corner",
+            "rotation": 2
+        },
+        {
+            "row": 1,
+            "col": 5,
+            "type": "corner",
+            "rotation": 1
+        },
+        {
+            "row": 1,
+            "col": 6,
+            "type": "straight",
+            "rotation": 0
+        },
+        {
+            "row": 1,
+            "col": 7,
+            "type": "corner",
+            "rotation": 3
+        },
+        {
+            "row": 2,
+            "col": 2,
+            "type": "straight",
+            "rotation": 1
+        },
+        {
+            "row": 2,
+            "col": 4,
+            "type": "corner",
+            "rotation": 2
+        },
+        {
+            "row": 2,
+            "col": 5,
+            "type": "straight",
+            "rotation": 2
+        },
+        {
+            "row": 2,
+            "col": 6,
+            "type": "straight",
+            "rotation": 0
+        },
+        {
+            "row": 2,
+            "col": 7,
+            "type": "corner",
+            "rotation": 0
+        },
+        {
+            "row": 3,
+            "col": 1,
+            "type": "corner",
+            "rotation": 2
+        },
+        {
+            "row": 3,
+            "col": 2,
+            "type": "corner",
+            "rotation": 2
+        },
+        {
+            "row": 3,
+            "col": 4,
+            "type": "straight",
+            "rotation": 0
+        },
+        {
+            "row": 3,
+            "col": 6,
+            "type": "straight",
+            "rotation": 2
+        },
+        {
+            "row": 3,
+            "col": 9,
+            "type": "T",
+            "rotation": 0
+        },
+        {
+            "row": 4,
+            "col": 0,
+            "type": "start",
+            "rotation": 1,
+            "rotatable": false
+        },
+        {
+            "row": 4,
+            "col": 1,
+            "type": "corner",
+            "rotation": 1
+        },
+        {
+            "row": 4,
+            "col": 9,
+            "type": "straight",
+            "rotation": 2
+        }
+    ],
+    "story_events": [
+        "tutorial_move_done",
+        "tutorial_interact_done",
+        "tutorial_closed",
+        "chapter1_password_solved",
+        "photo_back_seen",
+        "t0_unlocked",
+        "scene_10_entered_once",
+        "t0_completed",
+        "t7_unlocked",
+        "t7_circuit_completed",
+        "scene_11_entered_once",
+        "t7_letter_read",
+        "t7_rubbing_completed",
+        "t7_completed",
+        "t3_unlocked",
+        "t3_items_turned_to_ash",
+        "scene_12_entered_once",
+        "tutorial_hotbar_done",
+        "t3_windowsill_searched",
+        "t3_time_capsule_found",
+        "t3_capsule_opened",
+        "ch2_terminal_rules_seen",
+        "anchor_fragments_placed",
+        "t3_0347_carved",
+        "t3_completed",
+        "scene_13_started",
+        "anchor_age_puzzle_ready",
+        "anchor_age_ui_opened",
+        "anchor_verified",
+        "space_d_unlocked",
+        "chapter_2_completed",
+        "palm_evidence",
+        "d_tank_hint",
+        "d_handle_acquired",
+        "d_handle_installed",
+        "d_first_power",
+        "d_white_door_opened",
+        "chapter_3_completed",
+        "chapter4_a_anchor_1"
+    ],
     "puzzle_attempts": {},
     "scene13_anchor_slots": {
-        "past": null,
-        "present": null,
-        "future": null
+        "past": "past_fragment",
+        "present": "present_fragment",
+        "future": "future_fragment"
     },
-    "chapter": 0,
+    "chapter": 3,
     "game_over_reason": null,
-    "play_time": 1.2356045246124268,
+    "play_time": 1910.7542543411255,
     "player": {
         "x": null,
         "y": null,
@@ -45,21 +312,188 @@
         "selected_slot": 0,
         "offset": 0
     },
+    "parkour": {
+        "section": 0,
+        "completed": [
+            0
+        ],
+        "failures": [
+            0,
+            0,
+            0
+        ],
+        "preview_seen": false
+    },
+    "memory_doors": {
+        "viewed_memories": [
+            "T-3",
+            "T+0",
+            "T+7"
+        ],
+        "active_memory": null,
+        "link_started": true,
+        "link_completed": true
+    },
+    "chapter4_route": "A",
+    "chapter3_retry": {
+        "scene": "scene_18_choice",
+        "choice_id": "scene_18_choice",
+        "mechanisms": {
+            "drain_open": false,
+            "tank_drained": false,
+            "tap_open": true,
+            "explore_seconds": 122.74500000000502
+        },
+        "collapse": {
+            "remaining": 15,
+            "paused": true
+        },
+        "progress": {
+            "inventory": [
+                "photo_1"
+            ],
+            "discovered_items": [
+                "fragment_1",
+                "fragment_2",
+                "photo_1",
+                "t0_diary_page_5",
+                "t0_diary_page_2",
+                "pencil",
+                "t0_diary_page_4",
+                "t0_fixed_diary",
+                "present_fragment",
+                "t7_letter",
+                "rubbing_paper",
+                "past_fragment",
+                "t3_note",
+                "seed_bag",
+                "watering_can",
+                "future_fragment",
+                "t3_knife",
+                "d_handle"
+            ],
+            "knowledge": [
+                "future_age_14",
+                "number_0347",
+                "terminal:loop_origin",
+                "terminal_message:two:迴圈起點：不存在。",
+                "terminal:anchor_locked",
+                "terminal_message:three:空間 D 分裂成三個互相連動的房間。打開白色的門。"
+            ],
+            "solved_puzzles": [
+                "chapter1_password",
+                "t0_bedside_drawer",
+                "t0_diary_restore",
+                "t0_child_safe",
+                "t7_circuit",
+                "t7_desk_drawer",
+                "t3_time_capsule",
+                "anchor_age_verification"
+            ],
+            "story_events": [
+                "tutorial_move_done",
+                "tutorial_interact_done",
+                "tutorial_closed",
+                "chapter1_password_solved",
+                "photo_back_seen",
+                "t0_unlocked",
+                "scene_10_entered_once",
+                "t0_completed",
+                "t7_unlocked",
+                "t7_circuit_completed",
+                "scene_11_entered_once",
+                "t7_letter_read",
+                "t7_rubbing_completed",
+                "t7_completed",
+                "t3_unlocked",
+                "t3_items_turned_to_ash",
+                "scene_12_entered_once",
+                "tutorial_hotbar_done",
+                "t3_windowsill_searched",
+                "t3_time_capsule_found",
+                "t3_capsule_opened",
+                "ch2_terminal_rules_seen",
+                "anchor_fragments_placed",
+                "t3_0347_carved",
+                "t3_completed",
+                "scene_13_started",
+                "anchor_age_puzzle_ready",
+                "anchor_age_ui_opened",
+                "anchor_verified",
+                "space_d_unlocked",
+                "chapter_2_completed",
+                "palm_evidence",
+                "d_tank_hint",
+                "d_handle_acquired",
+                "d_handle_installed",
+                "d_first_power",
+                "d_white_door_opened"
+            ],
+            "inspected_objects": [
+                "a_displayer",
+                "t7_bedside_table",
+                "t7_wardrobe",
+                "d_tank",
+                "d_sink",
+                "d_valve",
+                "d_wheel",
+                "d_drain",
+                "d_ventilator",
+                "d_white_door"
+            ],
+            "unlocked_objects": [],
+            "puzzle_attempts": {},
+            "scene13_anchor_slots": {
+                "past": "past_fragment",
+                "present": "present_fragment",
+                "future": "future_fragment"
+            }
+        },
+        "gm_trial": false
+    },
+    "chapter3_mechanisms": {
+        "drain_open": false,
+        "tank_drained": false,
+        "tap_open": true,
+        "explore_seconds": 122.74500000000502
+    },
+    "collapse": {
+        "remaining": 0,
+        "paused": true
+    },
     "session": {
         "screen_size": [
             800,
             600
         ],
-        "checkpoint_id": "AS-01"
+        "dialogue": {
+            "id": "scene_21_a_echo_birthday",
+            "lines": [
+                {
+                    "speaker": "",
+                    "text": "窗台的生日彩帶動了一下。第一處錨點在黎琛腳下亮起。"
+                },
+                {
+                    "speaker": "黎琛",
+                    "text": "妳還記得那首歌啊。"
+                }
+            ],
+            "index": 0,
+            "visible_characters": 0,
+            "after_action": "chapter4_follow_checkpoint",
+            "target_space": null
+        },
+        "checkpoint_id": "AS-A03"
     },
     "save_metadata": {
         "slot": 1,
-        "saved_at": "2026-12-24T12:34:06",
-        "chapter": 0,
-        "chapter_name": "Chapter 1",
+        "saved_at": "2026-12-25T22:48:13.660083",
+        "chapter": 3,
+        "chapter_name": "Chapter 2",
         "space": null,
-        "space_name": "scene_04_choice",
-        "play_time": 1.2356045246124268,
-        "thumbnail": null
+        "space_name": "scene_21_a_echo_birthday",
+        "play_time": 1910.7542543411255,
+        "thumbnail": null,
+        "autosave_enabled": true
     }
 }

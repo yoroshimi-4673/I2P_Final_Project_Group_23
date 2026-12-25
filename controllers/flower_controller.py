@@ -13,6 +13,7 @@ def open_flower(ui, game, key):
     action = None
     icon = None
     if key.endswith("_curtain"):
+        icon = ui.game_ui.ui_layout["spaces"][room]["background"]["curtain_asset"]
         opened = t.curtains[room]
         text = "陽光照在窗台上。" if opened else "窗簾擋住了陽光。"
         action = "拉上窗簾" if opened else "拉開窗簾"

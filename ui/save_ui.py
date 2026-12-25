@@ -310,7 +310,18 @@ class SaveUI:
             if info["exists"]:
                 detail, path = self.location(info)
                 date = saved_time(info["metadata"])
-                self._text(screen, date, self._rect(screen, 530, y + 23, 129, 40), 18, self.SOFT, "midright")
+                self._text(screen, date, self._rect(screen, 530, y + 44, 129, 28), 16, self.SOFT, "midright")
+                if info["status"] == "DATA":
+                    enabled = info.get("autosave_enabled", info["metadata"].get("autosave_enabled")) is True
+                    label = "自動存檔：開啟" if enabled else "自動存檔：關閉"
+                    color = (161, 230, 191) if enabled else (172, 180, 188)
+                    box = self._rect(screen, 532, y + 15, 127, 28)
+                    icon = self.game_ui.load_image("assets/素材庫/UI/UI圖示/時間.png")
+                    if icon:
+                        image = self.game_ui.scale_image_to_fit(icon, self._rect(screen, 0, 0, 17, 17))
+                        width = min(box.width, self._font(screen, 16).size(translate(label))[0])
+                        screen.blit(image, image.get_rect(midright=(box.right - width - 6, box.centery)))
+                    self._text(screen, label, box, 16, color, "midright")
             else:
                 detail = "存檔已損毀" if damaged else "空白存檔"
             self._preview(screen, self._rect(screen, 138, y + 13, 90, 60), info, path)
@@ -318,7 +329,7 @@ class SaveUI:
             self._text(screen, detail, self._rect(screen, 248, y + 44, 277, 28), 16,
                        self.GOLD if damaged else self.SOFT, "midleft")
             buttons[slot] = row
-        load = controller.mode == "slots" and controller.operation == "load"
+        load = controller.mode == "slots" and controller.operation == "load" and controller.can_manage_slots()
         if load:
             buttons["reset"] = self._rect(screen, 111, 449, 155, 44)
             self._button(screen, mouse, buttons["reset"], "刪除存檔", danger=True)

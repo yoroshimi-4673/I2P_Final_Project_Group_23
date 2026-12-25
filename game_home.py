@@ -889,6 +889,7 @@ show_interaction_markers = False  # 預設隱藏，可由 HUD 手動開啟
 space_hud_buttons = {}
 save_controller = SaveController(
     settings=settings_controller, formal_play=lambda: ui_screen == UI_GAME and not gm_trial_mode,
+    trial_mode=lambda: gm_trial_mode or game.chapter3_trial,
     retry_snapshot=puzzle_manager.retry_snapshot,
     game=game, player=player, hotbar_controller=hotbar_controller,
     dialogue_controller=dialogue_controller, story_manager=story_manager,
@@ -1022,6 +1023,7 @@ def finish_dialogue_and_open_ready_puzzle():
 
 def reset_gameplay_ui():
     global parkour_jump
+    game_ui.update_d2_wheel(None, 0)
     save_controller.reset_autosave_ui()
     effects.reset()
     vfx.clear()
@@ -1108,6 +1110,7 @@ def reset_demo_ui():
     hotbar_controller.reset()
     save_controller.close()
     save_controller.active_save_slot = None
+    settings_controller.use_slot()
     settings_controller.stop_volume_drag()
     polygon_editor_controller.close()
     tutorial_guide_open = False
@@ -1117,7 +1120,8 @@ def reset_demo_ui():
 
 
 def start_chapter2_demo():
-    global ui_screen, gm_trial_mode
+    global ui_screen, gm_trial_mode, show_interaction_markers
+    show_interaction_markers = False
     gm_trial_mode = False
     reset_demo_ui()
     story_manager.start_chapter2_demo()
@@ -2398,6 +2402,7 @@ while running:
     # Render Main Menu
     # ========================================================
 
+    game_ui.update_d2_wheel(game if ui_screen == UI_GAME else None, dt)
     hide_player_this_frame = False  # 每幀預設允許顯示玩家角色
     if ui_screen == UI_GAME:
         # 第四章探索放大角色圖像並保留腳底
@@ -2419,7 +2424,7 @@ while running:
                 effects.shot = getattr(story_manager.water, "shot", None)
                 if interaction_controller.race and interaction_controller.race.phase == "countdown":
                     effects.countdown = 3
-            if last_player_space is not None:
+            if last_player_space is not None and not game.demo_mode:
                 game.complete_event("tutorial_closed")
             last_player_space = game.current_space  # 記錄已放置角色的目前空間
 
@@ -2642,7 +2647,8 @@ while running:
                         or keys[pygame.K_d]
                         or getattr(player, "mouse_target", None) is not None
                     )
-                    if not game.has_event("tutorial_move_done") and is_moving:
+                    if (is_moving and not game.has_event("tutorial_move_done")
+                            and not story_manager.chapter2_entry_playing):
                         game.complete_event("tutorial_move_done")
             else:
 
@@ -2779,6 +2785,7 @@ while running:
                 sound_enabled=(settings_controller.volume > 0),
                 show_markers=show_interaction_markers,
                 show_terminal=False,
+                show_tutorial=not story_manager.chapter2_entry_playing,
                 terminal_dt=dt,
             )
 
@@ -2876,12 +2883,20 @@ while running:
 
     if ui_overlay == "settings":
 
+        if ui_screen == UI_MENU:
+            settings_controller.use_slot()
+            autosave_scope = "menu"
+        elif save_controller.can_change_autosave():
+            autosave_scope = "slot"
+        else:
+            autosave_scope = "locked"
         settings_buttons = (
             game_ui.draw_settings_overlay(
                 screen,
                 mouse_pos,
                 settings_controller.volume,
                 autosave_enabled=settings_controller.autosave_enabled,
+                autosave_scope=autosave_scope,
                 allow_save=(
                     ui_screen == UI_GAME
                     and game.game_state != GAME_OVER

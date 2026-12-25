@@ -289,6 +289,38 @@ class ParkourPaperRenderTests(unittest.TestCase):
             "section": 2, "completed": [0, 1], "failures": [0, 0, 0], "preview_seen": False,
         })
 
+    def test_slide_frames_and_recovery(self):
+        for direction in (-1, 1):
+            run = ParkourManager()
+            step(run, direction=direction, slide=True)
+            for ticks, index in ((0, 0), (7, 0), (1, 1), (8, 1), (1, 2), (30, 2)):
+                with self.subTest(direction=direction, index=index):
+                    step(run, ticks, slide=True)
+                    frame = self.ui._slide_frames[direction, index]
+                    self.assertIs(self.ui._slide_frame(run), frame)
+                    canvas = pygame.Surface((800, 600), pygame.SRCALPHA)
+                    body = pygame.Rect(run.body())
+                    self.ui._draw_player(canvas, run, body)
+                    self.assertAlmostEqual(canvas.get_bounding_rect().bottom, body.bottom, delta=1)
+            step(run, 10)
+            self.assertIs(self.ui._slide_frame(run), self.ui._slide_frames[direction, 3])
+            step(run)
+            self.assertIsNone(self.ui._slide_frame(run))
+            step(run, jump=True)
+            step(run, slide=True)
+            self.assertIsNone(self.ui._slide_frame(run))
+
+    def test_slide_stays_low_under_shutter(self):
+        run = ParkourManager()
+        run.completed.append(0)
+        run.next_section()
+        run.x = pygame.FRect(run.level["shutter"]).centerx
+        step(run, slide=True)
+        step(run, 30)
+        self.assertIs(self.ui._slide_frame(run), self.ui._slide_frames[1, 2])
+        run.reset_section()
+        self.assertIsNone(self.ui._slide_frame(run))
+
     def test_paper_frame_selection_matches_physical_boundaries(self):
         frames = self.ui._section_frames[2]
         self.assertEqual(len(frames), 19)

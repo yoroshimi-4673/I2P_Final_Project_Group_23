@@ -130,6 +130,7 @@ class FinalAutosave(unittest.TestCase):
             yield []
             action = d["handle_save_action"]
             c, s = d["save_controller"], d["settings_controller"]
+            r.addCleanup(s.path.unlink, missing_ok=True)
             g = d["game"]
             for slot in (1, 2, 3):
                 r.addCleanup(saves.get_save_path(slot).unlink, missing_ok=True)
@@ -153,6 +154,8 @@ class FinalAutosave(unittest.TestCase):
             for slot in (1, 2, 3):
                 if slot == 2:
                     action(("load", 2))
+                    self.assertFalse(s.autosave_enabled)  # 第一欄的設定不應跟著讀檔
+                    s.toggle_autosave()
                 if slot == 3:
                     c.open_ingame(d["screen"])
                     action(("save", 3))

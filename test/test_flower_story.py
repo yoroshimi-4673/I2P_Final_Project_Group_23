@@ -95,6 +95,24 @@ class FlowerStory(TestCase):
                         self.assertEqual(f.ui.mode, "flower")
                         f.click("back")
 
+    def test_curtain_panel_uses_room_art(self):
+        f = self.f
+        for stage in ("seed", "empty", "wilted"):
+            self.stage(stage)
+            room = self.g.current_space
+            asset = f.layout["spaces"][room]["background"]["curtain_asset"]
+            self.assertIsNotNone(f.game_ui.load_image(asset))
+            for opened in (True, False):
+                with self.subTest(room=room, opened=opened):
+                    self.g.chapter2_time.set_curtain(room, opened)
+                    f.open(room.lower() + "_curtain")
+                    with patch.object(f.game_ui, "draw_asset", wraps=f.game_ui.draw_asset) as draw:
+                        buttons = f.ui.draw(f.screen, (-1, -1))
+                    self.assertIn(asset, [call.args[1] for call in draw.call_args_list])
+                    self.assertIn("operate", buttons)
+                    self.assertEqual(f.ui.result["action"], "拉上窗簾" if opened else "拉開窗簾")
+                    f.ui.close()
+
     def test_closed_curtain_blocks_window_objects(self):
         f, g = self.f, self.g
         manager = flow.MapManager(f.layout, f.game_ui, g)
@@ -182,11 +200,11 @@ class FlowerStory(TestCase):
                     f.game_ui.draw_space(f.screen, g, (-1, -1))
                     artwork = {c.args[1]: c.args[2] for c in draw.call_args_list}
                 pot = next(rect for path, rect in artwork.items() if path and path.endswith(f"pot_{state}.png"))
-                self.assertEqual(tuple(pot), (416, 85, 94, 94))
+                self.assertEqual(tuple(pot), (416, 90, 94, 94))
                 gem = artwork.get(f.objects["future_fragment"]["ui_asset"])
                 self.assertEqual(gem is not None, stage == "bloomed")
                 if gem:
-                    self.assertEqual(gem.center, (463, 118))
+                    self.assertEqual(gem.center, (463, 123))
         self.stage("seed")
         self.act("t3_curtain")
         self.assertFalse(any(g.chapter2_time.curtains.values()))

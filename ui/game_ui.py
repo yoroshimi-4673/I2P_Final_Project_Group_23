@@ -48,6 +48,12 @@ MEMORY_SCENE_ROOMS.update({
 })
 
 
+D2_POWER_FRAMES = tuple(
+    f"assets/素材庫/第三章/物件/水車旋轉/機房背景序列/D2_power_{i:02}.png"
+    for i in range(24)
+)
+
+
 class GameUI:
     """負責一般遊戲介面的繪製，不處理核心遊戲規則。"""
 
@@ -62,6 +68,7 @@ class GameUI:
 
         self._missing_shared_assets = set()
         self.image_cache = {}  # 快取已載入圖片避免每幀重讀
+        self.d2_phase = None
         self.visible_offset_markers = {}
         self.space_hud_frames = FrameRenderer()  # 快取探索介面外框的縮放結果
 
@@ -1844,8 +1851,11 @@ class GameUI:
                 or "查看畫面中可互動的物件，尋找下一個線索。")
 
     def get_current_tutorial_text(self, game):
-        """依序回傳五階段新手教學提示；全部完成或切換至下個空間則回傳 None。"""
-        if game.current_space not in ("A", "B", "C") or game.has_event("tutorial_closed"):
+        """正式版沿用第一章提示，Demo 在第二章跨房保留教學。"""
+        if getattr(game, "demo_mode", False):
+            if game.game_state != SPACE or game.current_space not in ("CH2_CORRIDOR", "T0", "T7", "T3"):
+                return None
+        elif game.current_space not in ("A", "B", "C") or game.has_event("tutorial_closed"):
             return None
 
         if not game.has_event("tutorial_move_done"):
@@ -2038,6 +2048,7 @@ class GameUI:
         show_markers=True,
         show_terminal=True,
         terminal_dt=0,
+        show_tutorial=True,
     ):
         """繪製探索畫面的頂部雙層導覽列、視窗外框與右側資訊面板。"""
         sw, sh = screen.get_size()
@@ -2213,9 +2224,9 @@ class GameUI:
             self.terminal_panel.draw(screen, terminal_rect, game, terminal_dt)
             hud_buttons["_terminal_top"] = terminal_rect.top
 
-            if getattr(game, "game_state", SPACE) == SPACE:
+            if show_tutorial and getattr(game, "game_state", SPACE) == SPACE:
                 self.draw_tutorial_hint(screen, game, area=vp_rect)
-        else:
+        elif show_tutorial:
             # 保留新版提示框的動態定位
             self.draw_tutorial_hint(screen, game, hotbar_top=hotbar_top)
 
@@ -2224,6 +2235,15 @@ class GameUI:
     # ========================================================
     # Exploration
     # ========================================================
+
+    def update_d2_wheel(self, game, dt):
+        """Advance once per game tick, independent of overlays and redraws."""
+        if game is None or game.current_space != "D2" or not game.chapter3_mechanisms.powered:
+            self.d2_phase = None
+        elif self.d2_phase is None:
+            self.d2_phase = 0.0
+        else:
+            self.d2_phase = (self.d2_phase + dt * len(D2_POWER_FRAMES)) % len(D2_POWER_FRAMES)
 
     def get_space_background_asset(self, game, background):
         time_state = getattr(game, "chapter2_time", None)
@@ -2310,12 +2330,13 @@ class GameUI:
         )
 
         background_asset = background.get("asset") if projection_space else self.get_space_background_asset(game, background)
-        background_drawn = (
-            self.draw_background_asset(
-                screen,
-                background_asset
-            )
-        )
+        background_drawn = False
+        if not projection_space and current_space == "D2" and game.chapter3_mechanisms.powered:
+            # Snap floating-point noise at exact frame boundaries, including 23 → 00.
+            index = int((self.d2_phase or 0) + 1e-9) % len(D2_POWER_FRAMES)
+            background_drawn = self.draw_background_asset(screen, D2_POWER_FRAMES[index])
+        if not background_drawn:
+            background_drawn = self.draw_background_asset(screen, background_asset)
 
         if background_drawn and current_space in ECHO_COVERS:
             target, strips = ECHO_COVERS[current_space]
@@ -2664,6 +2685,7 @@ class GameUI:
         allow_load=False,
         autosave_enabled=False,
         language="zh-TW",
+        autosave_scope=None,
     ):
         """繪製共用設定Overlay。"""
 
@@ -2834,8 +2856,17 @@ class GameUI:
             self.draw_button(screen, label, rect, rect.collidepoint(mouse_pos))
 
         middle = modal_rect.centerx - width // 2
-        option("autosave", "自動存檔：開啟" if autosave_enabled else "自動存檔：關閉", middle, 128)
-        hint = self.font_small.render("開啟自動存檔後，將在特定章節事件自動存檔", True, (239, 219, 164))
+        if autosave_scope == "locked":
+            rect = pygame.Rect(middle, modal_rect.top + 128, width, 38)
+            self.draw_button(screen, "自動存檔不可用", rect, enabled=False)
+        else:
+            option("autosave", "自動存檔：開啟" if autosave_enabled else "自動存檔：關閉", middle, 128)
+        hint_text = {
+            "menu": "僅設定新遊戲的自動存檔預設值，不影響已有存檔。",
+            "slot": "僅套用於目前欄位，於指定章節事件自動存檔。",
+            "locked": "目前無法變更欄位設定。",
+        }.get(autosave_scope, "開啟自動存檔後，將在特定章節事件自動存檔")
+        hint = self.font_small.render(hint_text, True, (239, 219, 164))
         if hint.get_width() > modal_rect.width - 32:
             hint = self.scale_image_to_fit(hint, pygame.Rect(0, 0, modal_rect.width - 32, 32))
         screen.blit(hint, hint.get_rect(center=(modal_rect.centerx, modal_rect.top + 190)))

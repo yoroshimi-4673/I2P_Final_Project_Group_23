@@ -411,16 +411,21 @@ def _metadata(data, slot, saved_at, thumbnail=None):
     }
 
 
+def _slot_metadata(data, slot, path):
+    metadata = data.get("save_metadata")
+    if metadata and metadata.get("saved_at"):
+        return metadata
+    saved_at = datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec="seconds")
+    return {**metadata, "saved_at": saved_at} if metadata else _metadata(data, slot, saved_at)
+
+
 def get_save_slot_info(slot):
     path = _slot_source(slot)
     info = {"slot": slot, "exists": False, "status": "NO DATA",
             "metadata": None, "thumbnail_path": None}
     try:
         data = _read_slot(path)
-        metadata = data.get("save_metadata")
-        if not metadata or not metadata.get("saved_at"):
-            saved_at = datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec="seconds")
-            metadata = {**metadata, "saved_at": saved_at} if metadata else _metadata(data, slot, saved_at)
+        metadata = _slot_metadata(data, slot, path)
     except FileNotFoundError:
         return info
     except (OSError, ValueError, TypeError):
@@ -572,6 +577,7 @@ def save_game(
     *,
     session=None,
     validate=False,
+    autosave_enabled=None,
 ):  # 將目前所有重要遊戲狀態寫入JSON存檔
     if getattr(game, "demo_mode", False):
         raise ValueError("Demo sessions cannot be saved")
@@ -674,9 +680,12 @@ def save_game(
         validate = True
     thumbnail = get_thumbnail_path(slot).name if screenshot_surface is not None else None
     save_data["save_metadata"] = _metadata(
-        save_data, slot, datetime.now().isoformat(timespec="seconds"), thumbnail
+        save_data, slot, datetime.now().isoformat(timespec="microseconds"), thumbnail
     )
+    if type(autosave_enabled) is bool:
+        save_data["save_metadata"]["autosave_enabled"] = autosave_enabled
     _write_slot(path, save_data, screenshot_surface, validate=validate)
+    return save_data["save_metadata"]
 
 
 def restore_time_items(game, *, legacy, old_rewards):
@@ -753,6 +762,7 @@ def load_game(
     hotbar_controller=None,
     *,
     restored_session=None,
+    restored_metadata=None,
 ):  # 從存檔讀取資料並恢復GameManager狀態
     if getattr(game, "demo_mode", False):
         return False
@@ -760,6 +770,8 @@ def load_game(
     try:
         save_data = migrate_legacy_puzzle_state(_read_slot(path))
         inventory_chapter = _migrate_inventory(save_data)
+        if restored_metadata is not None:
+            restored_metadata.update(_slot_metadata(save_data, slot, path))
 
     except (OSError, ValueError, TypeError):  # 沒有存檔或JSON損壞時視為無有效存檔
         return False

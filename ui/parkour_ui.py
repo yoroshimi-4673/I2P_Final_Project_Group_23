@@ -39,6 +39,14 @@ class ParkourUI:
             ),
         }
         self._char_animations = self._load_character_animations()
+        # 640×416 原圖以 (320, 408) 為腳底，四種姿勢共用縮放比例。
+        self._slide_frames = {}
+        for direction, folder in ((1, "右"), (-1, "左")):
+            for index in range(4):
+                path = f"assets/素材庫/第四章/追上回音/動畫影格/跑酷滑鏟/{folder}/slide_{index:02d}.png"
+                image = self.game_ui.load_image(path)
+                if image is not None:
+                    self._slide_frames[direction, index] = pygame.transform.smoothscale(image, (48, 31))
 
     def _load_sequence(
         self,
@@ -151,12 +159,28 @@ class ParkourUI:
 
         return None
 
+    def _slide_frame(self, run):
+        if run.slide_changed_at is None or not run.grounded:
+            return None
+        elapsed = run.time - run.slide_changed_at
+        if run.sliding:
+            index = 0 if elapsed < .070 else 1 if elapsed < .145 else 2
+        elif elapsed < .085:
+            index = 3
+        else:
+            return None
+        return self._slide_frames.get((run.facing, index))
+
     def _draw_player(self, canvas, run, body_rect):
+        slide = self._slide_frame(run)
+        if slide is not None:
+            canvas.blit(slide, slide.get_rect(midbottom=(body_rect.centerx, body_rect.bottom + 1)))
+            return
         if not self._char_animations:
             pygame.draw.rect(canvas, (223, 239, 249), body_rect, border_radius=4)
             return
 
-        col = 3 if run.vx < -5 else 1
+        col = 3 if run.facing < 0 else 1
         frames = self._char_animations[col]
 
         if not run.grounded:
@@ -167,7 +191,7 @@ class ParkourUI:
             frame_idx = 0
         frame = frames[frame_idx % len(frames)]
 
-        # 滑行時壓低高度以通過鐵捲簾，不旋轉角色
+        # 滑鏟素材缺失時沿用原先的縮小角色。
         draw_h = max(
             body_rect.height + (2 if run.sliding else 14),
             int(body_rect.height * (1.05 if run.sliding else 1.38)),

@@ -376,9 +376,11 @@ class Player:
         width = max(1, round(self.rect.width * 0.50))  # 只取角色底部中央一半寬度
         height = max(1, round(self.rect.height * 0.15))  # 使用角色底部百分之十五高度
         sprite_bottom = round(sprite_center[1]) + self.rect.height - self.rect.height // 2
+        # 腳部碰撞框上移 5px，極小尺寸仍保持在角色矩形內。
+        foot_offset = min(5, self.rect.height - height)
         return pygame.Rect(
             round(sprite_center[0]) - width // 2,
-            sprite_bottom - height,
+            sprite_bottom - height - foot_offset,
             width,
             height,
         )

@@ -163,6 +163,7 @@ class HudFrameIntegrationTests(unittest.TestCase):
                     "ui_screen": ui_screen, "UI_GAME": "game", "ui_overlay": overlay,
                     "SPACE": SPACE, "PASSWORD": PASSWORD, "game": self.game,
                     "dialogue_has_hud": dialogue_has_hud, "game_ui": self.ui, "screen": self.screen,
+                    "story_manager": self.fixture.story,
                     "mouse_pos": (-1, -1), "settings_controller": SimpleNamespace(volume=50),
                     "show_interaction_markers": True, "dt": 0,
                 }

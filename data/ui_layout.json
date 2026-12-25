@@ -3831,7 +3831,7 @@
                         "x": 431, "y": 168, "width": 64, "height": 60,
                         "polygon": [[434, 171], [434, 226], [492, 226], [492, 170]]
                     },
-                    "draw_rect": {"x": 416, "y": 85, "width": 94, "height": 94},
+                    "draw_rect": {"x": 416, "y": 90, "width": 94, "height": 94},
                     "memory_draw_rect": {"x": 413, "y": 68, "width": 94, "height": 94},
                     "interaction_center_x": [405, 544],
                     "interaction_bounds": {"x": 405, "y": 116, "width": 139, "height": 112},
@@ -4173,7 +4173,7 @@
                         "x": 431, "y": 168, "width": 64, "height": 60,
                         "polygon": [[434, 171], [434, 226], [492, 226], [492, 170]]
                     },
-                    "draw_rect": {"x": 416, "y": 85, "width": 94, "height": 94},
+                    "draw_rect": {"x": 416, "y": 90, "width": 94, "height": 94},
                     "memory_draw_rect": {"x": 413, "y": 68, "width": 94, "height": 94},
                     "interaction_center_x": [405, 544],
                     "interaction_bounds": {"x": 405, "y": 116, "width": 139, "height": 112},
@@ -4477,7 +4477,7 @@
                         "x": 431, "y": 168, "width": 64, "height": 60,
                         "polygon": [[434, 171], [434, 226], [492, 226], [492, 170]]
                     },
-                    "draw_rect": {"x": 416, "y": 85, "width": 94, "height": 94},
+                    "draw_rect": {"x": 416, "y": 90, "width": 94, "height": 94},
                     "memory_draw_rect": {"x": 413, "y": 68, "width": 94, "height": 94},
                     "interaction_center_x": [405, 544],
                     "interaction_bounds": {"x": 405, "y": 116, "width": 139, "height": 112},

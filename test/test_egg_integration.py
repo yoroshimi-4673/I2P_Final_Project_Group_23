@@ -411,6 +411,40 @@ class MainLoopTests(unittest.TestCase):
     def key(k):
         return [pygame.event.Event(pygame.KEYDOWN, key=k)]
 
+    def test_demo_tutorial(self):
+        self.run_loop(self.demo_tutorial)
+
+    def demo_tutorial(self, d):
+        yield []
+        game, ui = d["game"], d["game_ui"]
+        d["show_interaction_markers"] = True
+        d["start_chapter2_demo"]()
+        self.assertFalse(d["show_interaction_markers"])
+        with patch.object(ui, "draw_tutorial_hint", wraps=ui.draw_tutorial_hint) as draw:
+            yield []
+            self.assertTrue(d["story_manager"].chapter2_entry_playing)
+            draw.assert_not_called()
+            d["skip_current_dialogue"]()
+            yield []
+            draw.assert_called()
+        for step, (room, event) in enumerate(zip(
+                ("CH2_CORRIDOR", "T0", "T7", "T3", "CH2_CORRIDOR"),
+                ("move", "marker", "interact", "hotbar", "codex")), 1):
+            game.current_space = room
+            yield []
+            self.assertFalse(game.has_event("tutorial_closed"))
+            self.assertIn(f"{step}/5", ui.get_current_tutorial_text(game))
+            game.complete_event(f"tutorial_{event}_done")
+            if step == 3:
+                game.add_item("t3_note")
+        self.assertIsNone(ui.get_current_tutorial_text(game))
+        d["leave_chapter2_demo"]()
+        d["start_chapter2_demo"]()
+        d["skip_current_dialogue"]()
+        self.assertIn("1/5", ui.get_current_tutorial_text(game))
+        game.demo_mode = False
+        self.assertIsNone(ui.get_current_tutorial_text(game))
+
     def test_all_cards(self):
         self.run_loop(self.cards)
 

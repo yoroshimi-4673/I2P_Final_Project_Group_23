@@ -31,8 +31,9 @@ class SaveController:
 
     def __init__(self, *, game=None, player=None, hotbar_controller=None,
                  dialogue_controller=None, story_manager=None, settings=None, formal_play=None,
-                 retry_snapshot=None):
+                 retry_snapshot=None, trial_mode=None):
         self.retry_snapshot = retry_snapshot
+        self.trial_mode = trial_mode
         self.settings = settings
         self.formal_play = formal_play
         self._pending_map_save = None
@@ -45,6 +46,8 @@ class SaveController:
         self.dialogue_controller = dialogue_controller
         self.story_manager = story_manager
         self.active_save_slot = None
+        if self.settings is not None:
+            self.settings.can_edit_slot = self.can_change_autosave
         self.close()
 
     def execute_action(self, action, *, screen_size=None, player_viewport_size=None,
@@ -56,7 +59,9 @@ class SaveController:
         operation, slot = action
         if operation in ("new", "load", "menu"):
             self.cancel_map_checkpoint()
-        if operation in ("save", "reset") and getattr(self.game, "egg_save_locked", False):
+        if operation in ("save", "reset") and not self.can_manage_slots():
+            return None
+        if operation == "save" and self.formal_play and not self.formal_play():
             return None
         if operation in ("save", "load", "reset"):
             self.selected_slot = slot
@@ -69,10 +74,14 @@ class SaveController:
                 self.complete("save", True)
         elif operation == "load":
             session = {}
+            metadata = {}
             success = save_manager.load_game(
                 self.game, slot, self.player, self.hotbar_controller, restored_session=session,
+                restored_metadata=metadata,
             )
             if success:
+                if self.settings is not None:
+                    self.settings.use_slot(slot, metadata)
                 restore_loaded_session(session)  # 由遊戲主程式還原畫面與執行狀態
             self.complete("load", success)
         elif operation == "reset":
@@ -81,14 +90,22 @@ class SaveController:
             except OSError:
                 self.complete("reset", False)
             else:
+                if self.settings is not None:
+                    self.settings.forget_override(slot)
+                    if slot == self.active_save_slot:
+                        self.settings.use_slot()
                 self.complete("reset", True)
         elif operation == "new":
             self.active_save_slot = slot
+            if self.settings is not None:
+                self.settings.use_slot(slot)
             self.close()
             start_new_game()
         else:
             if operation == "menu":
                 self.active_save_slot = None
+                if self.settings is not None:
+                    self.settings.use_slot()
             self.close()
             return operation
         return None
@@ -150,13 +167,20 @@ class SaveController:
         self._pending_map_save = None
         return self.autosave_active_slot(screen_size, player_viewport_size=viewport_size)
 
+    def can_manage_slots(self):
+        return not (getattr(self.game, "demo_mode", False)
+                    or getattr(self.game, "egg_save_locked", False) or (self.trial_mode and self.trial_mode()))
+
+    def can_change_autosave(self):
+        return self._can_autosave() and self.game.game_state != GAME_OVER
+
     def _can_autosave(self):
         slot = self.active_save_slot
-        game = self.game
         return (type(slot) is int and slot in VALID_SAVE_SLOTS
                 and (self.formal_play is None or self.formal_play())
-                and not (game.demo_mode or game.chapter3_trial or game.egg_save_locked
-                         or self.story_manager.water or self.story_manager.water_pending))
+                and self.can_manage_slots() and not self.game.chapter3_trial
+                and not getattr(self.story_manager, "water", None)
+                and not getattr(self.story_manager, "water_pending", False))
 
     def _safe_map_checkpoint(self, checkpoint):
         game = self.game
@@ -260,6 +284,14 @@ class SaveController:
             return report("failed")
         return report("saved")
 
+    def _write_progress(self, game, slot, *args, **kwargs):
+        if self.settings is not None:
+            kwargs["autosave_enabled"] = self.settings.autosave_enabled
+        metadata = save_manager.save_game(game, slot, *args, **kwargs)
+        if self.settings is not None:
+            self.settings.forget_override(slot)
+            self.settings.use_slot(slot, metadata)
+
     def _save(self, slot, screen_size, player_viewport_size, *, screenshot, autosave=False):
         session = {"screen_size": list(screen_size)}
         if player_viewport_size is not None:
@@ -269,7 +301,7 @@ class SaveController:
                     or self.game.chapter3_trial or not self.player
                     or (self.formal_play and not self.formal_play())):
                 raise ValueError("Only a manual return-to-menu save is allowed")
-            save_manager.save_game(self.retry_snapshot(), slot, self.player, self.hotbar_controller,
+            self._write_progress(self.retry_snapshot(), slot, self.player, self.hotbar_controller,
                                    screenshot, session=session, validate=True)
             return
         dialogue = self.dialogue_controller
@@ -293,10 +325,10 @@ class SaveController:
             checkpoint = self.story_manager.autosave_event[0]
             session["checkpoint_id"] = checkpoint
             player = self.player if checkpoint in MAP_CHECKPOINTS else None
-            save_manager.save_game(self.game, slot, player, self.hotbar_controller, None,
+            self._write_progress(self.game, slot, player, self.hotbar_controller, None,
                                    session=session, validate=True)
         else:
-            save_manager.save_game(self.game, slot, self.player, self.hotbar_controller,
+            self._write_progress(self.game, slot, self.player, self.hotbar_controller,
                                    screenshot, session=session)
 
     def close(self):
@@ -327,6 +359,11 @@ class SaveController:
     def open_slots(self, operation, preferred_slot=None):
         self.operation = operation
         self.slots = {slot: get_save_slot_info(slot) for slot in VALID_SAVE_SLOTS}
+        for slot, info in self.slots.items():
+            if info["exists"]:
+                meta = info["metadata"]
+                info["autosave_enabled"] = (self.settings.slot_autosave(slot, meta)
+                                            if self.settings is not None else meta.get("autosave_enabled") is True)
         self.focused_slot = preferred_slot or self.active_save_slot or VALID_SAVE_SLOTS[0]
         self.show("slots")
 
@@ -346,7 +383,7 @@ class SaveController:
         return ()
 
     def handle_navigation(self, key):
-        if key == "reset" and self.mode == "slots" and self.operation == "load":
+        if key == "reset" and self.mode == "slots" and self.operation == "load" and self.can_manage_slots():
             self.selected_slot = None
             self.delete_click_slot = None
             self.show("delete_select")
