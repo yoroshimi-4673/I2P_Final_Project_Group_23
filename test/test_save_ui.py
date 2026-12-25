@@ -198,7 +198,9 @@ class SavePresentationTests(unittest.TestCase):
         yield []
         yield []
         audio.play_sfx = Mock(wraps=audio.play_sfx)
-        yield runner.click(runner.last["ending_buttons"]["save"])
+        yield runner.click(runner.last["ending_buttons"]["menu"])
+        yield []
+        yield runner.click(d["save_buttons"]["save"])
         yield []
         self.assertEqual(controller.operation, "save")
         yield runner.click(d["save_buttons"][1])
@@ -213,8 +215,10 @@ class SavePresentationTests(unittest.TestCase):
         for _ in range(3):
             yield runner.key(pygame.K_RETURN)
         yield []
-        self.assertEqual(controller.mode, "saved")
+        self.assertEqual(d["ui_screen"], d["UI_MENU"])
         self.assertEqual(sum(c.args[0] == "SFX_ui_save" for c in audio.play_sfx.call_args_list), 1)
         info = saves.get_save_slot_info(1)
-        self.assertEqual(info["current_scene"], "water_world_end")
-        self.assertEqual(d["save_ui"].location(info)[1], ENDINGS["water_world"]["art"])
+        self.assertEqual((info["current_scene"], info["current_space"]), ("exploration", "D2"))
+        self.assertNotIn("ending_water_world", info["story_events"])
+        legacy = dict(info, current_scene="water_world_end")
+        self.assertEqual(d["save_ui"].location(legacy)[1], ENDINGS["water_world"]["art"])

@@ -260,12 +260,18 @@ class WaterTests(unittest.TestCase):
         self.assertTrue(self.g.has_event("ending_water_world"))
         self.assertEqual(self.archive.unlocked(), {"tomorrow", "water_world"})
         self.assertFalse(self.archive.unlock("water_world"))
+        save_manager.save_game(self.g, 3)  # 模擬舊版終止畫面存檔
+        before = (self.p.rect.topleft, self.p.direction)
         self.save.selected_slot = 2
         self.save.execute_action(("save", 2), screen_size=(800, 600))
         with patch.object(self.save, "autosave_active_slot") as auto, patch.object(self.archive, "unlock") as unlock:
             for slot in (1, 2, 3):
                 self.assertTrue(save_manager.load_game(self.g, slot))
-                if slot in (1, 3):
+                if slot in (1, 2):
+                    if slot == 2:
+                        self.assertFalse(self.g.has_event("ending_water_world"))
+                        self.assertTrue(save_manager.load_game(self.g, slot, self.p))
+                        self.assertEqual((self.p.rect.topleft, self.p.direction), before)
                     self.assertEqual(self.g.current_space, "D2")
                 else:
                     self.assertEqual((self.g.game_state, self.g.current_scene, self.g.current_space), (SUCCESS, END, None))
@@ -275,11 +281,11 @@ class WaterTests(unittest.TestCase):
             unlock.assert_not_called()
         save_manager.delete_save(1)
         self.assertEqual(EndingManager(self.archive.path).unlocked(), {"tomorrow", "water_world"})
-        path = save_manager.get_save_path(2)
+        path = save_manager.get_save_path(3)
         data = json.loads(path.read_text(encoding="utf8"))
         data["game_state"] = SPACE
         path.write_text(json.dumps(data), encoding="utf8")
-        self.assertFalse(save_manager.load_game(GameManager(), 2))
+        self.assertFalse(save_manager.load_game(GameManager(), 3))
 
     def test_water_unlock_without_any_slot_write(self):
         save_manager.save_game(self.g, 3)
@@ -306,7 +312,7 @@ class WaterTests(unittest.TestCase):
             self.assertEqual(set(buttons), {"back", *ENDINGS})
             for from_codex in (True, False):
                 buttons = self.ui.draw_good_end_01(screen, (0, 0), "water_world", from_codex=from_codex)
-                self.assertEqual(set(buttons), {"menu"} if from_codex else {"menu", "archive", "save"})
+                self.assertEqual(set(buttons), {"menu"})
                 self.assertTrue(all(screen.get_rect().contains(rect) for rect in buttons.values()))
 
     def test_trial_presets(self):

@@ -168,6 +168,8 @@ class IntegrationTests(unittest.TestCase):
         self.r.interact("d3_valve_rift", "enter")
         self.check_rewards(REWARDS)
         save_manager.save_game(self.g, 3)
+        before_water = (self.g.current_scene, self.g.game_state, self.g.current_space)
+        self.assertEqual(self.g.current_space, "D2")
         self.near(FILTER)
         self.f.click("activate")
         water = self.story.water
@@ -187,7 +189,8 @@ class IntegrationTests(unittest.TestCase):
         self.save.execute_action(("save", 2), screen_size=(800, 600))
         for slot in (1, 2):
             self.assertTrue(save_manager.load_game(self.g, slot))
-            self.assertEqual(self.g.current_scene, END)
+            self.assertEqual((self.g.current_scene, self.g.game_state, self.g.current_space), before_water)
+            self.assertFalse(self.g.has_event("ending_water_world"))
             self.assertIsNone(self.g.chapter4_route)
             self.assertFalse(self.g.has_event("chapter_4_completed"))
             self.assertFalse(self.story.chapter3.continue_to_chapter4())
@@ -597,7 +600,14 @@ class MainLoopTests(unittest.TestCase):
         self.assertEqual(g.current_scene, END)
         self.assertEqual(d["ending_manager"].unlocked(), {"water_world"})
         self.assertEqual(save_manager.get_save_path(1).read_bytes(), original)
-        yield self.click(self.last["ending_buttons"]["archive"])
+        self.assertEqual(set(self.last["ending_buttons"]), {"menu"})
+        yield self.click(self.last["ending_buttons"]["menu"])
+        yield []
+        yield self.click(d["save_buttons"]["discard"])
+        yield []
+        self.assertEqual(d["ui_screen"], d["UI_MENU"])
+        self.assertEqual(save_manager.get_save_path(1).read_bytes(), original)
+        yield self.click(self.last["menu_buttons"]["codex"])
         yield []
         yield self.click(d["ending_codex_buttons"]["water_world"])
         yield []
@@ -605,9 +615,6 @@ class MainLoopTests(unittest.TestCase):
         for _ in range(2):
             yield self.click(d["ending_codex_buttons"]["back"])
             yield []
-        self.assertEqual(d["ui_screen"], d["UI_GAME"])
-        yield self.click(self.last["ending_buttons"]["menu"])
-        yield []
         self.assertEqual(d["ui_screen"], d["UI_MENU"])
         d["handle_save_action"](("load", 1))
         yield []

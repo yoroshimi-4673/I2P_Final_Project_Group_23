@@ -142,7 +142,13 @@ class Chapter4FlowTests(unittest.TestCase):
                                                 dialogue_controller=self.f.dialogue, story_manager=self.story)
                     if self.game.game_state == DIALOGUE:
                         self.f.dialogue.visible_characters = len(self.f.dialogue.lines[0]["text"])
-                    controller._save(1, (640, 480), None, screenshot=None)
+                    if self.game.game_state == SUCCESS:
+                        # 建立舊格式終止畫面，驗證舊檔仍可完整讀取；新回流另由主迴圈測試。
+                        with self.assertRaises(ValueError):
+                            controller._save(1, (640, 480), None, screenshot=None)
+                        save_manager.save_game(self.game, 1)
+                    else:
+                        controller._save(1, (640, 480), None, screenshot=None)
                     clone, session = GameManager(), {}
                     self.assertTrue(save_manager.load_game(clone, 1, restored_session=session))
                     f = flow.Chapter2FlowTests()

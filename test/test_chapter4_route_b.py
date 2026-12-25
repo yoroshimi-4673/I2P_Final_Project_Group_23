@@ -224,7 +224,7 @@ class Chapter4RouteBTests(unittest.TestCase):
                 controls = ui.draw_day_board(screen, (-1, -1), self.game.day_cycle, "從這一格重試。")
                 self.assertEqual(set(controls), set(EMBLEMS))
                 self.assertTrue(all(screen.get_rect().contains(rect) for rect in controls.values()))
-                self.assertEqual(set(ui.draw_good_end_01(screen, (-1, -1), "first_day")), {"menu", "settings"})
+                self.assertEqual(set(ui.draw_good_end_01(screen, (-1, -1), "first_day")), {"menu"})
 
     def test_presets_and_slot_round_trips(self):
         self.dev.select_category("Chapter 4 B")
@@ -247,7 +247,13 @@ class Chapter4RouteBTests(unittest.TestCase):
                     self.assertTrue(self.game.has_event("chapter_3_completed"))
                     self.assertTrue(self.game.has_event("palm_evidence"))
                     self.assertFalse(self.game.has_item("d_palm"))
-                    controller._save(1, self.screen.get_size(), (640, 480), screenshot=None)
+                    if self.game.current_scene == B_COMPLETE:
+                        # 建立舊格式終止畫面，驗證舊檔仍可完整讀取；新回流另由主迴圈測試。
+                        with self.assertRaises(ValueError):
+                            controller._save(1, self.screen.get_size(), (640, 480), screenshot=None)
+                        save_manager.save_game(self.game, 1, player)
+                    else:
+                        controller._save(1, self.screen.get_size(), (640, 480), screenshot=None)
                     clone, session = GameManager(), {}
                     self.assertTrue(save_manager.load_game(clone, 1, player=restore_player, restored_session=session))
                     fixture = self.fixture()

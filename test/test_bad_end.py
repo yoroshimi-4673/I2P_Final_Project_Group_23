@@ -71,27 +71,15 @@ class BadEndTests(unittest.TestCase):
             self.assertEqual(g.unlocked_endings, set(ENDINGS))
             self.assertFalse(path.exists())
             buttons = self.runner.last["ending_buttons"]
-            self.assertEqual(set(buttons), {"retry", "archive", "menu"})
+            self.assertEqual(set(buttons), {"menu"})
             if attempt:
                 self.assertEqual(archive.path.read_bytes(), first)
                 break
             first = archive.path.read_bytes()
             if self.capture:
                 self.capture("ending", d["screen"])
-            yield key(pygame.K_RIGHT)
-            yield key(pygame.K_RETURN)
-            yield []
-            self.assertEqual(d["ui_screen"], d["UI_ENDING_CODEX"])
-            if self.capture:
-                self.capture("archive", d["screen"])
-            yield click(d["ending_codex_buttons"]["bad_end_01"])
-            yield []
-            self.assertEqual(d["ending_codex_selection"], "bad_end_01")
-            for _ in range(2):
-                yield click(d["ending_codex_buttons"]["back"])
-                yield []
             g.add_item("after_branch")
-            yield click(buttons["retry"])
+            d["retry_chapter3"]()  # 直接驗證既有快照；結局不再提供重試按鈕。
             yield []
             self.check_retry(g, snapshot)
             if self.capture:
@@ -123,14 +111,21 @@ class BadEndTests(unittest.TestCase):
         for _ in range(3):
             yield key(pygame.K_RETURN)
         yield []
-        self.assertEqual(controller.mode, "saved")
+        self.assertIsNone(controller.mode)
         data = json.loads(path.read_bytes())
         self.assertEqual(data["current_scene"], "scene_18_choice")
         self.assertNotIn("after_branch", data["inventory"])
         self.assertFalse(saves.get_thumbnail_path(1).exists())
-        yield key(pygame.K_RETURN)
-        yield []
         self.assertEqual(d["ui_screen"], d["UI_MENU"])
+        yield click(self.runner.last["menu_buttons"]["codex"])
+        yield []
+        self.assertEqual(d["ui_screen"], d["UI_ENDING_CODEX"])
+        yield click(d["ending_codex_buttons"]["bad_end_01"])
+        yield []
+        self.assertEqual(d["ending_codex_selection"], "bad_end_01")
+        for _ in range(2):
+            yield click(d["ending_codex_buttons"]["back"])
+            yield []
         action(("load", 1))
         yield []
         self.check_retry(g, snapshot)
@@ -170,10 +165,11 @@ class BadEndTests(unittest.TestCase):
             yield []
             yield from self.finish(d)
             self.assertTrue(g.chapter3_trial)
-            yield self.runner.click(self.runner.last["ending_buttons"]["retry"])
-            yield []
             self.assertTrue(d["gm_trial_mode"])
-            self.assertEqual(g.current_scene, "scene_18_choice")
+            yield self.runner.click(self.runner.last["ending_buttons"]["menu"])
+            yield []
+            self.assertEqual(d["ui_screen"], d["UI_MENU"])
+            self.assertIsNone(d["ui_overlay"])
             self.assertFalse(d["ending_manager"].path.exists())
             self.assertEqual(path.read_bytes(), original)
         d["start_chapter2_demo"]()

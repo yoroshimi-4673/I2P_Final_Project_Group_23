@@ -5,6 +5,16 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from story.chapter3_story import BAD_END
+from story.chapter4_story import COMPLETE, B_COMPLETE
+from story.final_story import ENDINGS_BY_SCENE
+from story.water_ending import END as WATER_END
+
+
+COMPLETED_ENDINGS = {
+    COMPLETE: "tomorrow", B_COMPLETE: "first_day", **ENDINGS_BY_SCENE,
+    WATER_END: "water_world", BAD_END: "bad_end_01",
+}
 
 ROOT = Path(__file__).resolve().parents[1]
 ENDINGS = json.loads((ROOT / "data" / "endings.json").read_text(encoding="utf-8"))

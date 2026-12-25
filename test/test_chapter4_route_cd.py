@@ -161,7 +161,13 @@ class Chapter4RouteCDTests(unittest.TestCase):
                         self.final.update_silence(1.25)
                     expected = (self.game.current_scene, self.game.current_space, self.game.world_coordinates,
                                 self.game.zero_investigation, self.f.dialogue.current_index)
-                    save._save(1, (800, 600), None, screenshot=None)
+                    if self.game.current_scene in (C_COMPLETE, D_COMPLETE):
+                        # 建立舊格式終止畫面，驗證舊檔仍可完整讀取；新回流另由主迴圈測試。
+                        with self.assertRaises(ValueError):
+                            save._save(1, (800, 600), None, screenshot=None)
+                        save_manager.save_game(self.game, 1, player)
+                    else:
+                        save._save(1, (800, 600), None, screenshot=None)
                     session = {}
                     self.assertTrue(save_manager.load_game(self.game, 1, player=player, restored_session=session))
                     self.assertTrue(self.story.chapter4.restore(session.get("dialogue")))

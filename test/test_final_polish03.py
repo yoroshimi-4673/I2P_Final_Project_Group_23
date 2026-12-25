@@ -196,7 +196,7 @@ class GameOverReturn(TestCase):
                 g.puzzle_attempts["other"] = 2
                 yield []
                 buttons = d["draw_game_over"]((-1, -1))
-                self.assertEqual(set(buttons), {"menu", "settings"})
+                self.assertEqual(set(buttons), {"menu"})
                 yield runner.click(buttons["menu"])
                 self.assertEqual(c.mode, "return")
                 action(c.activate("no"))
@@ -211,9 +211,8 @@ class GameOverReturn(TestCase):
                 c.activate("yes")
                 c.activate(1)
                 action(c.activate("yes"))
-                self.assertEqual(c.mode, "saved")
+                self.assertIsNone(c.mode)
                 self.assertEqual((g.game_state, g.puzzle_attempts[key]), (GAME_OVER, 0))
-                action(c.activate("yes"))
                 self.assertEqual(d["ui_screen"], d["UI_MENU"])
                 c.open_start()
                 c.activate("load")
@@ -223,11 +222,13 @@ class GameOverReturn(TestCase):
                     yield []
                     write.assert_not_called()
                 self.assertEqual((g.current_space, p.rect.topleft, p.direction), location)
-                self.assertEqual(g.game_state, SPACE)
+                self.assertEqual(g.game_state, PASSWORD if key == AGE else SPACE)
                 self.assertIsNone(g.game_over_reason)
                 self.assertEqual(g.puzzle_attempts, {"other": 2})
                 if key == AGE:
                     self.assertTrue(g.anchor_fragments_are_placed())
+                    self.assertEqual(d["interaction_ui"].mode, "multi_input")
+                    self.assertEqual(d["puzzle_manager"].get_failure_stage(AGE), "far")
                     self.assertFalse(set(ANCHOR_FRAGMENT_TARGETS).intersection(g.inventory))
                 saves.delete_save(1)
         runner.run_loop(frames)

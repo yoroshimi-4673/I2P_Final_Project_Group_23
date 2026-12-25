@@ -1,3 +1,6 @@
+from copy import deepcopy
+from types import SimpleNamespace
+
 from story.water_ending import SCENE, END, FILTER, WaterSequence
 from managers.interaction_target_manager import filter_revealed
 from story.chapter3_story import Chapter3Story
@@ -36,6 +39,7 @@ class StoryManager:
         dialogues
     ):
         self.before_water = None
+        self.water_return = None
         self.water = None
         self.autosave_event = None
         self.room_effect = None
@@ -85,7 +89,12 @@ class StoryManager:
         if self.before_water and not (game.chapter3_trial or game.egg_save_locked):
             self.mark_checkpoint("AS-W01")
             self.before_water(ui.result["viewport"].get_size())
-        ui.result["player"].cancel_mouse_movement()
+        player = ui.result["player"]
+        if not (game.chapter3_trial or game.demo_mode or game.egg_save_locked):
+            # 與 AS-W01 無關，僅保留本次演出前的位置、面向及進度。
+            self.water_return = (deepcopy(game), SimpleNamespace(rect=player.rect.copy(), direction=player.direction),
+                                 ui.result["viewport"].get_size())
+        player.cancel_mouse_movement()
         ui.close()
         self.water = WaterSequence()
         game.current_scene = SCENE
@@ -122,6 +131,7 @@ class StoryManager:
 
     def reset_story_state(self):
         """清除上一局尚未完成的劇情暫存狀態。"""
+        self.water_return = None
         if (self.water or self.water_pending) and self.game.current_scene in (SCENE, END):
             self.game.egg_save_locked = self.game.chapter3_trial
         self.autosave_event = None

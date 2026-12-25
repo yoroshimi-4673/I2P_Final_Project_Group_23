@@ -923,85 +923,58 @@ class GameUI:
             write("報數播放中", self.font_small, rect, (159, 176, 177))
         return buttons
 
-    def draw_bad_end(self, screen, mouse_pos, ending, from_codex):
-        self.draw_chapter3_cinematic(screen, "scene_18_c")
-        screen.fill((85, 85, 85), special_flags=pygame.BLEND_RGB_MULT)
-        art = self.load_image(ending["art"])
-        cx, cy = screen.get_rect().center
-        panel = pygame.Rect(0, 0, 720, 360)
-        panel.center = cx, cy
-        if art:
-            # 網站圖下半部已有舊按鈕，沿用門、外框及空白紋理，文字和操作另排。
-            for y, height, offset, target in ((0, 100, 0, 82), (124, 18, 82, 260), (308, 22, 342, 18)):
-                row = art.subsurface((0, y, art.get_width(), height))
-                screen.blit(pygame.transform.smoothscale(row, (panel.width, target)), (panel.x, panel.y + offset))
-        else:
-            pygame.draw.rect(screen, (24, 36, 41), panel)
-        title = f"{ending['tag']}《{ending['title']}》"
-        for label, size, y, color in (
-            (title, 32, -65, (172, 245, 219)),
-            (ending["description"], 21, -8, (242, 248, 248)),
-            (ending["hint"], 17, 37, (183, 207, 211)),
-        ):
-            text = self.story_dialogue_box.font(size).render(label, True, color)
-            screen.blit(text, text.get_rect(center=(cx, cy + y)))
-        actions = [("menu", "返回圖鑑")] if from_codex else [
-            ("retry", "回到分支點"), ("archive", "結局圖鑑"), ("menu", "返回主選單")]
-        buttons = {}
-        for i, (key, label) in enumerate(actions):
-            rect = pygame.Rect(0, 0, 160, 46)
-            rect.center = (cx + (2 * i - len(actions) + 1) * 90, cy + 108)
-            self.draw_button(screen, label, rect, rect.collidepoint(mouse_pos))
-            buttons[key] = rect
-        return buttons
+    def _result_line(self, screen, text, size, y, color):
+        box = self.scale_rect(screen, dict(x=65, y=y - size, width=670, height=size * 2))
+        font = self.story_dialogue_box.font(max(1, self.scale_y(screen, size)))
+        label = font.render(translate(text), True, color)
+        if label.get_width() > box.width:
+            label = self.scale_image_to_fit(label, box)
+        screen.blit(label, label.get_rect(center=box.center))
 
-    def draw_good_end_01(self, screen, mouse_pos, ending_id="tomorrow", *, from_codex=False, allow_save=True):
-        screen.fill((12, 18, 24))
+    def _result_button(self, screen, mouse_pos, from_codex=False):
+        rect = self.scale_rect(screen, dict(x=290, y=445, width=220, height=48))
+        self.draw_button(screen, "返回圖鑑" if from_codex else "返回主選單", rect, rect.collidepoint(mouse_pos))
+        return {"menu": rect}
+
+    def draw_game_over(self, screen, mouse_pos, reason):
+        descriptions = {
+            "space_c_locked": ("空間 C 已永久封鎖。", "你將永遠被困在這個空間。"),
+            "time_loop_broken": ("鐵盒碎裂。時間迴圈被破壞了。",),
+            "white_wall_consumed_corridor": ("白牆吞沒了整條走廊。",),
+        }
+        screen.fill((23, 14, 18))
+        self._result_line(screen, "GAME OVER", 52, 193, (239, 90, 90))
+        for i, line in enumerate(descriptions.get(reason, ("遊戲結束。",))):
+            self._result_line(screen, line, 22, 288 + i * 35, (241, 225, 225))
+        return self._result_button(screen, mouse_pos)
+
+    def draw_good_end_01(self, screen, mouse_pos, ending_id="tomorrow", *, from_codex=False):
+        from ui.dialogue_ui import wrap_text
         ending = ENDINGS[ending_id]
+        screen.fill((12, 18, 24))
         if ending_id == "bad_end_01":
-            return self.draw_bad_end(screen, mouse_pos, ending, from_codex)
-        if ending.get("art"):
+            self.draw_chapter3_cinematic(screen, "scene_18_c")
+            # 原圖內嵌舊按鈕，只取門、空白紋理與邊框。
+            art = self.load_image(ending["art"])
+            if art:
+                for y, h, top, height in ((0, 100, 55, 100), (124, 18, 155, 365), (308, 22, 520, 22)):
+                    part = art.subsurface((0, y, art.get_width(), h))
+                    dest = self.scale_rect(screen, dict(x=40, y=top, width=720, height=height))
+                    screen.blit(pygame.transform.smoothscale(part, dest.size), dest)
+        elif ending.get("art"):
             self.draw_background_asset(screen, ending["art"])
-            shade = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
-            shade.fill((9, 14, 21, 170))
-            screen.blit(shade, (0, 0))
-        cx, cy = screen.get_rect().center
-        if ending_id == "water_world":
-            from ui.dialogue_ui import wrap_text
-            scale = screen.get_width() / 800
-            font = self.story_dialogue_box.font
-            body = font(round(21 * scale))
-            lines = wrap_text(ending["description"], body, round(530 * scale))
-            for y, title, style in [(-116, ending["tag"], body), (-59, ending["title"], font(round(44 * scale)))] + [
-                    (12 + 32 * i, line, body) for i, line in enumerate(lines)]:
-                text = style.render(title, True, (245, 249, 242))
-                screen.blit(text, text.get_rect(center=(cx, cy + round(y * scale))))
-            actions = [("menu", "返回圖鑑" if from_codex else "返回主選單")]
-            if not from_codex:
-                if allow_save:
-                    actions.insert(0, ("save", "另行存檔"))
-                actions.insert(0, ("archive", "結局圖鑑"))
-            buttons = {}
-            for i, (key, label) in enumerate(actions):
-                left = 400 - len(actions) * 96 + 192 * i + 6
-                rect = self.scale_rect(screen, dict(x=left, y=450, width=180, height=46))
-                self.draw_button(screen, label, rect, rect.collidepoint(mouse_pos))
-                buttons[key] = rect
-            return buttons
-        for y, label, font in ((cy - 82, ending["tag"], self.font_ui),
-                               (cy - 42, ending["title"], self.font_title),
-                               (cy + 24, ending["description"], self.font_ui)):
-            text = font.render(label, True, (240, 245, 245))
-            if text.get_width() > screen.get_width() - 60:
-                text = self.scale_image_to_fit(text, pygame.Rect(0, 0, screen.get_width()-60, 68))
-            screen.blit(text, text.get_rect(center=(cx, y)))
-        buttons = {"menu": pygame.Rect(cx - 100, cy + 85, 200, 42),
-                   "settings": self.get_settings_button_rect(screen)}
-        self.draw_button(screen, "返回圖鑑" if from_codex else "返回主選單",
-                         buttons["menu"], buttons["menu"].collidepoint(mouse_pos))
-        if not from_codex:
-            self.draw_settings_button(screen, mouse_pos)
-        return buttons
+        shade = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+        shade.fill((9, 14, 21, 160))
+        screen.blit(shade, (0, 0))
+        self._result_line(screen, ending["tag"], 22, 168, (171, 235, 212))
+        self._result_line(screen, ending["title"], 44, 227, (248, 246, 231))
+        body = self.story_dialogue_box.font(self.scale_y(screen, 21))
+        lines = wrap_text(ending["description"], body, self.scale_x(screen, 605))
+        for i, line in enumerate(lines):
+            self._result_line(screen, line, 21, 303 + i * 32, (240, 245, 245))
+        if ending.get("hint"):
+            self._result_line(screen, ending["hint"], 17, 384, (195, 215, 220))
+        return self._result_button(screen, mouse_pos, from_codex)
 
     def draw_day_board(self, screen, mouse_pos, day, error):
         screen.fill((29, 32, 39))

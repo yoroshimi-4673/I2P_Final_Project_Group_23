@@ -10,16 +10,16 @@ from ui.codex_ui import CodexUI
 from mechanisms.chapter3.chapter3_mechanisms import ROOMS
 from story.chapter3_story import EVIDENCE, BAD_END
 from story.chapter4_story import (
-    B_COMPLETE, B_DIALOGUES, C_DIALOGUES, C_TIME_RETURN, C_TIME_REPLY, C_RECEIVED, COMPLETE, GOOD_END,
+    B_DIALOGUES, C_DIALOGUES, C_TIME_RETURN, C_TIME_REPLY, C_RECEIVED, GOOD_END,
     ROUTE_A_SCENES, ROUTE_B_SCENES, ROUTE_C_SCENES,
 )
 from mechanisms.chapter4.day_cycle import WARD
-from managers.ending_manager import EndingManager
+from managers.ending_manager import COMPLETED_ENDINGS, EndingManager
 from ui.parkour_ui import ParkourUI
 from ui.time_link_ui import TimeLinkUI
 from ui.timing_calibration_ui import TimingCalibrationUI
 from story.echo_story import ECHO_BACKGROUNDS, ECHO_SCENES
-from story.final_story import D_PHOTO, D_WAKE, D_DOOR, ENDINGS_BY_SCENE, FINAL_SCENES
+from story.final_story import D_PHOTO, D_WAKE, D_DOOR, FINAL_SCENES
 from mechanisms.chapter4.zero_investigation import PHOTO as ZERO_PHOTO, ZERO_SCENE
 from ui.coordinate_ui import draw_coordinates, draw_photo_back
 from game_states import COORDINATES, ZERO_SILENCE
@@ -1186,7 +1186,7 @@ def open_game_save(return_after_save=False):
         if return_after_save:
             leave_chapter2_demo()
         return
-    if gm_trial_mode:
+    if gm_trial_mode or game.chapter3_trial:
         if return_after_save:
             handle_save_action(("menu", None))  # 試玩返回主選單時略過存檔
         return
@@ -1310,7 +1310,8 @@ def restore_loaded_session(session):
 
     ui_screen = UI_GAME
     ui_overlay = None
-    if (session.get("checkpoint_id") == "AS-03" and game.game_state == SPACE
+    if ((session.get("checkpoint_id") == "AS-03" or session.get("resume_age_verification"))
+            and game.game_state == SPACE
             and game.anchor_age_is_ready() and not game.is_puzzle_solved("anchor_age_verification")):
         interaction_controller.open_anchor_age_verification()
     if game.current_scene == ZERO_SCENE and game.zero_investigation and game.zero_investigation.station:
@@ -1346,7 +1347,7 @@ def handle_save_action(action):
             gm_trial_mode = False
         last_gameplay_frame = None
         ui_screen = UI_MENU
-        effects.pending.append("ui_back")
+        effects.pending.append("ui_save" if action[0] == "save" else "ui_back")
 
 
 # ============================================================
@@ -1428,121 +1429,8 @@ def close_codex():
 # Game Over UI
 # ============================================================
 
-def draw_game_over(
-    mouse_pos
-):
-    """繪製GAME OVER畫面。"""
-
-    screen.fill(
-        (25, 15, 18)
-    )
-
-    width, height = (
-        screen.get_size()
-    )
-
-    title = game_ui.font_title.render(
-        "GAME OVER",
-        True,
-        (235, 90, 90)
-    )
-
-    screen.blit(
-        title,
-        title.get_rect(
-            center=(
-                width // 2,
-                height // 2 - 120
-            )
-        )
-    )
-
-    if (
-        game.game_over_reason
-        == "space_c_locked"
-    ):
-
-        message_lines = [
-            "空間 C 已永久封鎖。",
-            "你將永遠被困在這個空間。"
-        ]
-
-    else:
-
-        message_lines = [
-            "遊戲結束。"
-        ]
-
-    y = (
-        height // 2 - 45
-    )
-
-    for line in message_lines:
-
-        surface = (
-            game_ui.font_ui.render(
-                line,
-                True,
-                (235, 225, 225)
-            )
-        )
-
-        screen.blit(
-            surface,
-            surface.get_rect(
-                center=(
-                    width // 2,
-                    y
-                )
-            )
-        )
-
-        y += 30
-
-    button_width = 160
-    button_height = 42
-
-    buttons = {
-        "menu": pygame.Rect(
-            width // 2
-            - button_width // 2,
-
-            height // 2 + 45,
-
-            button_width,
-            button_height
-        ),
-
-        "settings": pygame.Rect(
-            width // 2
-            - button_width // 2,
-
-            height // 2 + 100,
-
-            button_width,
-            button_height
-        )
-    }
-
-    game_ui.draw_button(
-        screen,
-        "回主選單",
-        buttons["menu"],
-        buttons["menu"].collidepoint(
-            mouse_pos
-        )
-    )
-
-    game_ui.draw_button(
-        screen,
-        "設定",
-        buttons["settings"],
-        buttons["settings"].collidepoint(
-            mouse_pos
-        )
-    )
-
-    return buttons
+def draw_game_over(mouse_pos):
+    return game_ui.draw_game_over(screen, mouse_pos, game.game_over_reason)
 
 
 # ============================================================
@@ -2246,34 +2134,14 @@ while running:
 
             if (
                 ui_screen == UI_GAME
-                and game.game_state
-                == GAME_OVER
+                and game.game_state in (GAME_OVER, SUCCESS)
             ):
-
                 if event.key == pygame.K_ESCAPE:
-
-                    ui_overlay = "settings"
-
+                    if game.game_state == GAME_OVER or game.current_scene in COMPLETED_ENDINGS:
+                        open_game_save(return_after_save=True)
+                    elif game.current_scene != "demo_end" or demo_ending.ready:
+                        ui_overlay = "settings"
                 continue
-
-
-            # ------------------------------------------------
-            # SUCCESS
-            # ------------------------------------------------
-
-            if (
-                ui_screen == UI_GAME
-                and game.game_state
-                == SUCCESS
-            ):
-
-                if event.key == pygame.K_ESCAPE and (game.current_scene != "demo_end" or demo_ending.ready):
-
-                    ui_overlay = "settings"
-
-                continue
-
-
 
         # ====================================================
         # Keyboard Release
@@ -2749,15 +2617,11 @@ while running:
 
         elif game.game_state == SUCCESS:
 
-            if game.current_scene == "water_world_end" and not game.demo_mode:
-                ending_buttons = game_ui.draw_good_end_01(
-                    screen, mouse_pos, "water_world", allow_save=not (gm_trial_mode or game.chapter3_trial))
-                story_manager.register_water_ending(ending_manager, save_controller, screen.get_size(), trial=gm_trial_mode)
-            elif game.current_scene == BAD_END:
-                ending_buttons = game_ui.draw_good_end_01(screen, mouse_pos, "bad_end_01")
-            elif game.current_scene in (COMPLETE, B_COMPLETE) or game.current_scene in ENDINGS_BY_SCENE:
-                ending_id = ENDINGS_BY_SCENE.get(game.current_scene, "first_day" if game.current_scene == B_COMPLETE else "tomorrow")
+            if game.current_scene in COMPLETED_ENDINGS and not game.demo_mode:
+                ending_id = COMPLETED_ENDINGS[game.current_scene]
                 ending_buttons = game_ui.draw_good_end_01(screen, mouse_pos, ending_id)
+                if ending_id == "water_world":
+                    story_manager.register_water_ending(ending_manager, save_controller, screen.get_size(), trial=gm_trial_mode)
             elif game.current_scene == "demo_end":
                 ending_buttons = demo_ending.draw(screen, mouse_pos, game_ui)
             elif game.current_scene in ("chapter_4_a_pending", "chapter_4_b_pending", "chapter_4_c_pending"):
@@ -3213,25 +3077,8 @@ while running:
 
             elif game.game_state == GAME_OVER:
 
-                if game_over_buttons[
-                    "menu"
-                ].collidepoint(
-                    mouse_pos
-                ):
-
+                if game_over_buttons["menu"].collidepoint(mouse_pos):
                     open_game_save(return_after_save=True)
-
-
-                elif game_over_buttons[
-                    "settings"
-                ].collidepoint(
-                    mouse_pos
-                ):
-
-                    ui_overlay = (
-                        "settings"
-                    )
-
 
             # =================================================
             # SUCCESS
@@ -3239,9 +3086,7 @@ while running:
 
             elif game.game_state == SUCCESS:
 
-                if ending_buttons.get("retry") and ending_buttons["retry"].collidepoint(mouse_pos):
-                    retry_chapter3()
-                elif ending_buttons.get("continue") and ending_buttons["continue"].collidepoint(mouse_pos):
+                if ending_buttons.get("continue") and ending_buttons["continue"].collidepoint(mouse_pos):
                     story_manager.chapter3.continue_to_chapter4()
                 elif ending_buttons.get("save") and ending_buttons["save"].collidepoint(mouse_pos):
                     open_game_save()
@@ -3249,11 +3094,6 @@ while running:
                     save_controller.open_start()
                     save_controller.open_slots("load")
                     ui_overlay = "save"
-                elif ending_buttons.get("archive") and ending_buttons["archive"].collidepoint(mouse_pos):
-                    ending_codex_selection = None
-                    ending_codex_return_screen = UI_GAME
-                    ending_codex_from_settings = False
-                    ui_screen = UI_ENDING_CODEX
                 elif ending_buttons.get("codex") and ending_buttons["codex"].collidepoint(mouse_pos):
                     open_codex()
                 elif ending_buttons.get("settings") and ending_buttons["settings"].collidepoint(mouse_pos):
@@ -3265,11 +3105,7 @@ while running:
 
                 elif ending_buttons.get("menu") and ending_buttons["menu"].collidepoint(mouse_pos):
 
-                    if game.current_scene in (B_COMPLETE, "water_world_end") or game.current_scene in ENDINGS_BY_SCENE:
-                        handle_save_action(("menu", None))
-                    else:
-                        open_game_save(return_after_save=True)
-
+                    open_game_save(return_after_save=True)
 
     # ========================================================
     # Volume Slider Drag

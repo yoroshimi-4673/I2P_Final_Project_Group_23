@@ -1,11 +1,13 @@
 from dataclasses import dataclass
+from copy import deepcopy
 import logging
 
 import pygame
 
 import managers.save_manager as save_manager
 from game_states import CHOICE, DIALOGUE, GAME_OVER, PASSWORD, SPACE, SUCCESS
-from story.chapter3_story import BAD_END
+from managers.ending_manager import COMPLETED_ENDINGS
+from managers.game_manager import GameManager
 from story.chapter4_story import CHECKPOINTS, CHECKPOINT_SCENES, PARKOUR_CHECKPOINT_IDS, checkpoint_ready
 from managers.interaction_target_manager import filter_available
 from managers.save_manager import VALID_SAVE_SLOTS, get_save_slot_info
@@ -71,6 +73,8 @@ class SaveController:
             except (OSError, ValueError, pygame.error):
                 self.complete("save", False)
             else:
+                if self.return_after_save and self.is_result():
+                    return self._return_to_menu()
                 self.complete("save", True)
         elif operation == "load":
             session = {}
@@ -103,12 +107,19 @@ class SaveController:
             start_new_game()
         else:
             if operation == "menu":
-                self.active_save_slot = None
-                if self.settings is not None:
-                    self.settings.use_slot()
+                return self._return_to_menu()
             self.close()
             return operation
         return None
+
+    def _return_to_menu(self):
+        self.active_save_slot = None
+        if self.settings is not None:
+            self.settings.use_slot()
+        if self.story_manager is not None:
+            self.story_manager.water_return = None
+        self.close()
+        return "menu"
 
     def reset_autosave_ui(self):
         self.cancel_map_checkpoint()
@@ -292,6 +303,11 @@ class SaveController:
             self.settings.forget_override(slot)
             self.settings.use_slot(slot, metadata)
 
+    def is_result(self):
+        return (getattr(self.game, "game_state", None) == GAME_OVER
+                or (getattr(self.game, "game_state", None) == SUCCESS
+                    and self.game.current_scene in COMPLETED_ENDINGS))
+
     def _save(self, slot, screen_size, player_viewport_size, *, screenshot, autosave=False):
         session = {"screen_size": list(screen_size)}
         if player_viewport_size is not None:
@@ -301,8 +317,33 @@ class SaveController:
                     or self.game.chapter3_trial or not self.player
                     or (self.formal_play and not self.formal_play())):
                 raise ValueError("Only a manual return-to-menu save is allowed")
-            self._write_progress(self.retry_snapshot(), slot, self.player, self.hotbar_controller,
-                                   screenshot, session=session, validate=True)
+            retry = self.retry_snapshot()
+            if retry.anchor_age_is_ready():
+                session["resume_age_verification"] = True
+            self._write_progress(retry, slot, self.player, self.hotbar_controller,
+                                 None, session=session, validate=True)
+            return
+        if self.is_result():
+            if autosave or self.game.chapter3_trial or getattr(self.story_manager, "water_pending", False):
+                raise ValueError("Cannot save an unfinished or trial ending")
+            ending = COMPLETED_ENDINGS[self.game.current_scene]
+            if ending == "water_world":
+                snapshot = getattr(self.story_manager, "water_return", None)
+                if snapshot:
+                    resume, player, viewport = snapshot
+                    session["player_viewport_size"] = list(viewport)
+                else:
+                    # 舊版終止畫面沒有進場快照，從 D2 的合法出生點續玩。
+                    resume, player = deepcopy(self.game), None
+                    resume.story_events = [e for e in resume.story_events if e != "ending_water_world"]
+                    resume.current_scene = "exploration"
+                    resume.enter_space("D2")
+                self._write_progress(resume, slot, player, self.hotbar_controller, None, session=session, validate=True)
+            elif ending == "bad_end_01":
+                # save_game 只將 Scene 18 快照套用至序列化副本。
+                self._write_progress(self.game, slot, None, None, None, session=session, validate=True)
+            else:
+                self._write_progress(GameManager(), slot, None, None, None, session=session, validate=True)
             return
         dialogue = self.dialogue_controller
         if dialogue is not None and not dialogue.finished and (
@@ -483,9 +524,8 @@ class SaveController:
         return None
 
     def back(self):
-        if (self.return_after_save and self.mode in ("return", "slots")
-                and (getattr(self.game, "current_scene", None) == BAD_END
-                     or getattr(self.game, "game_state", None) == GAME_OVER)):
+        if self.return_after_save and self.is_result():
+            self.close()
             return "game", None
         if self.mode == "delete_confirm_2":
             self.show("delete_confirm_1")
@@ -518,6 +558,8 @@ class SaveController:
         if self.mode == "delete_confirm_2":
             return "你真的確定要刪除嗎？請注意此操作無法復原。", (("delete", "確定刪除"), ("cancel", "取消"))
         if self.mode == "return":
+            if self.is_result():
+                return "是否要在返回主畫面前存檔？", (("save", "儲存"), ("discard", "不儲存"), ("no", "取消"))
             return "是否要在返回主畫面前存檔？", (("save", "存檔後返回"), ("discard", "不存檔"), ("no", "取消"))
         if self.mode == "overwrite":
             return "此存檔欄位已有資料，確定要覆蓋嗎？", (("yes", "覆蓋"), ("no", "取消"))
