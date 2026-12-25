@@ -674,14 +674,14 @@ def draw_interaction_prompt(surface, target, animation=None):
         )
 
     elif (interaction_label := object_layout.get("interaction_label")):
-        prompt_text = translate("[E] 互動：{name}").format(name=translate(interaction_label))
+        prompt_text = "[E] 互動：{name}".format(name=interaction_label)
 
     elif object_id in ("t0_height_marks", "t7_height_marks", "t3_height_marks"):
-        prompt_text = translate("[E] 互動：{name}").format(name=translate("門框"))
+        prompt_text = "[E] 互動：{name}".format(name="門框")
 
     else:
-        prompt_text = (translate("[E] 互動：{name}").format(name=translate(object_name))
-                       if object_name else translate("[E] 互動"))
+        prompt_text = ("[E] 互動：{name}".format(name=object_name)
+                       if object_name else "[E] 互動")
 
     # 先用暫時文字取得真正尺寸
     measurement_surface = (
@@ -1285,8 +1285,7 @@ def restore_loaded_session(session):
                          if line.get("text") == "男人的輪廓閃了一下。" else line for line in lines]
             dialogue_controller.start(dialogue["id"], lines)
             dialogue_controller.current_index = dialogue["index"]
-            dialogue_controller.visible_characters = dialogue["visible_characters"]
-            dialogue_controller.page_start = dialogue.get("page_start", 0)
+            dialogue_controller.restore_position(dialogue)
             story_manager.dialogue_after_action = dialogue.get("after_action")
             story_manager.pending_target_space = dialogue.get("target_space")
             if dialogue["id"] == "scene_09_entry" and game.current_space == "CH2_CORRIDOR":

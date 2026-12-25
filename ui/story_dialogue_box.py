@@ -1,4 +1,4 @@
-from localization import localized_font
+from localization import localized_font, translate
 import re
 from functools import lru_cache
 
@@ -7,7 +7,7 @@ import pygame
 from ui.frame_renderer import FrameRenderer
 
 
-TOKENS = re.compile(r"[A-Za-z0-9]+(?:[.:'/-][A-Za-z0-9]+)*|[^\S\n]+|.", re.DOTALL)
+TOKENS = re.compile(r"T[+-]\d+|[A-Za-z0-9]+(?:[.:'/-][A-Za-z0-9]+)*|[^\S\n]+|.", re.DOTALL)
 
 
 @lru_cache(maxsize=256)
@@ -162,7 +162,7 @@ class StoryDialogueBox:
         return image is not None and self.ui.draw_asset(screen, path, rect)
 
     def draw(self, screen, dialogue, area=None, mouse_pos=(-1, -1)):
-        line = dialogue.get_current_line()
+        line = getattr(dialogue, "display_line", dialogue.get_current_line)()
         if line is None:
             return {}
         size = screen.get_size()
@@ -187,7 +187,7 @@ class StoryDialogueBox:
         start = dialogue.page_start
         rows = self.page_rows(line, start, layout)
         for i, (left, right) in enumerate(rows):
-            visible = text[left:min(right, dialogue.visible_characters)].rstrip("\n")
+            visible = text[left:min(right, dialogue.visible_characters)].strip(" \n")
             label = font.render(visible, True, (240, 245, 245))
             x = body.centerx - label.get_width() // 2 if mode == "subtitle" else body.left
             screen.blit(label, (x, body.top + spacing * i))
@@ -199,7 +199,7 @@ class StoryDialogueBox:
         small = self.font(max(12, round(14 * scale)))
         progress = f"{dialogue.current_index + 1} / {len(dialogue.lines)}"
         if start > 0 or end < len(text):
-            progress += "  ·  分頁"
+            progress += translate("  ·  分頁")
         right_edge = footer.right
         buttons = {}
         last_water_line = dialogue.dialogue_id == "c3_water_ending" and line.get("shot") == "shout"
@@ -216,6 +216,9 @@ class StoryDialogueBox:
                 pygame.draw.rect(screen, (40, 63, 67), frame_rect, border_radius=4)
             color = (246, 250, 248) if enabled else (141, 160, 161)
             message = small.render(label, True, color)
+            bounds = frame_rect.inflate(-8, -4)
+            if message.get_width() > bounds.width or message.get_height() > bounds.height:
+                message = self.ui.scale_image_to_fit(message, bounds)
             screen.blit(message, message.get_rect(center=frame_rect.center))
             if enabled:
                 buttons[action] = frame_rect

@@ -285,6 +285,8 @@ class SaveController:
                 "after_action": self.story_manager.dialogue_after_action,
                 "target_space": self.story_manager.pending_target_space,
             }
+            if getattr(dialogue, "language", None) == "en":
+                session["dialogue"]["display_length"] = len(dialogue.display_line()["text"])
             if getattr(dialogue, "page_start", 0):
                 session["dialogue"]["page_start"] = dialogue.page_start
         if autosave:

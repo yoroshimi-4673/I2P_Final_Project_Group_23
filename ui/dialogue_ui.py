@@ -1,5 +1,5 @@
 import pygame
-from localization import translate
+from localization import get_language, translate
 
 
 # ============================================================
@@ -36,8 +36,10 @@ class DialogueController:
 
         self.dialogue_id = dialogue_id
 
-        self.source_lines = lines
-        self.lines = [dict(line, text=translate(line.get("text", ""))) for line in lines]
+        self.language = get_language()
+        self.lines = list(lines)
+        self.source_lines = self.lines
+        self.display_lines = [dict(line, text=translate(line.get("text", ""))) for line in lines]
 
         self.current_index = 0
 
@@ -52,33 +54,50 @@ class DialogueController:
 
     def refresh_language(self):
         """Refresh the current dialogue when the settings language changes."""
-        source = getattr(self, "source_lines", [])
-        self.lines = [dict(line, text=translate(line.get("text", ""))) for line in source]
-        self.page_start = 0
-        self.visible_characters = 0
+        if self.finished or self.language == get_language() or self.get_current_line() is None:
+            return
+        old_length = len(self.display_line()["text"])
+        self.language = get_language()
+        self.display_lines = [dict(line, text=translate(line.get("text", ""))) for line in self.lines]
+        self.restore_position({"visible_characters": self.visible_characters,
+                               "page_start": self.page_start, "display_length": old_length})
 
+    def restore_position(self, saved):
+        """Reflow the current sentence without firing advance/notification events."""
+        line = self.display_line()
+        length = len(line["text"])
+        previous = saved.get("display_length", len(self.get_current_line().get("text", "")))
+        visible = saved["visible_characters"]
+        if previous != length:
+            visible = round(length * visible / max(1, previous))
+        self.visible_characters = max(0, min(length, visible))
+        self.page_start = 0
+        while self.page_limit:
+            end = self.current_page_end(line)
+            if end <= self.page_start or end >= length or end > self.visible_characters:
+                break
+            if end == self.visible_characters and (previous != length or saved.get("page_start") != end):
+                break
+            self.page_start = end
+        if not self.page_limit and previous == length:
+            self.page_start = min(saved.get("page_start", 0), self.visible_characters)
+        self.typing_timer = 0.0
 
     def get_current_line(self):
-        """取得目前對話句子。"""
-
-        if self.finished:
+        """Game logic and terminal history always see the original script."""
+        if self.finished or self.current_index >= len(self.lines):
             return None
+        return self.lines[self.current_index]
 
-        if (
-            self.current_index
-            >= len(self.lines)
-        ):
+    def display_line(self):
+        if self.get_current_line() is None:
             return None
-
-        return self.lines[
-            self.current_index
-        ]
-
+        return self.display_lines[self.current_index]
 
     def is_current_line_complete(self):
         """判斷目前文字是否全部顯示。"""
 
-        line = self.get_current_line()
+        line = self.display_line()
 
         if line is None:
             return True
@@ -97,7 +116,7 @@ class DialogueController:
     def complete_current_line(self):
         """立即顯示目前整句。"""
 
-        line = self.get_current_line()
+        line = self.display_line()
 
         if line is None:
             return
@@ -111,6 +130,8 @@ class DialogueController:
 
 
     def current_page_end(self, line):
+        if line is self.get_current_line():
+            line = self.display_line()
         if self.page_limit:
             return self.page_limit(line, self.dialogue_id, self.page_start)
         return len(line.get("text", ""))
@@ -123,7 +144,7 @@ class DialogueController:
             return "finished"
 
         if not skip_pages or self.dialogue_id == "scene_09_terminal":  # 規則仍需逐句完成閱讀
-            line = self.get_current_line()
+            line = self.display_line()
             end = self.current_page_end(line)
             if self.visible_characters < end:
                 self.visible_characters = end
@@ -159,7 +180,7 @@ class DialogueController:
         if self.finished:
             return
 
-        line = self.get_current_line()
+        line = self.display_line()
 
         if line is None:
             return
@@ -198,7 +219,7 @@ class DialogueController:
     def get_visible_text(self):
         """取得目前應顯示的部分文字。"""
 
-        line = self.get_current_line()
+        line = self.display_line()
 
         if line is None:
             return ""

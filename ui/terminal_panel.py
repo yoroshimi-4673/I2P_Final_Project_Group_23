@@ -1,4 +1,5 @@
 ﻿import pygame
+from localization import translate, get_language
 
 from ui.dialogue_ui import wrap_text
 from ui.frame_renderer import FrameRenderer
@@ -35,7 +36,7 @@ class TerminalPanel:
         self.scroll_regions.clear()
         if not values:
             return
-        signature = (id(game), getattr(game, "reset_generation", 0), game.current_space,
+        signature = (get_language(), id(game), getattr(game, "reset_generation", 0), game.current_space,
                      id(getattr(game, "knowledge", None)))
         if signature != self.signature:
             self.signature = signature
@@ -81,12 +82,12 @@ class TerminalPanel:
         if "M04" in values:
             icon = pygame.Rect(x, y, px(15), px(15))
             self.ui.draw_shared_ui_asset(screen, "icons.time", icon)
-            label(cfg["fields"]["M04"] + " " + values["M04"], icon.right + px(4), y)
+            label(translate(cfg["fields"]["M04"]) + " " + translate(values["M04"]), icon.right + px(4), y)
             y += step
         has_message = "S09" in values
         message_height = step * 3 if has_message else 0
         reading_area = pygame.Rect(x, y, safe.width, max(0, safe.bottom - y - message_height))
-        rows = [(key, cfg["fields"][key] + "  " + values[key])
+        rows = [(key, translate(cfg["fields"][key]) + "  " + translate(values[key]))
                 for key in cfg["fields"] if key in values and key not in ("T01", "S09", "M04")]
         # 實驗室優先顯示校準與傳輸結果
         priority = {"M11": 0, "M12": 1, "M09": 2}

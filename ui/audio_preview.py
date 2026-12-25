@@ -1,5 +1,6 @@
 """開發者音訊試聽。只操作共用 AudioManager，不持有遊戲進度。"""
 import pygame
+from localization import translate
 
 from managers.audio_manager import MENU_VOICE
 
@@ -107,7 +108,7 @@ class AudioPreview:
         label(f"總音量  {self.audio.volume}", area(557, 20, 105, 32))
         button("back", "返回", area(676, 16, 96, 40))
         for i, name in enumerate(GROUPS):
-            button(i, f"{name}  {len(self.groups[i])}", area(28+i*150, 74, 144, 40), i == self.tab)
+            button(i, f"{translate(name)}  {len(self.groups[i])}", area(28+i*150, 74, 144, 40), i == self.tab)
         for text, x, w in (("音訊 ID", 28, 319), ("分類", 351, 104), ("狀態", 459, 99), ("方式", 562, 94)):
             label(text, area(x, 123, w, 26), (133, 186, 198))
         keys = self.groups[self.tab]

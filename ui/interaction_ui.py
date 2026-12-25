@@ -1,7 +1,7 @@
 import pygame
 
 from ui.dialogue_ui import wrap_text
-from localization import translate
+from localization import get_language, translate
 
 
 def enter_target_label(target_name):
@@ -774,6 +774,8 @@ class InteractionUI:
             (304, obj["warning"], 20, (255, 174, 128)),
         ):
             label = font(round(size * scale)).render(text, True, color)
+            if label.get_width() > modal.width - 46:
+                label = ui.scale_image_to_fit(label, pygame.Rect(0, 0, modal.width-46, 28))
             screen.blit(label, label.get_rect(center=(modal.centerx, modal.y + round(y * scale))))
         buttons = {"back": rect(110, 341, 180, 46), "activate": rect(330, 341, 180, 46)}
         for key, title in (("back", "放回去"), ("activate", "啟動過濾器")):
@@ -982,7 +984,10 @@ class InteractionUI:
             art = self.game_ui.load_image(path)
             if art is not None:
                 present = self.game_ui.get_fitted_image_rect(art, area)
-                self.game_ui.draw_asset(screen, path, present)
+                if get_language() == "en":
+                    self.game_ui.draw_button(screen, label, present, present.collidepoint(mouse_pos))
+                else:
+                    self.game_ui.draw_asset(screen, path, present)
             else:
                 present = area
                 self.game_ui.draw_button(screen, label, present, present.collidepoint(mouse_pos))
@@ -1288,8 +1293,8 @@ class InteractionUI:
             buttons["page:" + item_id] = rect
 
         order = [self.objects.get(item, {}).get("name", item) for item in selected]
-        order_text = "目前順序：" + " → ".join(
-            f"{index + 1}. {name}" for index, name in enumerate(order)
+        order_text = translate("目前順序：") + " → ".join(
+            f"{index + 1}. {translate(name)}" for index, name in enumerate(order)
         )
         self.draw_multiline_text(screen, order_text, modal.x + 35, modal.y + 250,
                                  modal.width - 70)

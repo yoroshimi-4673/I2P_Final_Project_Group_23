@@ -1,4 +1,4 @@
-from localization import localized_font, translate
+from localization import get_language, localized_font, translate
 from mechanisms.chapter4.echo_branch import collected as echo_collected
 from pathlib import Path
 from math import cos, tau
@@ -130,9 +130,7 @@ class GameUI:
             return None
 
         if asset_path in self.image_cache:
-            return self.image_cache[
-                asset_path
-            ]
+            return self._display_image(asset_path, self.image_cache[asset_path])
 
         full_path = (
             self.project_root
@@ -159,7 +157,16 @@ class GameUI:
             asset_path
         ] = image
 
-        return image
+        return self._display_image(asset_path, image)
+
+    def _display_image(self, path, image):
+        if image is None or get_language() != "en":
+            return image
+        from ui.english_art import reading_copy
+        key = ("en", path)
+        if key not in self.image_cache:
+            self.image_cache[key] = reading_copy(path, image)
+        return self.image_cache[key]
 
     def remove_near_white_background(self, image, threshold=245):
         """複製圖片並只清除近白色像素的透明度。"""
@@ -792,9 +799,9 @@ class GameUI:
                                   area=area, pressed=pressed, chapter3=True)
 
     def draw_chapter3_final_status(self, screen, remaining, status=None):
-        label = f"坍縮 {remaining:g}"
+        label = translate(f"坍縮 {remaining:g}")
         if status:
-            label += f"    {status}"
+            label += f"    {translate(status)}"
         text = self.font_small.render(label, True, (238, 225, 190))
         panel = text.get_rect(center=(screen.get_width() // 2, 70)).inflate(24, 12)
         pygame.draw.rect(screen, (18, 29, 34), panel, border_radius=4)
@@ -978,6 +985,8 @@ class GameUI:
                                (cy - 42, ending["title"], self.font_title),
                                (cy + 24, ending["description"], self.font_ui)):
             text = font.render(label, True, (240, 245, 245))
+            if text.get_width() > screen.get_width() - 60:
+                text = self.scale_image_to_fit(text, pygame.Rect(0, 0, screen.get_width()-60, 68))
             screen.blit(text, text.get_rect(center=(cx, y)))
         buttons = {"menu": pygame.Rect(cx - 100, cy + 85, 200, 42),
                    "settings": self.get_settings_button_rect(screen)}
@@ -1524,7 +1533,7 @@ class GameUI:
         success = lines[0] == "自動存檔完成"
         color = "#A1F3D4" if success else "#FFC9A2"
         font = self.story_dialogue_box.font(14)
-        label = font.render((" · " if success else "／").join(lines), True, color)
+        label = font.render((" · " if success else "／").join(map(translate, lines)), True, color)
         icon = self.load_image("assets/素材庫/UI/UI圖示/時間.png")
         size = 16
         rect = pygame.Rect(0, 0, 24 + size + 8 + label.get_width(), 14 + max(size, label.get_height()))
@@ -1590,7 +1599,7 @@ class GameUI:
 
     def get_space_display_name(self, space_id):
         """回傳顯示在上方副標題與右側「位置」欄的空間名稱。"""
-        return self._get_space_hud_metadata(space_id)["name"]
+        return translate(self._get_space_hud_metadata(space_id)["name"])
 
     def get_space_objective_text(self, game):
         """Return the next concrete action for the current story state."""
@@ -2177,6 +2186,10 @@ class GameUI:
         loc_val = localized_font("microsoftjhenghei", 15, bold=True).render(
             space_label, True, (240, 246, 244)
         )
+        if get_language() == "en":
+            room_width = loc_box.right - loc_icon.right - loc_lbl.get_width() - 32
+            if loc_val.get_width() > room_width:
+                loc_val = self.scale_image_to_fit(loc_val, pygame.Rect(0, 0, room_width, 22))
         screen.blit(loc_val, (loc_box.right - loc_val.get_width() - 10, loc_box.centery - loc_val.get_height() // 2))
 
         cur_y = loc_box.bottom + (7 if compact else 14)
@@ -2756,11 +2769,11 @@ class GameUI:
             )
         )
 
-        slider_x = modal_rect.x + 175
+        slider_x = modal_rect.x + (205 if get_language() == "en" else 175)
         slider_y = modal_rect.y + 89
 
         slider_width = (
-            modal_rect.width - 220
+            modal_rect.right - slider_x - 45
         )
 
         pygame.draw.rect(
@@ -2823,6 +2836,8 @@ class GameUI:
         middle = modal_rect.centerx - width // 2
         option("autosave", "自動存檔：開啟" if autosave_enabled else "自動存檔：關閉", middle, 128)
         hint = self.font_small.render("開啟自動存檔後，將在特定章節事件自動存檔", True, (239, 219, 164))
+        if hint.get_width() > modal_rect.width - 32:
+            hint = self.scale_image_to_fit(hint, pygame.Rect(0, 0, modal_rect.width - 32, 32))
         screen.blit(hint, hint.get_rect(center=(modal_rect.centerx, modal_rect.top + 190)))
         option("language", "Language: English" if language == "en" else "語言：繁體中文", middle, 215)
         option("tutorial", "新手教學", left, 265)
@@ -2941,6 +2956,15 @@ class GameUI:
         y = modal_rect.y + 62
         for step_title, step_desc in steps:
             t_surf = self.font_ui.render(step_title, True, (150, 205, 255))
+            if get_language() == "en":
+                from ui.dialogue_ui import wrap_text
+                font = self.story_dialogue_box.font(14)
+                screen.blit(t_surf, (modal_rect.x + 36, y))
+                for i, row in enumerate(wrap_text(step_desc, font, modal_rect.width - 84)):
+                    screen.blit(font.render(row, True, (235, 238, 245)),
+                                (modal_rect.x + 54, y + 23 + 17*i))
+                y += 59
+                continue
             d_surf = self.font_small.render(step_desc, True, (235, 238, 245))
             screen.blit(t_surf, (modal_rect.x + 36, y))
             screen.blit(d_surf, (modal_rect.x + 54, y + 23))
@@ -3200,7 +3224,7 @@ class GameUI:
                 True,
                 (165, 195, 190) if enabled else (95, 110, 110)
             )
-            if selected_chapter in (2, 3):
+            if selected_chapter in (2, 3) or get_language() == "en":
                 text_width = card_rect.right - text_x - 8
                 line_height = (card_h - 8) // 2
                 for index, line in enumerate((st_title, st_desc)):
@@ -3312,7 +3336,7 @@ class GameUI:
         col_gap = 18
         row_gap = 14
         card_w = (grid_w - col_gap) // 2
-        card_h = max(68, self.scale_y(screen, 76))
+        card_h = max(68, self.scale_y(screen, 104 if get_language() == "en" else 76))
 
         for idx, item in enumerate(endings):
             col = idx % 2
@@ -3343,6 +3367,8 @@ class GameUI:
                 buttons[item["id"]] = card_rect
                 pygame.draw.rect(screen, (10, 18, 19), thumbnail_rect, border_radius=3)
                 art = self.load_image(ENDINGS[item["id"]].get("art"))
+                if get_language() == "en" and item["id"] == "bad_end_01" and art:
+                    art = art.subsurface((0, 0, art.get_width(), 100))
                 if art is not None and art.get_width() > 0 and art.get_height() > 0:
                     crop = thumbnail_rect.fit(art.get_rect())
                     crop.center = art.get_rect().center
@@ -3352,6 +3378,23 @@ class GameUI:
                     self._draw_menu_icon(screen, "codex", thumbnail_rect, (165, 245, 205))
                 pygame.draw.rect(screen, (95, 155, 145), thumbnail_rect, width=1, border_radius=3)
 
+                if get_language() == "en":
+                    from ui.dialogue_ui import wrap_text
+                    entry = ENDINGS[item["id"]]
+                    width = card_rect.right - text_x - 8
+                    font = self.story_dialogue_box.font(13)
+                    summary = "木筏離開了機房。" if item["id"] == "water_world" else item["desc"]
+                    rows = wrap_text(summary, font, width)
+                    for label, style, top, color in [
+                        (entry["tag"], font, 6, (152, 218, 199)),
+                        (entry["title"], self.story_dialogue_box.font(17), 24, (242, 248, 246)),
+                        *((row, font, 47 + i*16, (185, 211, 202)) for i, row in enumerate(rows)),
+                    ]:
+                        surface = style.render(label, True, color)
+                        if surface.get_width() > width:
+                            surface = self.scale_image_to_fit(surface, pygame.Rect(0, 0, width, 20))
+                        screen.blit(surface, (text_x, card_rect.y + top))
+                    continue
                 t_surf = localized_font("microsoftjhenghei", 18, bold=True).render(
                     item["title"], True, (242, 248, 246)
                 )
@@ -3366,10 +3409,12 @@ class GameUI:
                     width = card_rect.right - text_x - 8
                     if d_surf.get_width() > width:
                         d_surf = self.scale_image_to_fit(d_surf, pygame.Rect(0, 0, width, 20))
+                if t_surf.get_width() > width:
+                    t_surf = self.scale_image_to_fit(t_surf, pygame.Rect(0, 0, width, 23))
                 screen.blit(t_surf, (text_x, card_rect.y + 13))
                 screen.blit(d_surf, (text_x, card_rect.y + 41))
             else:
-                locked_img = self.load_image("assets/素材庫/UI/ending-detail_未解鎖_停用.png")
+                locked_img = None if get_language() == "en" else self.load_image("assets/素材庫/UI/ending-detail_未解鎖_停用.png")
                 if locked_img is not None:
                     trimmed = locked_img.get_bounding_rect()
                     if trimmed.width > 0 and trimmed.height > 0:

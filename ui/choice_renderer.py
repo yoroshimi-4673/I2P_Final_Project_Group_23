@@ -1,7 +1,7 @@
 ﻿import re
 
 import pygame
-from localization import translate
+from localization import get_language, translate
 
 from ui.button_renderer import ButtonRenderer
 from ui.story_dialogue_box import wrapped_spans
@@ -42,6 +42,10 @@ def draw_story_choices(screen, controller, box, mouse_pos, *, area=None, pressed
     text_padding = 2 * max(8, px(17)) + max(20, px(27)) + max(5, px(8))
     equal_width = (inner - (count - 1) * gap) // count
     horizontal = all("\n" not in text and font.size(text)[0] + text_padding <= equal_width for text in labels)
+    if get_language() == "en" and equal_width - text_padding >= px(100):
+        # Keep the original left/right choice order, wrapping longer English labels.
+        horizontal = all(len(wrapped_spans(t, 0, font, equal_width - text_padding)) <= 3
+                         for t in labels)
     width = equal_width if horizontal else inner
     heights = [max(px(46), len(wrapped_spans(text, 0, font, max(1, width - text_padding)))
                    * font.get_linesize() + px(19)) for text in labels]

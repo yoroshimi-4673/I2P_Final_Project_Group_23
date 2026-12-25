@@ -506,8 +506,7 @@ class Chapter4Story:
                         self.story.dialogue_after_action = None
                         if self._enter_timing(intro=True):
                             self.story.dialogue_controller.current_index = 1
-                            self.story.dialogue_controller.visible_characters = saved_dialogue["visible_characters"]
-                            self.story.dialogue_controller.page_start = saved_dialogue.get("page_start", 0)
+                            self.story.dialogue_controller.restore_position(saved_dialogue)
                             return True
                     saved_dialogue = dict(saved_dialogue, lines=self.story.dialogue_controller.source_lines)
                 self._restore_dialogue_position(scene, saved_dialogue)
@@ -580,5 +579,4 @@ class Chapter4Story:
         # 台詞版本相符才恢復對話位置
         if saved_dialogue and saved_dialogue["id"] == scene and saved_dialogue["lines"] == dialogue.source_lines:
             dialogue.current_index = saved_dialogue["index"]
-            dialogue.visible_characters = saved_dialogue["visible_characters"]
-            dialogue.page_start = saved_dialogue.get("page_start", 0)
+            dialogue.restore_position(saved_dialogue)

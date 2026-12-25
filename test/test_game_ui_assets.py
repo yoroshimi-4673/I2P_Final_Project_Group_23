@@ -158,11 +158,19 @@ class GameUIAssetTests(unittest.TestCase):
             "A": "空間A", "B": "空間B", "C": "空間C", "CH2_CORRIDOR": "白色通道",
             "T0": "T+0 ・ 現在", "T7": "T+7 ・ 未來", "T3": "T-3 ・ 過去",
         }
-        for space, label in labels.items():
-            with self.subTest(space=space):
-                self.game.current_space = space
-                self.assertEqual(self.ui.get_space_display_name(space), label)
-                self.assertIn("_sidebar_hotbar_top", self.ui.draw_space_hud(self.screen, self.game))
+        from localization import get_language, set_language
+        self.addCleanup(set_language, get_language())
+        english = {
+            "A": "Space A", "B": "Space B", "C": "Space C", "CH2_CORRIDOR": "White Corridor",
+            "T0": "T+0 · Present", "T7": "T+7 · Future", "T3": "T-3 · Past",
+        }
+        for language, names in (("zh-TW", labels), ("en", english)):
+            set_language(language)
+            for space, label in names.items():
+                with self.subTest(language=language, space=space):
+                    self.game.current_space = space
+                    self.assertEqual(self.ui.get_space_display_name(space), label)
+                    self.assertIn("_sidebar_hotbar_top", self.ui.draw_space_hud(self.screen, self.game))
 
     def test_markers_use_type_and_event_without_changing_visibility(self):
         game = GameManager()

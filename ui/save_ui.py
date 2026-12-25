@@ -1,6 +1,6 @@
 """存檔管理。只讀取欄位摘要，所有操作交由 SaveController。"""
 from datetime import datetime
-from localization import translate
+from localization import get_language, translate
 import logging
 from types import SimpleNamespace
 
@@ -93,6 +93,7 @@ class SaveUI:
         self.frames = FrameRenderer()
         self.console = ConsoleFrame(limit=12)
         self.thumbnails = {}
+        self.thumbnail_language = get_language()
         self.missing = set()
 
     def _rect(self, screen, x, y, width, height):
@@ -106,9 +107,11 @@ class SaveUI:
     def _text(self, screen, text, box, size, color=None, align="center"):
         text = translate(text)
         font = self._font(screen, size)
-        if font.size(text)[0] > box.width:
+        if get_language() != "en" and font.size(text)[0] > box.width:
             text = wrap_text(text, font, box.width - font.size("…")[0])[0] + "…"
         label = font.render(text, True, color or self.INK)
+        if get_language() == "en" and not box.contains(label.get_rect(center=box.center)):
+            label = self.game_ui.scale_image_to_fit(label, box)
         screen.blit(label, label.get_rect(**{align: getattr(box, align)}))
 
     def _asset(self, key):
@@ -221,6 +224,9 @@ class SaveUI:
         curtains = (info.get("chapter2_time") or {}).get("curtains", {})
         closed = bool(bg.get("curtain_asset") and bg.get("asset") == path and curtains.get(room) is False)
         key = (path, inner.size, bg["curtain_asset"]) if closed else (path, inner.size)
+        if self.thumbnail_language != get_language():
+            self.thumbnails.clear()
+            self.thumbnail_language = get_language()
         if key not in self.thumbnails:
             if len(self.thumbnails) >= 48:
                 self.thumbnails.pop(next(iter(self.thumbnails)))
@@ -261,7 +267,7 @@ class SaveUI:
         if icon:
             box = self._rect(screen, 350, top + 28, 22, 20)
             screen.blit(self.game_ui.scale_image_to_fit(icon, box), box)
-        self._text(screen, "存檔管理", self._rect(screen, 380, top + 26, 82, 24), 16, self.GOLD, "midleft")
+        self._text(screen, "存檔管理", self._rect(screen, 380, top + 26, 142, 24), 16, self.GOLD, "midleft")
         self._text(screen, title, self._rect(screen, 200, top + 51, 400, 40), 27)
         if slots:
             return self.draw_slots(screen, mouse, controller, external_focus=external_focus)
@@ -275,7 +281,7 @@ class SaveUI:
             font = self._font(screen, 19)
             lines = wrap_text(message, font, self.game_ui.scale_x(screen, 520))
             for i, line in enumerate(lines):
-                y = 290 + 28 * i - 14 * len(lines)
+                y = (280 if mode == "return" and get_language() == "en" else 290) + 28 * i - 14 * len(lines)
                 self._text(screen, line, self._rect(screen, 136, y, 528, 28), 19, self.SOFT)
         buttons = {}
         for i, (key, label) in enumerate(choices):
