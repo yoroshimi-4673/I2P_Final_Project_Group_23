@@ -1130,6 +1130,15 @@ class GameUI:
 
         screen.blit(text_surf, (start_x, rect.centery - text_surf.get_height() // 2))
 
+    @staticmethod
+    def _draw_topbar_title(screen, mini_title, logo_box, topbar_h):
+        if get_language() == "en":
+            screen.blit(mini_title, mini_title.get_rect(midleft=(logo_box.right + 10, topbar_h // 2)))
+        else:
+            mini_sub = localized_font("consolas", 11).render("C O U N T   T O   1 0 0", True, (135, 165, 160))
+            screen.blit(mini_title, (logo_box.right + 10, topbar_h // 2 - 15))
+            screen.blit(mini_sub, (logo_box.right + 10, topbar_h // 2 + 3))
+
     def draw_main_menu(
         self,
         screen,
@@ -1194,9 +1203,7 @@ class GameUI:
         if observation:
             clock = self.font_ui.render("03:47", True, (235, 242, 240))
             screen.blit(clock, clock.get_rect(center=(screen_width // 2, topbar_h // 2)))
-        mini_sub = localized_font("consolas", 11).render("C O U N T   T O   1 0 0", True, (135, 165, 160))
-        screen.blit(mini_title, (logo_box.right + 10, topbar_h // 2 - 15))
-        screen.blit(mini_sub, (logo_box.right + 10, topbar_h // 2 + 3))
+        self._draw_topbar_title(screen, mini_title, logo_box, topbar_h)
 
         top_btn_h = 40
         top_btn_y = (topbar_h - top_btn_h) // 2
@@ -1246,11 +1253,13 @@ class GameUI:
         screen.blit(part2, (left_x + part1.get_width() + 2, title_y))
 
         sub_y = title_y + part1.get_height() + self.scale_y(screen, 8)
-        eng_font = localized_font("consolas", max(14, self.scale_y(screen, 17)), bold=True)
-        eng_surf = eng_font.render("C O U N T   T O   1 0 0", True, (195, 210, 208))
-        screen.blit(eng_surf, (left_x + 2, sub_y))
+        lore_y = sub_y + self.scale_y(screen, 22)
+        if get_language() != "en":
+            eng_font = localized_font("consolas", max(14, self.scale_y(screen, 17)), bold=True)
+            eng_surf = eng_font.render("C O U N T   T O   1 0 0", True, (195, 210, 208))
+            screen.blit(eng_surf, (left_x + 2, sub_y))
+            lore_y += eng_surf.get_height()
 
-        lore_y = sub_y + eng_surf.get_height() + self.scale_y(screen, 22)
         lore_lines = [
             "一扇門，三個時間。",
             "黎琛循著女兒的聲音，走向 307 病房。"
@@ -2042,9 +2051,7 @@ class GameUI:
             self._draw_menu_icon(screen, "start", logo_box, (155, 240, 195))
 
         mini_title = self.font_small.render("數到100", True, (235, 242, 240))
-        mini_sub = localized_font("consolas", 11).render("C O U N T   T O   1 0 0", True, (135, 165, 160))
-        screen.blit(mini_title, (logo_box.right + 10, topbar_h // 2 - 15))
-        screen.blit(mini_sub, (logo_box.right + 10, topbar_h // 2 + 3))
+        self._draw_topbar_title(screen, mini_title, logo_box, topbar_h)
 
         settings_rect = self.get_settings_button_rect(screen)
         sound_rect = self.get_hud_sound_button_rect(screen)
@@ -2181,9 +2188,9 @@ class GameUI:
         cur_y += 6 if compact else 12
 
         inv_title = self.font_small.render("道具欄", True, (185, 215, 210))
-        inv_count = self.font_small.render(
-            translate("{count} 件").format(count=len(game.inventory)), True, (145, 175, 170)
-        )
+        count = len(game.inventory)
+        count_text = translate("1 件") if count == 1 else translate("{count} 件").format(count=count)
+        inv_count = self.font_small.render(count_text, True, (145, 175, 170))
         screen.blit(inv_title, (sb_rect.x + pad, cur_y))
         screen.blit(inv_count, (sb_rect.right - pad - inv_count.get_width(), cur_y))
 

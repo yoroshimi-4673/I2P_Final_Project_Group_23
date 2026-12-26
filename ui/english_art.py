@@ -8,23 +8,29 @@ from ui.story_dialogue_box import wrapped_spans
 
 
 CALENDARS = {
-    "T-3_calendar_ui.png": "A newly planted seed needs sunlight and water. Remember to plant it first, then open the curtains and water it.",
+    "T-3_calendar_ui.png": "A seed needs sunlight and water. Plant it first. Then open the curtains and water it.",
     "T+0_calendar_ui.png": "Dad says it takes patience to grow an Eternal Flower. Once it buds, water it again, then close the curtains. Will Dad be back by the time it blooms?",
-    "T+7_calendar_ui.png": "If the seed from the past really can grow into an Eternal Flower, maybe I'll get to see it bloom when I reach the future.",
+    "T+7_calendar_ui.png": "If that seed from the past really does grow into an Eternal Flower, maybe I'll get to see it bloom someday.",
 }
 PAGES = {
     1: ("January", "Dad spent just an hour with me today. He still had work to do, but I was so happy!", 2),
     2: ("February", "I drew a picture for Dad! The three of us are in the park. I hope we can all go together next time!", 3),
-    3: ("March", "I asked Dad, “Why do you always work late?” He patted my head. “Almost done.” But... when?", 5),
-    4: ("April", "Dad gave me a new picture book! I love it. I only got to the first page before I couldn't wait for him to read it with me...", 8),
-    5: ("May", "The nurse says I don't ask when Dad's coming anymore. I don't know why either... Maybe I'm used to it now.", 13),
+    3: ("March", "I asked Dad why he always works late. He patted my head and said, “Almost done.” How long is almost?", 5),
+    4: ("April", "Dad gave me a new picture book! I love it. I stopped after the first page. I want to read the rest with him.", 8),
+    5: ("May", "The nurse says I don't ask when Dad's coming anymore. I don't know why… Maybe I'm used to waiting.", 13),
 }
-LETTER = ("Dad, you always stop at the door...\nIf you don't come in, I'll pretend you never came.\n"
-          "I've learned so much. I can take my medicine on my own now...\n"
-          "I've counted. You've stopped at the door so many times.\nThis time, it's your turn to come in.\n— Nian, age fourteen")
+# The drawer code comes from the dot counts on the first three lines.
+LETTER = (
+    "Dad, you always stop at the door   • • •\n"
+    "If you don't come in, I'll pretend you never came.\n"
+    "I can take my own medicine now   • • • • • • •\n"
+    "I've counted every time you stopped at the door.\n"
+    "This time, it's your turn to come in.\n"
+    "— Nian-Nian, age 14"
+)
 
 
-def _panel(image, area, text, size, *, ink="#432818", paper="#ffe6b9"):
+def _panel(image, area, text, size, *, ink="#432818", paper="#ffe6b9", keep_lines=False):
     w, h = image.get_size()
     x, y, width, height = area
     rect = pygame.Rect(round(x*w), round(y*h), round(width*w), round(height*h))
@@ -32,6 +38,8 @@ def _panel(image, area, text, size, *, ink="#432818", paper="#ffe6b9"):
     for px in range(round(h*size), 3, -1):
         font = pygame.font.SysFont("arial", px)
         rows = wrapped_spans(text, 0, font, rect.width - 8)
+        if keep_lines and len(rows) > text.count("\n") + 1:
+            continue
         if font.get_linesize()*len(rows) <= rect.height:
             break
     top = rect.centery - len(rows)*font.get_linesize() // 2
@@ -67,7 +75,9 @@ def reading_copy(path, original):
     if name in CALENDARS:
         area, text = (.405, .40, .50, .395), CALENDARS[name]
     elif name == "letter_inside.png":
-        area, text = (.12, .16, .765, .68), LETTER
+        image = original.copy()
+        _panel(image, (.114, .158, .785, .68), LETTER, .061, keep_lines=True)
+        return image
     elif name == "photo_back.png":
         area, text = (.20, .32, .60, .39), "This isn't your memory.\nIt belongs to Space D."
     elif name == "床頭相片_過場背面.png":

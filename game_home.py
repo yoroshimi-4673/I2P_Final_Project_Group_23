@@ -166,10 +166,6 @@ def ensure_fixed_window():
         screen = pygame.display.set_mode(FIXED_WINDOW_SIZE)
 
 
-pygame.display.set_caption(
-    "數到100"
-)
-
 clock = pygame.time.Clock()
 
 
@@ -254,6 +250,7 @@ codex_controller = CodexController(
 
 # 集中管理音量與Settings輸入
 settings_controller = SettingsController()
+pygame.display.set_caption(translate("數到100"))
 
 # ============================================================
 # Player
@@ -2822,8 +2819,10 @@ while running:
             else:
                 result = settings_controller.handle_click(settings_buttons, mouse_pos)
 
-            if result == "toggle_language" and not dialogue_controller.finished:
-                dialogue_controller.refresh_language()
+            if result == "toggle_language":
+                pygame.display.set_caption(translate("數到100"))
+                if not dialogue_controller.finished:
+                    dialogue_controller.refresh_language()
 
             if result == "toggle_autosave" and not settings_controller.autosave_enabled:
                 save_controller.cancel_map_checkpoint()

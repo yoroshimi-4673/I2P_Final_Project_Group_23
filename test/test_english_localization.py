@@ -107,6 +107,48 @@ class EnglishLocalizationTests(unittest.TestCase):
             self.assertEqual(translate(f"讓訊號在第 {beat} 拍抵達"),
                              f"Make the signal arrive on beat {beat}.")
 
+    def test_letter_and_rubbing_clues(self):
+        from ui.english_art import LETTER
+
+        dots = [line.count("•") for line in LETTER.splitlines()[:3]]
+        self.assertEqual(dots, [3, 0, 7])
+        self.assertIn("14", LETTER)
+        dialogue = json.loads((DATA / "dialogue.json").read_text(encoding="utf-8"))
+        rubbing = translate(dialogue["scene_11_rubbing"][1]["text"])
+        self.assertIn("0 3 4 7", rubbing)
+        self.assertIn("Carved for us before we were born.", rubbing)
+
+    def test_time_link_objectives_follow_the_actions(self):
+        # These legacy objective keys mention 7, the separate palm scanner clue.
+        for action, clue in (
+            ("在過去頁刻下 7", "triangle"),
+            ("在現在頁拓印 7", "rubbing"),
+            ("在未來頁回覆訊號", "two dots"),
+        ):
+            objective = translate(f"在時間連結介面{action}。")
+            self.assertIn(clue, objective)
+            self.assertNotIn("7", objective)
+
+    def test_puzzle_and_tutorial_wording(self):
+        from mechanisms.chapter4.timing_calibration import RECEIVE_WINDOWS
+
+        timing = translate("依照收到的回聲校準第八拍，讓兩座控制台同時確認。")
+        self.assertEqual(tuple(map(int, re.findall(r"\d+", timing))), RECEIVE_WINDOWS)
+        transfer = translate("在藍色控制台送出測試，確認後傳送樣本與實驗資料。")
+        self.assertIn(translate("傳輸樣本與資料"), transfer)
+        self.assertNotIn("test signal", transfer.lower())
+        self.assertIn("nearby", translate("（關閉時靠近才顯示）"))
+        self.assertIn(translate("互動標記"), translate("點擊上方「互動標記」可切換顯示所有可互動物件位置"))
+        self.assertEqual(translate("1 件"), "1 item")
+        self.assertEqual(translate("{count} 件").format(count=2), "2 items")
+
+    def test_split_item_descriptions_match(self):
+        objects = json.loads((DATA / "objects.json").read_text(encoding="utf-8"))
+        description = objects["d_seawater_filter"]["description"]
+        sentences = [part + "。" for part in description.rstrip("。").split("。")]
+        self.assertEqual(translate(description), " ".join(map(translate, sentences)))
+        self.assertIn(translate("水槽").lower(), translate(description).lower())
+
     def test_switch_languages(self):
         for language, expected in (("en", "Ending Gallery"), ("zh-TW", "結局圖鑑"),
                                    ("en", "Ending Gallery")):

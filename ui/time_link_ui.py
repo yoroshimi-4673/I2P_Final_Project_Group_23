@@ -1,7 +1,5 @@
 import pygame
 
-from localization import get_language
-
 from mechanisms.chapter4.time_link import ERAS
 from ui.dialogue_ui import wrap_text
 
@@ -22,17 +20,6 @@ class TimeLinkUI:
         self.game_ui = game_ui
 
     def caption(self, state):
-        # These three instructions need compact wording for the two-line caption.
-        if get_language() == "en":
-            if state.era == "past" and not state.carved:
-                return ("The birthday ribbon on the sill forms a triangle. "
-                        "Carve it into the bare wooden doorframe.")
-            if state.era == "present" and state.carved and not state.rubbed:
-                return ("Li Nian measured her height here at seven. "
-                        "Make a paper rubbing of the old triangle on the doorframe.")
-            if state.era == "future" and state.rubbed and not state.queued:
-                return ("The rubbing from the present is on page six. "
-                        "Have the other Li Chen reply with two dots beside the triangle.")
         if state.era == "past":
             return ("彩帶下方的木框留著三角。到現在的病房看看這道痕跡。" if state.carved else
                     "生日窗台有一截折成三角的彩帶。門框還空著，可以把形狀刻進木頭。")

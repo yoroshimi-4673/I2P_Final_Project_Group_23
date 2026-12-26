@@ -46,6 +46,10 @@ class FixedWindowTests(unittest.TestCase):
         self.assertEqual(d["ui_overlay"], "settings")
         buttons = d["game_ui"].draw_settings_overlay(screen.copy(), (-1, -1), 50, allow_save=False)
         self.assertEqual(set(buttons), {"language", "tutorial", "autosave", "slider", "menu", "close", "codex"})
+        for title in ("Count to 100", "數到100"):
+            yield r.click(r.last["settings_buttons"]["language"])
+            yield []
+            self.assertEqual(pygame.display.get_caption()[0], title)
         yield r.click(buttons["tutorial"])
         self.assertTrue(d["tutorial_guide_open"])
         yield r.key(pygame.K_ESCAPE)
