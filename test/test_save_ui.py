@@ -107,6 +107,10 @@ class SavePresentationTests(unittest.TestCase):
         self.assertNotEqual(before, pygame.image.tobytes(self.screen, "RGB"))
         self.c.handle_click(next(k for k, r in buttons.items() if r.collidepoint(mouse)))
         self.assertEqual(self.c.mode, "delete_select")
+        self.assertEqual(set(self.draw()), {2, "back"})
+        before = self.c.focused_slot, self.c.delete_click_slot
+        self.c.handle_click(3)
+        self.assertEqual((self.c.focused_slot, self.c.delete_click_slot), before)
         self.c.handle_click(2)
         self.c.handle_click(2)
         self.assertEqual(self.c.mode, "delete_confirm_1")

@@ -48,6 +48,48 @@ class BilingualUI(unittest.TestCase):
         self.f.setUp()
         self.ui = self.f.game_ui
 
+    def test_demo_save_notice_clears_settings_buttons(self):
+        class NoticeScreen(pygame.Surface):
+            def blit(surface, source, dest, *args, **kwargs):
+                rect = super().blit(source, dest, *args, **kwargs)
+                if source is notice:
+                    positions.append(rect)
+                return rect
+
+        for language in ("en", "zh-TW"):
+            loc.set_language(language)
+            for size in ((640, 480), (800, 600), (1024, 768), (1200, 900)):
+                with self.subTest(language=language, size=size):
+                    positions = []
+                    screen = NoticeScreen(size)
+                    render = self.ui.font_small.render
+                    notice = render("試玩模式不支援正式存檔", True, "white")
+                    def render_hint(text, *args):
+                        return notice if text == "試玩模式不支援正式存檔" else render(text, *args)
+                    with patch.object(self.ui.font_small, "render", side_effect=render_hint):
+                        buttons = self.ui.draw_settings_overlay(
+                            screen, (-1, -1), 50, allow_save=False, trial_mode=True,
+                            language=language, autosave_scope="locked")
+                    self.assertEqual(len(positions), 1)
+                    self.assertGreaterEqual(positions[0].top, buttons["tutorial"].bottom)
+                    self.assertLessEqual(positions[0].bottom, buttons["menu"].top)
+
+    def test_gallery_and_gm_back_use_visible_text_button(self):
+        for language in ("zh-TW", "en"):
+            loc.set_language(language)
+            for size in ((640, 480), (800, 600), (1024, 768), (1200, 900)):
+                screen = pygame.Surface(size)
+                for draw, args in ((self.ui.draw_ending_codex_screen, (self.f.game,)),
+                                   (self.ui.draw_gm_skip_screen, ())):
+                    with self.subTest(language=language, size=size, view=draw.__name__):
+                        first = draw(screen, *args, (-1, -1))["back"]
+                        self.assertTrue(screen.get_rect().contains(first))
+                        with patch.object(self.ui, "draw_button", wraps=self.ui.draw_button) as button:
+                            hovered = draw(screen, *args, first.center)["back"]
+                        button.assert_any_call(screen, "返回", hovered, True)
+                        self.assertEqual(first, hovered)
+                        self.assertNotIn("assets/素材庫/主選單/icon_back.png", self.ui.image_cache)
+
     def test_t3_note_keeps_text_above_close_button(self):
         self.f.game.add_item("t3_note")
         view = self.f.ui
@@ -77,6 +119,9 @@ class BilingualUI(unittest.TestCase):
             ("冷卻 1.2 秒", "Cooldown: 1.2 s"),
             ("剩餘嘗試次數：3", "Attempts remaining: 3"),
             ("目前可進入：T+0、T+7。", "Accessible now: T+0, T+7."),
+            ("觀察一次紙頁開合 · 紙頁收起", "Watch the page open and close · Page folded"),
+            ("觀察一次紙頁開合 · 紙頁開合中", "Watch the page open and close · Page moving"),
+            ("觀察一次紙頁開合 · 紙頁完全平放", "Watch the page open and close · Page flat"),
             ("坍縮 6.7", "Collapse: 6.7"),
         ):
             self.assertEqual(loc.translate(key), expected)

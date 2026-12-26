@@ -46,13 +46,24 @@ class FixedWindowTests(unittest.TestCase):
         self.assertEqual(d["ui_overlay"], "settings")
         buttons = d["game_ui"].draw_settings_overlay(screen.copy(), (-1, -1), 50, allow_save=False)
         self.assertEqual(set(buttons), {"language", "tutorial", "autosave", "slider", "menu", "close", "codex"})
+        slider = buttons["slider"]
+        yield [pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=slider.center, button=1),
+               pygame.event.Event(pygame.MOUSEBUTTONUP, pos=slider.midright, button=1)]
+        self.assertFalse(d["settings_controller"].dragging_volume)
+        self.assertEqual(d["settings_controller"].volume, 100)
+        yield []
+        self.assertEqual(d["settings_controller"].volume, 100)
         for title in ("Count to 100", "數到100"):
-            yield r.click(r.last["settings_buttons"]["language"])
-            yield []
+            with patch.object(audio, "play_sfx", wraps=audio.play_sfx) as play:
+                yield r.click(r.last["settings_buttons"]["language"])
+                yield []
+                play.assert_called_once_with("SFX_ui_select")
             self.assertEqual(pygame.display.get_caption()[0], title)
         yield r.click(buttons["tutorial"])
         self.assertTrue(d["tutorial_guide_open"])
         yield r.key(pygame.K_ESCAPE)
+        yield [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, repeat=True)]
+        self.assertEqual(d["ui_overlay"], "settings")
         yield r.click(buttons["codex"])
         self.assertEqual(d["ui_screen"], d["UI_ENDING_CODEX"])
         yield r.key(pygame.K_ESCAPE)

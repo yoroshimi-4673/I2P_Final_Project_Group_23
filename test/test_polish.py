@@ -118,6 +118,16 @@ class PolishTests(unittest.TestCase):
             nested = rectangles({group: buttons, "hidden": None, "close": buttons[0], "allow_close": False})
             self.assertEqual(reachable(nested), {(group, i) for i in buttons})
 
+    def test_focus_clips_to_current_display(self):
+        for size in ((640, 480), (800, 600), (1024, 768), (1200, 900)):
+            bounds = pygame.display.set_mode(size).get_rect()
+            edge = pygame.Rect(bounds.right - 10, bounds.bottom - 10, 20, 20)
+            hidden = edge.move(10, 0)
+            buttons = rectangles({"items": {1: edge, 2: hidden},
+                                  "stages": [(edge, "visible"), (hidden, "hidden")]})
+            self.assertEqual(buttons, {("items", 1): edge.clip(bounds),
+                                       ("stage", "visible"): edge.clip(bounds)})
+
     def test_focus_input(self):
         focus = ButtonFocus()
         controls = {"a": pygame.Rect(10, 10, 50, 30), "b": pygame.Rect(70, 10, 50, 30)}

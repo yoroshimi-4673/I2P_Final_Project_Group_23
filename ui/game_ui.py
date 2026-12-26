@@ -2609,7 +2609,8 @@ class GameUI:
 
         row_w = visible_slots * slot_size + (visible_slots - 1) * gap
         start_x = sb_rect.right - pad - row_w
-        start_y = sb_rect.bottom - bottom_pad - pager_reserve - slot_size
+        row_bottom = terminal_top - 8 if terminal_top is not None else sb_rect.bottom - bottom_pad
+        start_y = row_bottom - pager_reserve - slot_size
         if top is not None and terminal_top is None:
             start_y = max(top, start_y)
 
@@ -2875,7 +2876,7 @@ class GameUI:
         elif trial_mode:
             notice = self.font_small.render("試玩模式不支援正式存檔", True, (239, 219, 164))
             center = left + width // 2 if allow_load else modal_rect.centerx
-            screen.blit(notice, notice.get_rect(center=(center, modal_rect.top + 299)))
+            screen.blit(notice, notice.get_rect(center=(center, modal_rect.top + 334)))
         if allow_load:
             option("load", "讀取存檔", right if allow_save or trial_mode else middle, 315)
 
@@ -3276,16 +3277,7 @@ class GameUI:
             back_w,
             back_h
         )
-        self._draw_styled_menu_button(
-            screen,
-            "返回",
-            back_rect,
-            hovered=back_rect.collidepoint(mouse_pos),
-            bg_color=(24, 38, 38),
-            border_color=(78, 108, 105),
-            icon_type="load",
-            icon_asset="assets/素材庫/主選單/icon_back.png"
-        )
+        self.draw_button(screen, "返回", back_rect, back_rect.collidepoint(mouse_pos))
         buttons["back"] = back_rect
 
         return buttons
@@ -3449,18 +3441,7 @@ class GameUI:
         # 3. 右下角「返回」按鈕（套用 按鍵框.png）
         back_w, back_h = 116, 40
         back_rect = pygame.Rect(frame_rect.right - 32 - back_w, frame_rect.bottom - 22 - back_h, back_w, back_h)
-        back_hovered = back_rect.collidepoint(mouse_pos)
-        self._draw_layered_button(
-            screen,
-            translate("返回"),
-            back_rect,
-            icon_path="assets/素材庫/主選單/icon_back.png",
-            hovered=back_hovered,
-            font=self.font_small,
-            text_color=(255, 245, 210) if back_hovered else (238, 245, 242),
-            frame_path="assets/素材庫/UI/UI框/按鍵框.png",
-            fallback_icon_type="load",
-        )
+        self.draw_button(screen, "返回", back_rect, back_rect.collidepoint(mouse_pos))
 
         return dict(buttons, back=back_rect)
 

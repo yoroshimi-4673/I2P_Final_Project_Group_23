@@ -469,6 +469,8 @@ class SaveController:
         if control == "reset":
             return self.handle_navigation("reset")
         if self.mode == "delete_select" and control in self.slots:
+            if self.slots[control]["status"] == "NO DATA":
+                return None
             self.focused_slot = control
             if self.delete_click_slot != control:
                 self.delete_click_slot = control

@@ -26,8 +26,8 @@ class ParkourUI:
                 "assets/素材庫/第四章/追上回音/動畫影格/警告燈與推車",
                 target_width=SECTIONS[1]["length"],
                 target_height=PHYSICS["height"],
-                patch_src_ratio=(0.405, 0.58, 0.042, 0.175),
-                patch_dst_ratio=(0.295, 0.58),
+                expected_count=17,
+                repair_cart=True,
             ),
             2: self._load_sequence(
                 "assets/素材庫/第四章/追上回音/動畫影格/第六頁攤開與收合",
@@ -57,6 +57,7 @@ class ParkourUI:
         patch_dst_ratio=None,
         *,
         expected_count=None,
+        repair_cart=False,
     ):
         folder = self.project_root / rel_dir
         if not folder.exists():
@@ -68,10 +69,37 @@ class ParkourUI:
         ]:
             return []
         frames = []
-        for path in paths:
+        if repair_cart:
+            # 第 010 格的完整車身已離開預繪主角，可用第 000 格分離背景。
+            reference, clear_cart = [
+                self.game_ui.load_image(paths[i].relative_to(self.project_root).as_posix())
+                for i in (0, 10)
+            ]
+            if reference is None or clear_cart is None:
+                return []
+            cart_area = pygame.Rect(202, 241, 87, 68)
+            cart_pixels = clear_cart.subsurface(cart_area)
+            mask = pygame.mask.from_threshold(cart_pixels, (0, 0, 0), (2, 2, 2, 255),
+                                              reference.subsurface(cart_area))
+            mask.invert()
+            sprite = pygame.Surface(cart_area.size, pygame.SRCALPHA)
+            sprite.blit(cart_pixels, (0, 0))
+            mask.to_surface(sprite, setcolor=None, unsetcolor=(0, 0, 0, 0))
+            actor_area = pygame.Rect(283, 232, 41, 71)
+            clean_patch = reference.subsurface((389, 232, *actor_area.size))
+        for index, path in enumerate(paths):
             rel_path = str(path.relative_to(self.project_root)).replace("\\", "/")
             img = self.game_ui.load_image(rel_path)
             if img is not None:
+                if repair_cart:
+                    img = img.copy()
+                    img.set_clip(actor_area)
+                    img.blit(clean_patch, actor_area)
+                    # 007～010 格的推車與補景區交疊，將原本被主角遮住的車身補回。
+                    if 7 <= index <= 10:
+                        offset = (97, 65, 32, 0)[index - 7]
+                        img.blit(sprite, cart_area.move(offset, 0))
+                    img.set_clip(None)
                 scaled = pygame.transform.smoothscale(img, (target_width, target_height))
                 if patch_src_ratio and patch_dst_ratio:
                     w, h = scaled.get_size()

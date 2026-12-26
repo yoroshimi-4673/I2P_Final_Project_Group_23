@@ -54,6 +54,23 @@ class EffectsTest(unittest.TestCase):
             self.check("ui_back")
             self.check()
 
+    def test_puzzle_exit_cancel_by_mouse_and_escape(self):
+        escape = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)
+        for mode, button in (("circuit", "continue"), ("diary_drag", "cancel")):
+            for keyboard in (True, False):
+                with self.subTest(mode=mode, keyboard=keyboard):
+                    self.f.ui.mode = mode
+                    self.baseline()
+                    self.f.interaction.handle_key(escape)
+                    self.check("ui_select")
+                    if keyboard:
+                        self.f.interaction.handle_key(escape)
+                    else:
+                        self.f.click(button)
+                    self.assertEqual(self.f.ui.mode, mode)
+                    self.check("ui_back")
+                    self.check()
+
     def test_save_only_after_success(self):
         with patch.object(self.save, "_save") as write:
             self.save.active_save_slot = 1

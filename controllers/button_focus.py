@@ -5,17 +5,21 @@ ARROWS = (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_DOWN)
 ENTER = (pygame.K_RETURN, pygame.K_KP_ENTER)
 
 
-def rectangles(buttons):
+def rectangles(buttons, bounds=None):
     """Flatten just interactive regions, excluding layout and drag metadata."""
+    if bounds is None:
+        display = pygame.display.get_surface()
+        bounds = display.get_rect() if display is not None else pygame.Rect(0, 0, 800, 600)
     result = {}
     for key, rect in buttons.items():
         if isinstance(rect, pygame.Rect) and rect.width > 0 and rect.height > 0:
-            if rect.colliderect((0, 0, 800, 600)):
-                result[key] = rect.clip((0, 0, 800, 600))
+            if rect.colliderect(bounds):
+                result[key] = rect.clip(bounds)
         elif key in ("_tiles", "_dial_regions", "items", "chapters") and isinstance(rect, dict):
-            result.update({(key, k): r for k, r in rectangles(rect).items()})
+            result.update({(key, k): r for k, r in rectangles(rect, bounds).items()})
         elif key == "stages":
-            result.update({("stage", stage): area for area, stage in rect})
+            result.update({("stage", stage): area.clip(bounds) for area, stage in rect
+                           if area.colliderect(bounds)})
     for flag, action in (("allow_close", "close"), ("can_previous", "previous"), ("can_next", "next")):
         if buttons.get(flag) is False:
             result.pop(action, None)

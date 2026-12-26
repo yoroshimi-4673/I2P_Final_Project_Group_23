@@ -219,6 +219,11 @@ def operation(old, new, game, objects):
         return None
     if old.overlay == "settings" and new.screen == "ending_codex" and old.screen != new.screen:
         return "ui_select"
+    if (old.mode, new.mode) in {
+        ("diary_exit_confirmation", "diary_drag"),
+        ("circuit_exit_confirmation", "circuit"),
+    }:
+        return "ui_back"
     if new.screen == old.screen == "codex" and old.controls[1:2] != new.controls[1:2]:
         return "ui_book_page"
     if ((old.guide and not new.guide) or (old.overlay and not new.overlay)

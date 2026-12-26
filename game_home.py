@@ -87,7 +87,7 @@ from ui.interaction_ui import InteractionUI
 pygame.init()
 pygame.key.stop_text_input()
 
-DEBUG_COLLISION = True  # 正式遊玩預設隱藏碰撞校正圖層
+DEBUG_COLLISION = False  # 正式遊玩預設隱藏碰撞校正圖層
 POLYGON_EDITOR_ENABLED = True  # Enable mouse and keyboard polygon editing
 DEVELOPER_MODE_ENABLED = True
 DEMO_BUTTON_ENABLED = True
@@ -1481,6 +1481,7 @@ def observe_audio(interactive):
         (tuple(game.day_cycle.prefix), game.day_cycle.mark_tool) if game.day_cycle else (),
         timing.attempts if timing else None,
         settings_controller.autosave_enabled,
+        settings_controller.language,
     )
     effects.observe(ui_screen, ui_overlay, controls, interactive=interactive,
                     board_error=story_manager.chapter4.board_error)
@@ -1666,6 +1667,7 @@ while running:
     )
 
     click_pos = None
+    volume_release_pos = None
     audio_moved = False
     menu_voice_event = False
     if ui_screen != UI_GAME or game.game_state not in (SPACE, DIALOGUE):
@@ -1732,6 +1734,9 @@ while running:
         audio_input = event.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP) and not getattr(event, "repeat", False)
         if event.type in (pygame.WINDOWFOCUSLOST, pygame.WINDOWFOCUSGAINED):
             audio_focused = event.type == pygame.WINDOWFOCUSGAINED
+            if not audio_focused:
+                click_pos = None
+                settings_controller.stop_volume_drag()
         elif event.type in (pygame.WINDOWMINIMIZED, pygame.WINDOWRESTORED, pygame.WINDOWMAXIMIZED):
             audio_minimized = event.type == pygame.WINDOWMINIMIZED
 
@@ -1743,7 +1748,8 @@ while running:
             if event.type not in (pygame.WINDOWMAXIMIZED, pygame.WINDOWRESTORED):
                 continue
 
-        if event.type == pygame.KEYDOWN and event.key in ENTER and getattr(event, "repeat", False):
+        if (event.type == pygame.KEYDOWN and getattr(event, "repeat", False)
+                and event.key in (*ENTER, pygame.K_ESCAPE, pygame.K_F8, pygame.K_F2)):
             continue
         if vfx.blocked and event.type in (pygame.KEYDOWN, pygame.KEYUP, pygame.MOUSEBUTTONDOWN,
                                           pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION, pygame.MOUSEWHEEL):
@@ -1848,6 +1854,7 @@ while running:
             interaction_controller.handle_click(interaction_ui.dial_password_controls(screen), event.pos)
 
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            volume_release_pos = None
             if polygon_editor_controller.active:
                 polygon_editor_controller.add_point_from_screen(event.pos, screen)
             else:
@@ -1866,8 +1873,7 @@ while running:
             and event.button == 1
         ):
 
-            settings_controller.stop_volume_drag()
-
+            volume_release_pos = event.pos
             codex_controller.stop_dragging()
 
 
@@ -3120,9 +3126,11 @@ while running:
             settings_buttons[
                 "slider"
             ],
-            mouse_pos
+            volume_release_pos if volume_release_pos is not None else mouse_pos
         )
 
+    if volume_release_pos is not None:
+        settings_controller.stop_volume_drag()
 
     if developer_controller.is_open:
         developer_buttons = developer_ui.draw(screen, mouse_pos, developer_controller, game, DEBUG_COLLISION)

@@ -303,8 +303,10 @@ class SaveUI:
         for slot, info in controller.slots.items():
             y = 150 + 98 * (slot - 1)
             row = self._rect(screen, 111, y, 578, 86)
-            self._frame(screen, row, "button", .36, 10, focus=not external_focus and slot == controller.focused_slot,
-                        hover=row.collidepoint(mouse))
+            selectable = controller.mode != "delete_select" or info["status"] != "NO DATA"
+            self._frame(screen, row, "button", .36, 10,
+                        focus=selectable and not external_focus and slot == controller.focused_slot,
+                        hover=selectable and row.collidepoint(mouse))
             path = None
             damaged = info["status"] == "CORRUPTED"
             if info["exists"]:
@@ -328,7 +330,10 @@ class SaveUI:
             self._text(screen, f"存檔 {slot}", self._rect(screen, 248, y + 14, 277, 30), 21, align="midleft")
             self._text(screen, detail, self._rect(screen, 248, y + 44, 277, 28), 16,
                        self.GOLD if damaged else self.SOFT, "midleft")
-            buttons[slot] = row
+            if selectable:
+                buttons[slot] = row
+            else:
+                screen.fill((150, 150, 150), row, pygame.BLEND_RGB_MULT)
         load = controller.mode == "slots" and controller.operation == "load" and controller.can_manage_slots()
         if load:
             buttons["reset"] = self._rect(screen, 111, 449, 155, 44)
