@@ -783,7 +783,7 @@
 | 另行存檔 | Separately archived | Save As | 19 → 7 |
 | 回主選單 | Return to main menu | Main Menu | 19 → 9 |
 | 回到 T+0，從床頭抽屜取得鉛筆。 | Go back to T+0 and get pencils from the drawers on the bed. | Return to T+0 and collect the pencil from the bedside drawer. | 59 → 61 |
-| 回到 T+7，查看書桌抽屜並取得拓印紙。 | Go back to T+7, check the desk drawer and get paper. | Return to T+7 and collect the rubbing paper from the desk drawer. | 52 → 65 |
+| 回到 T+7，查看書桌並取得拓印紙。 | Go back to T+7, check the desk drawer and get paper. | Return to T+7 and collect the rubbing paper from the desk drawer. | 52 → 65 |
 | 回到 T+7，查看矮櫃上的花並取得未來碎片。 | Go back to T+7, look at the flowers on the short cabinet and get future fragments. | Return to T+7 and collect the Future Fragment from the flower on the low cabinet. | 82 → 81 |
 | 回到 T+7，用拓印紙和鉛筆拓印斷床床板上的刻痕。 | Go back to T+7 and cut the marks on the bedboards with paper and pencils. | Return to T+7 and use rubbing paper and a pencil to copy the marks on the broken bedboard. | 73 → 90 |
 | 回到 T-3，試著把拓印上的記號留在床板上。 | Go back to T-3 and try to keep the marks on the top print on the bedboard. | Return to T-3 and try carving the marks from the rubbing into the bedboard. | 74 → 75 |
@@ -816,7 +816,7 @@
 | 未對準接收點 | Unfocused reception point | Receiver Not Aligned | 25 → 20 |
 | 未解鎖 | Unlocked | Locked | 8 → 6 |
 | 查看 D1 呼吸器螢幕，記下數字後到 D3 開啟白門。 | View the D1 Respirator screen, record the numbers and open the white door to D3. | Read the number on the D1 ventilator, then use it to open the white door in D3. | 80 → 79 |
-| 查看 T+7 矮櫃上的花，取得未來碎片。 | View the flowers on the T+7 short cabinet and get the future fragments. | Inspect the flower on the T+7 cabinet to collect the Future Fragment. | 71 → 69 |
+| 查看 T+7 矮櫃上的花。 | View the flowers on the T+7 short cabinet and get the future fragments. | Inspect the flower on the T+7 cabinet. | 71 → 69 |
 | 根據陪伴日記提供的線索，輸入兒童保險箱的兩位數密碼。 | The double-digit password to the children ' s safe is entered on the basis of leads provided by the accompanying diary. | Use the clues in the Time Together Diary to enter the two-digit code for the child's safe. | 119 → 90 |
 | 每回合數一至三個，跳過含 7 的數字。 | One to three per round, skipping the number containing seven. | Count one to three numbers per turn, skipping any number containing 7. | 61 → 70 |
 | 清除此欄 | Clear this column | Clear Slot | 17 → 10 |

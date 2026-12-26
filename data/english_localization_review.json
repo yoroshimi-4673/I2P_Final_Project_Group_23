@@ -234,7 +234,7 @@
     "回信已寫好。另一座控制台還在等校準。": "The reply is ready. The other console is still waiting for calibration.",
     "回信把這扇門接到了更早的錨點。門後是我們走過的白廊，但有些東西已經換了位置。": "The reply connected this door to an earlier anchor. Beyond it is the white corridor we walked through, but some things have changed places.",
     "回到 T+0，從床頭抽屜取得鉛筆。": "Return to T+0 and collect the pencil from the bedside drawer.",
-    "回到 T+7，查看書桌抽屜並取得拓印紙。": "Return to T+7 and collect the rubbing paper from the desk drawer.",
+    "回到 T+7，查看書桌並取得拓印紙。": "Return to T+7 and collect the rubbing paper from the desk drawer.",
     "回到 T+7，查看矮櫃上的花並取得未來碎片。": "Return to T+7 and collect the Future Fragment from the flower on the low cabinet.",
     "回到 T+7，用拓印紙和鉛筆拓印斷床床板上的刻痕。": "Return to T+7 and use rubbing paper and a pencil to copy the marks on the broken bedboard.",
     "回到 T-3，試著把拓印上的記號留在床板上。": "Return to T-3 and try carving the marks from the rubbing into the bedboard.",
@@ -461,7 +461,7 @@
     "未解鎖": "Locked",
     "本段失敗 ": "Section Failed ",
     "查看 D1 呼吸器螢幕，記下數字後到 D3 開啟白門。": "Read the number on the D1 ventilator, then use it to open the white door in D3.",
-    "查看 T+7 矮櫃上的花，取得未來碎片。": "Inspect the flower on the T+7 cabinet to collect the Future Fragment.",
+    "查看 T+7 矮櫃上的花。": "Inspect the flower on the T+7 cabinet.",
     "查看戰績": "View Results",
     "查看結局": "View Ending",
     "根據陪伴日記提供的線索，輸入兒童保險箱的兩位數密碼。": "Use the clues in the Time Together Diary to enter the two-digit code for the child's safe.",
@@ -8173,7 +8173,7 @@
       "flags": []
     },
     {
-      "zh": "回到 T+7，查看書桌抽屜並取得拓印紙。",
+      "zh": "回到 T+7，查看書桌並取得拓印紙。",
       "current_en": "Go back to T+7, check the desk drawer and get paper.",
       "suggested_en": "Return to T+7 and collect the rubbing paper from the desk drawer.",
       "status": "建議修訂",
@@ -14075,9 +14075,9 @@
       "flags": []
     },
     {
-      "zh": "查看 T+7 矮櫃上的花，取得未來碎片。",
+      "zh": "查看 T+7 矮櫃上的花。",
       "current_en": "View the flowers on the T+7 short cabinet and get the future fragments.",
-      "suggested_en": "Inspect the flower on the T+7 cabinet to collect the Future Fragment.",
+      "suggested_en": "Inspect the flower on the T+7 cabinet.",
       "status": "建議修訂",
       "source": [
         "ui/game_ui.py"
@@ -14181,7 +14181,7 @@
       "flags": []
     },
     {
-      "zh": "查看書桌抽屜的密碼提示，打開抽屜取得拓印紙。",
+      "zh": "查看書桌的密碼提示，打開抽屜取得拓印紙。",
       "current_en": "Check the desk drawer password and open the drawer to obtain improved paper.",
       "suggested_en": null,
       "status": "無修訂建議／執行期仍待驗證",
@@ -24656,7 +24656,7 @@
     },
     {
       "zh": "離開",
-      "current_en": "Leave.",
+      "current_en": "Leave",
       "suggested_en": null,
       "status": "無修訂建議／執行期仍待驗證",
       "source": [

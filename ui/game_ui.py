@@ -1645,8 +1645,8 @@ class GameUI:
                         if room == "T7" else "進入 T+7 未來病房，修好牆上的電路。")
 
             if not game.is_puzzle_solved("t7_desk_drawer"):
-                return ("查看書桌抽屜的密碼提示，打開抽屜取得拓印紙。"
-                        if room == "T7" else "回到 T+7，查看書桌抽屜並取得拓印紙。")
+                return ("查看書桌的密碼提示，打開抽屜取得拓印紙。"
+                        if room == "T7" else "回到 T+7，查看書桌並取得拓印紙。")
 
             if not game.has_knowledge("number_0347"):
                 if room == "T7":
@@ -1677,7 +1677,7 @@ class GameUI:
                 if t.curtains["T0"]:
                     return ("花苞似乎需要不同的光線條件。"
                             if room == "T0" else "回到 T+0，留意花苞與窗邊光線的變化。")
-                return ("查看 T+7 矮櫃上的花，取得未來碎片。"
+                return ("查看 T+7 矮櫃上的花。"
                         if room == "T7" else "回到 T+7，查看矮櫃上的花並取得未來碎片。")
 
             if not game.has_event("t3_0347_carved"):
@@ -1869,10 +1869,11 @@ class GameUI:
         visible_slots = self.ui_layout["hotbar"].get("visible_slots", 5)
         inner_w = sb_rect.width - pad * 2
         slot_size = max(34, (inner_w - 6 * (visible_slots - 1)) // visible_slots)
-        base_hotbar_y = max(sb_rect.y + 195, hotbar_top) if hotbar_top is not None else (sb_rect.y + 195)
         pager_h = 30 if len(game.inventory) > visible_slots else 0
-        top_y = base_hotbar_y + slot_size + pager_h + 12
-        avail_h = sb_rect.bottom - pad - top_y
+        hotbar_reserve = slot_size + pager_h + 24
+
+        top_y = max(sb_rect.y + 195, hotbar_top) if hotbar_top is not None else (sb_rect.y + 195)
+        avail_h = sb_rect.bottom - pad - hotbar_reserve - top_y
         if area is not None:
             sb_rect = area
             inner_w = min(340, area.width - 2 * pad)
@@ -2187,28 +2188,36 @@ class GameUI:
         pygame.draw.line(screen, (48, 68, 68), (sb_rect.x + pad, cur_y), (sb_rect.right - pad, cur_y), 1)
         cur_y += 6 if compact else 12
 
-        inv_title = self.font_small.render("道具欄", True, (185, 215, 210))
         count = len(game.inventory)
         count_text = translate("1 件") if count == 1 else translate("{count} 件").format(count=count)
+        inv_title = self.font_small.render("道具欄", True, (185, 215, 210))
         inv_count = self.font_small.render(count_text, True, (145, 175, 170))
-        screen.blit(inv_title, (sb_rect.x + pad, cur_y))
-        screen.blit(inv_count, (sb_rect.right - pad - inv_count.get_width(), cur_y))
 
-        # 依視窗大小調整道具欄起始位置
-        hotbar_top = cur_y + (18 if compact else 26)
-        hud_buttons["_sidebar_hotbar_top"] = hotbar_top
+        visible_slots = self.ui_layout["hotbar"].get("visible_slots", 5)
+        slot_size = max(
+            30 if (show_terminal and "terminal_panel" in self.ui_layout) else 34,
+            (sb_rect.width - pad * 2 - 6 * (visible_slots - 1)) // visible_slots,
+        )
+        pager_h = 30 if count > visible_slots else 0
 
         if show_terminal and "terminal_panel" in self.ui_layout:
             # 繪製第二章終端機側欄面板
             terminal_rect = self.terminal_panel.target_rect(screen, sb_rect)
             self.terminal_panel.draw(screen, terminal_rect, game, terminal_dt)
             hud_buttons["_terminal_top"] = terminal_rect.top
-
+            inv_header_y = terminal_rect.top - pager_h - slot_size - 30
+            hotbar_top = inv_header_y + 22
             if show_tutorial and getattr(game, "game_state", SPACE) == SPACE:
                 self.draw_tutorial_hint(screen, game, area=vp_rect)
-        elif show_tutorial:
-            # 保留新版提示框的動態定位
-            self.draw_tutorial_hint(screen, game, hotbar_top=hotbar_top)
+        else:
+            hotbar_top = sb_rect.bottom - 14 - pager_h - slot_size
+            inv_header_y = hotbar_top - 24
+            if show_tutorial:
+                self.draw_tutorial_hint(screen, game, hotbar_top=cur_y + 24)
+
+        screen.blit(inv_title, (sb_rect.x + pad, inv_header_y))
+        screen.blit(inv_count, (sb_rect.right - pad - inv_count.get_width(), inv_header_y))
+        hud_buttons["_sidebar_hotbar_top"] = hotbar_top
 
         return hud_buttons    
 
@@ -2582,18 +2591,27 @@ class GameUI:
         slot_size = max(30 if terminal_top else 34, (inner_w - gap * (visible_slots - 1)) // visible_slots)
 
         visible_inventory = self.get_visible_inventory(game, hotbar_offset)
-        start_x = sb_rect.x + pad
-        start_y = sb_rect.y + 195
-        if top is not None:
-            start_y = max(start_y, top)  # 長目標文字之後保留道具欄間距
+        total = len([item_id for item_id in game.inventory if item_id != "d_palm"])
+        offset = max(0, min(hotbar_offset, self.get_hotbar_max_offset(game)))
+        has_pager = total > visible_slots
 
         arrow_height = 25
+        pager_reserve = (arrow_height + 5) if has_pager else 0
+        bottom_pad = 14
+
+        inner_w = sb_rect.width - pad * 2
+        slot_size = max(30 if terminal_top else 34, (inner_w - gap * (visible_slots - 1)) // visible_slots)
         if terminal_top is not None:
-            # 留出固定終端機空間與道具翻頁列
-            start_y = top if top is not None else start_y
             arrow_height = 16 if screen.get_height() <= 480 else 19
-            available = terminal_top - start_y - arrow_height - 8
+            pager_reserve = (arrow_height + 5) if has_pager else 0
+            available = terminal_top - (top if top is not None else sb_rect.y + 195) - pager_reserve - 8
             slot_size = min(slot_size, max(24, available))
+
+        row_w = visible_slots * slot_size + (visible_slots - 1) * gap
+        start_x = sb_rect.right - pad - row_w
+        start_y = sb_rect.bottom - bottom_pad - pager_reserve - slot_size
+        if top is not None and terminal_top is None:
+            start_y = max(top, start_y)
 
         slot_rects = []
         for index in range(visible_slots):
@@ -2625,8 +2643,7 @@ class GameUI:
 
             slot_rects.append(rect)
 
-        total = len([item_id for item_id in game.inventory if item_id != "d_palm"])
-        offset = max(0, min(hotbar_offset, self.get_hotbar_max_offset(game)))
+        
         arrows = {"left": None, "right": None}
         if total > visible_slots:
             # 呈現頁面範圍與可用的翻頁方向
@@ -3296,6 +3313,8 @@ class GameUI:
     def draw_ending_codex_screen(self, screen, game, mouse_pos):
         """繪製主選單「結局圖鑑」畫面（無右上角按鈕）。"""
         sw, sh = screen.get_size()
+        is_en = get_language() == "en"
+        
         screen.fill((12, 20, 22))
 
         margin = max(16, self.scale_x(screen, 22))
@@ -3307,15 +3326,20 @@ class GameUI:
         cur_y = frame_rect.y + max(22, self.scale_y(screen, 26))
 
         unlocked_set = getattr(game, "unlocked_endings", set())
-        endings = [{"id": key, "title": f"{item['tag']} · {item['title']}",
-                    "desc": item["description"], "unlocked": key in unlocked_set}
-                   for key, item in ENDINGS.items()
-                   if not (key == "water_world" and getattr(game, "demo_mode", False))]
+        endings = [
+            {
+                "id": key,
+                "title": f"{item['tag']} · {item['title']}",
+                "desc": item["description"],
+                "unlocked": key in unlocked_set,
+            }
+            for key, item in ENDINGS.items()
+            if not (key == "water_world" and getattr(game, "demo_mode", False))
+        ]
         buttons = {}
-
         unlocked_count = sum(1 for item in endings if item["unlocked"])
 
-        # 1. 左上角標題區塊（不繪製右上角按鈕）
+        # 1. 左上角標題區塊（套用 en 圖時略過重複底框，保留文字與計數）
         icon_box = pygame.Rect(pad_x, cur_y, 50, 50)
         pygame.draw.rect(screen, (24, 42, 42), icon_box, border_radius=4)
         pygame.draw.rect(screen, (105, 165, 155), icon_box, width=1, border_radius=4)
@@ -3327,27 +3351,20 @@ class GameUI:
             True, (175, 215, 200)
         )
         title_font = localized_font("microsoftjhenghei", 30, bold=True)
-        title_surf = title_font.render("結局圖鑑", True, (242, 248, 246))
+        title_surf = title_font.render(translate("結局圖鑑"), True, (242, 248, 246))
         screen.blit(sub_tag, (icon_box.right + 14, cur_y - 2))
         screen.blit(title_surf, (icon_box.right + 14, cur_y + 18))
 
-        # 標題下方分隔線
         cur_y += 66
-        pygame.draw.line(
-            screen,
-            (54, 80, 78),
-            (pad_x, cur_y),
-            (frame_rect.right - 32, cur_y),
-            1
-        )
+        pygame.draw.line(screen, (54, 80, 78), (pad_x, cur_y), (frame_rect.right - 32, cur_y), 1)
 
-        # 2. 繪製 2 欄 × 3 列（共 5 張）結局卡片
+        # 2. 2 欄網格卡片（對齊中文版比例）
         cur_y += 20
         grid_w = frame_rect.right - 32 - pad_x
         col_gap = 18
         row_gap = 14
         card_w = (grid_w - col_gap) // 2
-        card_h = max(68, self.scale_y(screen, 104 if get_language() == "en" else 76))
+        card_h = max(68, self.scale_y(screen, 76))
 
         for idx, item in enumerate(endings):
             col = idx % 2
@@ -3362,6 +3379,7 @@ class GameUI:
             hovered = unlocked and card_rect.collidepoint(mouse_pos)
 
             if unlocked:
+                buttons[item["id"]] = card_rect
                 fill = (28, 48, 46) if hovered else (22, 36, 38)
                 border = (140, 220, 185) if hovered else (76, 112, 108)
                 pygame.draw.rect(screen, fill, card_rect, border_radius=3)
@@ -3374,11 +3392,11 @@ class GameUI:
                     min(52, card_rect.height - 20),
                 )
                 text_x = thumbnail_rect.right + 14
+                text_width = max(1, card_rect.right - text_x - 8)
 
-                buttons[item["id"]] = card_rect
                 pygame.draw.rect(screen, (10, 18, 19), thumbnail_rect, border_radius=3)
                 art = self.load_image(ENDINGS[item["id"]].get("art"))
-                if get_language() == "en" and item["id"] == "bad_end_01" and art:
+                if is_en and item["id"] == "bad_end_01" and art:
                     art = art.subsurface((0, 0, art.get_width(), 100))
                 if art is not None and art.get_width() > 0 and art.get_height() > 0:
                     crop = thumbnail_rect.fit(art.get_rect())
@@ -3389,79 +3407,59 @@ class GameUI:
                     self._draw_menu_icon(screen, "codex", thumbnail_rect, (165, 245, 205))
                 pygame.draw.rect(screen, (95, 155, 145), thumbnail_rect, width=1, border_radius=3)
 
-                if get_language() == "en":
-                    from ui.dialogue_ui import wrap_text
-                    entry = ENDINGS[item["id"]]
-                    width = card_rect.right - text_x - 8
-                    font = self.story_dialogue_box.font(13)
-                    summary = "木筏離開了機房。" if item["id"] == "water_world" else item["desc"]
-                    rows = wrap_text(summary, font, width)
-                    for label, style, top, color in [
-                        (entry["tag"], font, 6, (152, 218, 199)),
-                        (entry["title"], self.story_dialogue_box.font(17), 24, (242, 248, 246)),
-                        *((row, font, 47 + i*16, (185, 211, 202)) for i, row in enumerate(rows)),
-                    ]:
-                        surface = style.render(label, True, color)
-                        if surface.get_width() > width:
-                            surface = self.scale_image_to_fit(surface, pygame.Rect(0, 0, width, 20))
-                        screen.blit(surface, (text_x, card_rect.y + top))
-                    continue
-                t_surf = localized_font("microsoftjhenghei", 18, bold=True).render(
-                    item["title"], True, (242, 248, 246)
-                )
-                d_surf = self.font_small.render(item["desc"], True, (170, 200, 195))
-                if item["id"] == "water_world":
-                    # 圖鑑卡片使用短摘要，詳情頁保留完整換行描述。
-                    d_surf = self.font_small.render("木筏離開了機房。", True, (170, 200, 195))
-                    if t_surf.get_width() > card_rect.right - text_x - 8:
-                        t_surf = self.scale_image_to_fit(t_surf, pygame.Rect(0, 0, card_rect.right - text_x - 8, 23))
-                if item["id"] in ENDINGS:
-                    # 新結局字幕限定在卡片文字區內
-                    width = card_rect.right - text_x - 8
-                    if d_surf.get_width() > width:
-                        d_surf = self.scale_image_to_fit(d_surf, pygame.Rect(0, 0, width, 20))
-                if t_surf.get_width() > width:
-                    t_surf = self.scale_image_to_fit(t_surf, pygame.Rect(0, 0, width, 23))
+                title_text = translate(item["title"])
+                desc_text = "木筏離開了機房。" if item["id"] == "water_world" else item["desc"]
+                desc_text = translate(desc_text)
+
+                t_font = self.story_dialogue_box.font(18) if is_en else localized_font("microsoftjhenghei", 18, bold=True)
+                d_font = self.story_dialogue_box.font(14) if is_en else self.font_small
+                t_surf = t_font.render(title_text, True, (242, 248, 246))
+                d_surf = d_font.render(desc_text, True, (170, 200, 195))
+
+                if t_surf.get_width() > text_width:
+                    t_surf = self.scale_image_to_fit(t_surf, pygame.Rect(0, 0, text_width, 23))
+                if d_surf.get_width() > text_width:
+                    d_surf = self.scale_image_to_fit(d_surf, pygame.Rect(0, 0, text_width, 20))
+
                 screen.blit(t_surf, (text_x, card_rect.y + 13))
                 screen.blit(d_surf, (text_x, card_rect.y + 41))
             else:
-                locked_img = None if get_language() == "en" else self.load_image("assets/素材庫/UI/ending-detail_未解鎖_停用.png")
+                locked_path = (
+                    "assets/en/ending_codex.png"
+                    if is_en
+                    else "assets/素材庫/UI/ending-detail_未解鎖_停用.png"
+                )
+                locked_img = self.load_image(locked_path)
                 if locked_img is not None:
                     trimmed = locked_img.get_bounding_rect()
                     if trimmed.width > 0 and trimmed.height > 0:
                         locked_img = locked_img.subsurface(trimmed)
-                    scaled_locked = pygame.transform.smoothscale(locked_img, card_rect.size)
-                    screen.blit(scaled_locked, card_rect.topleft)
+                    screen.blit(pygame.transform.smoothscale(locked_img, card_rect.size), card_rect.topleft)
                 else:
                     pygame.draw.rect(screen, (19, 29, 31), card_rect, border_radius=3)
                     pygame.draw.rect(screen, (52, 74, 72), card_rect, width=1, border_radius=3)
                     left_icon_rect = pygame.Rect(card_rect.x + 18, card_rect.centery - 18, 36, 36)
                     text_x = left_icon_rect.right + 18
                     self._draw_lock_icon(screen, left_icon_rect)
-                    lock_lbl = self.font_small.render("未解鎖", True, (130, 155, 152))
-                    q_surf = localized_font("microsoftjhenghei", 20, bold=True).render(
-                        "？？？", True, (220, 232, 230)
-                    )
+                    lock_lbl = self.font_small.render(translate("未解鎖"), True, (130, 155, 152))
+                    q_surf = localized_font("microsoftjhenghei", 20, bold=True).render("？？？", True, (220, 232, 230))
                     screen.blit(lock_lbl, (text_x, card_rect.y + 13))
                     screen.blit(q_surf, (text_x, card_rect.y + 38))
 
-        # 3. 右下角「返回」按鈕
-        back_w = 104
-        back_h = 38
-        back_rect = pygame.Rect(
-            frame_rect.right - 32 - back_w,
-            frame_rect.bottom - 22 - back_h,
-            back_w,
-            back_h
-        )
-        self._draw_styled_menu_button(
+        # 3. 右下角「返回」按鈕（套用 按鍵框.png）
+        back_w, back_h = 116, 40
+        back_rect = pygame.Rect(frame_rect.right - 32 - back_w, frame_rect.bottom - 22 - back_h, back_w, back_h)
+        back_hovered = back_rect.collidepoint(mouse_pos)
+        self._draw_layered_button(
             screen,
-            "返回",
+            translate("返回"),
             back_rect,
-            hovered=back_rect.collidepoint(mouse_pos),
-            bg_color=(24, 38, 38),
-            border_color=(78, 108, 105),
-            icon_type="load"
+            icon_path="assets/素材庫/主選單/icon_back.png",
+            hovered=back_hovered,
+            font=self.font_small,
+            text_color=(255, 245, 210) if back_hovered else (238, 245, 242),
+            frame_path="assets/素材庫/UI/UI框/按鍵框.png",
+            fallback_icon_type="load",
         )
 
         return dict(buttons, back=back_rect)
