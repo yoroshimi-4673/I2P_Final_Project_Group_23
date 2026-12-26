@@ -1,5 +1,7 @@
 """In-image translations must keep the original hit boxes and puzzle clues."""
+import json
 import os
+from unittest.mock import patch
 from pathlib import Path
 import unittest
 
@@ -7,6 +9,9 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
 import localization as loc
+from ui import english_art as art
+from ui.interaction_ui import InteractionUI
+from ui.save_ui import SaveUI
 from ui.basketball_ui import ROOT as COURT_ROOT
 from ui.coordinate_ui import PHOTO_BACK
 from ui.game_ui import ENDINGS, GameUI
@@ -43,6 +48,58 @@ class EmbeddedEnglishArt(unittest.TestCase):
         self.assertIs(zh, self.ui.load_image(path))
         self.assertEqual(before, pixels(zh, zh.get_rect()), path)
         return zh, en
+
+    def test_official_art_and_missing_file_panels(self):
+        objects = json.loads((art.ART.parents[1] / "data/objects.json").read_text("utf8"))
+        paths = {"assets/序章/20.jpg": "visitor_pass",
+                 "assets/素材庫/第一章/空間C/photo_back.png": "photo_back",
+                 **{DIARY + key + ".png": value for key, value in
+                    {**art.SPREADS, **art.SCRAPS}.items()}}
+        for key in ("t3_calendar", "t0_calendar", "t7_calendar", "t7_letter"):
+            paths[objects[key]["reader_asset"]] = "stationery" if key == "t7_letter" else "calendar"
+        self.assertEqual(len(set(paths.values())), 10)
+        self.assertEqual([line.count("•") for line in art.LETTER.splitlines()[:3]], [3, 0, 7])
+        self.assertIn("water the bud,\nthen close", art.CALENDARS["T+0_calendar_ui.png"])
+        for path, name in paths.items():
+            with self.subTest(path=path):
+                zh, en = self.pair(path)
+                source = pygame.image.load(art.ART / (name + ".png"))
+                if name in ("calendar", "stationery"):
+                    self.assertEqual(pixels(en, (0, 0, 150, 150)), pixels(source, (0, 0, 150, 150)))
+                    self.assertNotEqual(pixels(en, en.get_rect()), pixels(source, source.get_rect()))
+                else:
+                    expected = pygame.transform.smoothscale(source, zh.get_size())
+                    self.assertEqual(pixels(en, en.get_rect()), pixels(expected, expected.get_rect()))
+                with patch.object(art, "_art", side_effect=FileNotFoundError(name)), self.assertLogs():
+                    fallback = art.reading_copy(path, zh)
+                self.assertNotEqual(pixels(zh, zh.get_rect()), pixels(fallback, zh.get_rect()))
+
+    def test_live_switch_in_readers_and_derived_caches(self):
+        def data(name):
+            return json.loads((art.ART.parents[1] / "data" / (name + ".json")).read_text("utf8"))
+        objects = data("objects")
+        ui = GameUI(data("ui_layout"), data("levels"), objects)
+        reader = InteractionUI(ui, None, objects, {}, None)
+        save = SaveUI(ui)
+        screen = pygame.display.get_surface()
+        def check(render):
+            frames = []
+            for lang in ("zh-TW", "en", "zh-TW"):
+                loc.set_language(lang)
+                screen.fill("black")
+                render()
+                frames.append(pixels(screen, screen.get_rect()))
+            self.assertNotEqual(frames[0], frames[1])
+            self.assertEqual(frames[0], frames[2])
+        for key in ("t3_calendar", "t0_calendar", "t7_calendar", "t7_letter"):
+            with self.subTest(key=key):
+                reader.open_readable(key)
+                check(lambda: reader.draw_readable(screen, (-1, -1)))
+        rect = pygame.Rect(30, 30, 180, 140)
+        check(lambda: save._preview(screen, rect, {}, "assets/序章/20.jpg"))
+        check(lambda: ui.draw_item_asset(screen, "t0_diary_page_2", rect))
+        for load in (ui._get_trimmed_image, ui.load_asset_without_white_background):
+            check(lambda: screen.blit(load(DIARY + "2.png"), (0, 0)))
 
     def test_diary_before_and_after_restoration(self):
         for page, spread in (("1", "1-2"), ("3", "3-4")):

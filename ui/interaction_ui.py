@@ -2311,9 +2311,14 @@ class InteractionUI:
     ):
         """繪製Hotbar物品詳細資料。"""
 
-        modal = self.draw_modal_base(
-            screen
-        )
+        width = min(460, screen.get_width() - 40)
+        font = self.game_ui.font_ui
+        description = self.result["description"]
+        rows = wrap_text(description, font, width - 195)
+        # Reserve the title area, a gap below the text and the button row.
+        text_height = len(rows) * (font.get_linesize() + 3)
+        height = max(300, 80 + text_height + 5 + 65)
+        modal = self.draw_modal_base(screen, width=width, height=height)
 
         title = self.game_ui.font_large.render(
             self.result[
@@ -2353,9 +2358,7 @@ class InteractionUI:
 
         self.draw_multiline_text(
             screen,
-            self.result[
-                "description"
-            ],
+            description,
             modal.x + 165,
             modal.y + 80,
             modal.width - 195

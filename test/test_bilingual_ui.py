@@ -48,6 +48,21 @@ class BilingualUI(unittest.TestCase):
         self.f.setUp()
         self.ui = self.f.game_ui
 
+    def test_t3_note_keeps_text_above_close_button(self):
+        self.f.game.add_item("t3_note")
+        view = self.f.ui
+        view.open_object("t3_note")
+        for language in ("en", "zh-TW"):
+            with self.subTest(language=language):
+                loc.set_language(language)
+                with patch.object(view, "draw_multiline_text", wraps=view.draw_multiline_text) as draw:
+                    buttons = view.draw(self.screen, (-1, -1))
+                draw.assert_called_once()
+                self.assertEqual(draw.call_args.args[1], self.f.objects["t3_note"]["description"])
+                bottom = view.draw_multiline_text(*draw.call_args.args, **draw.call_args.kwargs)
+                self.assertLessEqual(bottom, buttons["close"].top)
+                self.assertTrue(self.screen.get_rect().contains(buttons["close"]))
+
     def test_templates_and_story_values(self):
         templates = loc.CATALOG_PATH.with_name("en_dynamic.json")
         for key, value in json.loads(templates.read_text(encoding="utf8")).items():

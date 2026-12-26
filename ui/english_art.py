@@ -1,10 +1,12 @@
 """English artwork for the display cache. Never draw on the Chinese originals."""
+import logging
 from functools import lru_cache
 from pathlib import Path
 
 import pygame
 
 from localization import english
+from ui.story_dialogue_box import wrapped_spans
 
 
 ART = Path(__file__).resolve().parents[1] / "assets" / "en"
@@ -147,7 +149,75 @@ def _ending_preview(original):
     return image
 
 
+PAGES = {
+    1: ("January", "Dad spent just an hour with me today. He still had work to do, but I was so happy!", 2),
+    2: ("February", "I drew a picture for Dad! The three of us are in the park. I hope we can all go together next time!", 3),
+    3: ("March", "I asked Dad why he always works late. He patted my head and said, “Almost done.” How long is almost?", 5),
+    4: ("April", "Dad gave me a new picture book! I love it. I stopped after the first page. I want to read the rest with him.", 8),
+    5: ("May", "The nurse says I don't ask when Dad's coming anymore. I don't know why… Maybe I'm used to waiting.", 13),
+}
+
+
+def _panel(image, area, text, size, *, ink="#432818", paper="#ffe6b9", keep_lines=False):
+    w, h = image.get_size()
+    x, y, width, height = area
+    rect = pygame.Rect(round(x*w), round(y*h), round(width*w), round(height*h))
+    pygame.draw.rect(image, paper, rect, border_radius=rect.height // 14)
+    for px in range(round(h*size), 3, -1):
+        font = pygame.font.SysFont("arial", px)
+        rows = wrapped_spans(text, 0, font, rect.width - 8)
+        if keep_lines and len(rows) > text.count("\n") + 1:
+            continue
+        if font.get_linesize()*len(rows) <= rect.height:
+            break
+    top = rect.centery - len(rows)*font.get_linesize() // 2
+    for a, b in rows:
+        label = font.render(text[a:b].strip(), True, ink)
+        image.blit(label, label.get_rect(midtop=(rect.centerx, top)))
+        top += font.get_linesize()
+
+
+def _page(image, month, single):
+    title, body, count = PAGES[month]
+    x, width = ((.215, .61) if single else (.09 if month % 2 else .54, .39))
+    bottom = (.655 if single else .565) if month <= 2 else (.68 if single else .635)
+    _panel(image, (x, .12, width, .13), title, .072)
+    _panel(image, (x, .25, width, bottom-.30), body, .055)
+    # Keep the numeric clue on its own row on the corresponding side of the book.
+    _panel(image, (x, bottom-.05, width, .104), f"Dad's absences: {count}", .059,
+           ink="#8b2417", paper="#ffcfaa")
+
+
+def _fallback(path, original):
+    """Use the EN-02 panels only for pages already revealed by the game."""
+    image = original.copy()
+    if path.parent.name == "日記内容":
+        for month in path.stem.split("-"):
+            if month.isdigit() and int(month) in PAGES:
+                _page(image, int(month), path.stem in SCRAPS)
+    elif path.name in CALENDARS:
+        _panel(image, (.405, .40, .50, .395), CALENDARS[path.name], .061)
+    elif path.name == "letter_inside.png":
+        _panel(image, (.114, .158, .785, .68), LETTER, .061, keep_lines=True)
+    elif path.name == "photo_back.png":
+        _panel(image, (.20, .32, .60, .39), "This isn't your memory.\nIt belongs to Space D.", .06)
+    elif path.parent.name == "序章" and path.name == "20.jpg":
+        _panel(image, (.57, .16, .43, .56), "Visitor Pass\nPatient: Li Nian\nRoom: 307\nValid until: ...",
+               .059, ink="#e2ecee", paper="#273248")
+    else:
+        return original
+    return image
+
+
 def reading_copy(path, original):
+    try:
+        return _reading_copy(path, original)
+    except (OSError, pygame.error) as error:
+        logging.warning("English artwork unavailable for %s: %s", path, error)
+        return _fallback(Path(path), original)
+
+
+def _reading_copy(path, original):
     path = Path(path)
     name = path.name
     folder = path.parent.name

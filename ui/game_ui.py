@@ -187,7 +187,7 @@ class GameUI:
         return processed
 
     def load_asset_without_white_background(self, asset_path, threshold=245):
-        key = ("remove_white_background", asset_path, threshold)
+        key = ("remove_white_background", get_language(), asset_path, threshold)
         if key not in self.image_cache:
             image = self.load_image(asset_path)
             self.image_cache[key] = (
@@ -313,7 +313,7 @@ class GameUI:
 
     def _get_trimmed_image(self, asset_path):
         """載入圖片並裁除周圍透明留白，讓框線貼齊 Rect 邊緣。"""
-        key = ("trimmed", asset_path)
+        key = ("trimmed", get_language(), asset_path)
         if key not in self.image_cache:
             img = self.load_image(asset_path)
             if img is None:
