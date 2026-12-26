@@ -3,6 +3,8 @@ from unittest.mock import Mock
 
 from controllers.developer_controller import DEV_PRESETS, DeveloperController
 from game_states import CHOICE, DIALOGUE, PASSWORD, SPACE
+from managers.map_manager import MapManager
+from player import Player
 from test import test_chapter2_flow as flow
 
 
@@ -37,6 +39,33 @@ class DeveloperModeTests(unittest.TestCase):
         toggle = flow.home_function("toggle_developer_menu", {"developer_controller": self.dev})
         toggle()  # Disabled path returns before touching any game/UI globals.
         self.assertFalse(self.dev.is_open)
+
+    def test_all_public_presets_have_valid_runtime_entries(self):
+        f = self.fixture
+        viewport = f.game_ui.get_space_viewport_surface(f.screen)
+        maps = MapManager(f.layout, f.game_ui, self.game)
+        published = set()
+        for category, presets in DEV_PRESETS.items():
+            for preset, label in presets:
+                with self.subTest(category=category, preset=preset):
+                    self.assertTrue(label.strip())
+                    self.assertNotIn(preset, published)
+                    published.add(preset)
+                    f.ui.close()
+                    self.assertTrue(self.dev.apply_preset(preset, gm=True))
+                    self.assertTrue(self.game.chapter3_trial)
+                    self.assertTrue(self.game.current_scene)
+                    space = self.game.current_space
+                    if space and self.game.game_state == SPACE:
+                        self.assertIn(space, f.layout["spaces"])
+                        player = Player(0, 0)
+                        runtime = maps.build_space_runtime_data(space, viewport)
+                        self.assertTrue(maps.place_player(player, space, viewport))
+                        # 預設出生點使用正式碰撞與地圖
+                        self.assertTrue(player.is_footprint_walkable(
+                            player.rect.center, list(runtime["collision_rects"].values()),
+                            runtime["walkable_polygon"],
+                        ))
 
     def test_navigation_wrap_and_mouse_controls(self):
         self.assertTrue(self.dev.toggle())
@@ -74,7 +103,7 @@ class DeveloperModeTests(unittest.TestCase):
         self.assertEqual(self.game.current_space, "CH2_CORRIDOR")
 
     def test_corridor_t0_and_t7_power_variants(self):
-        self.apply("chapter2_corridor", space="CH2_CORRIDOR", state=DIALOGUE, dialogue="scene_09_entry")
+        self.apply("chapter2_corridor", space="CH2_CORRIDOR", state=SPACE, dialogue="scene_09_entry")
         self.assertEqual(self.game.chapter, 2)
         self.assertTrue(self.game.has_event("t0_unlocked"))
         self.apply("chapter2_t0", space="T0", state=DIALOGUE, dialogue="scene_10_entry")
@@ -98,7 +127,8 @@ class DeveloperModeTests(unittest.TestCase):
         self.assertTrue(self.game.has_event("t3_unlocked"))
         self.assertTrue(self.game.has_event("t3_items_turned_to_ash"))
         self.assertTrue(self.game.has_knowledge("number_0347"))
-        self.assertTrue({"present_fragment", "future_fragment"} <= set(self.game.inventory))
+        self.assertTrue(self.game.has_item("present_fragment"))
+        self.assertFalse(self.game.has_item("future_fragment"))
         self.assertFalse({"rubbing_paper", "pencil", "t7_letter", "t3_knife", "past_fragment", "t3_note"} & set(self.game.inventory))
         self.assertTrue(self.game.has_discovered_item("t7_letter"))
         self.apply("chapter2_t3_capsule_found", space="T3", state=SPACE)
@@ -151,10 +181,13 @@ class DeveloperModeTests(unittest.TestCase):
             "UI_GAME": "game", "last_player_space": "T3",
         }
         apply = flow.home_function("apply_developer_preset", state)
-        self.assertEqual(sum(map(len, DEV_PRESETS.values())), 19)
+        self.assertEqual(len(DEV_PRESETS["Chapter 1"]), 6)
+        self.assertEqual(len(DEV_PRESETS["Chapter 2"]), 19)
+        self.assertEqual(len(DEV_PRESETS["Chapter 3"]), 9)
         apply("chapter1_space_b")
         reset.assert_called_once_with()
         hotbar.reset.assert_called_once_with()
         self.assertEqual(active_slot.active_save_slot, 2)
         self.assertEqual(state["ui_screen"], "game")
         self.assertIsNone(state["last_player_space"])
+        self.assertTrue(state["gm_trial_mode"])

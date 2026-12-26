@@ -78,6 +78,8 @@ class Scene14Tests(unittest.TestCase):
     def test_door_confirmation_runs_four_lines_then_finishes_chapter(self):
         f = self.f
         f.game.complete_event("space_d_unlocked")
+        f.game.solve_puzzle("anchor_age_verification")
+        f.game.scene13_anchor_slots.update({slot: slot + "_fragment" for slot in ("past", "present", "future")})
         self.assertEqual(enter_door(f.game, "door_d", f.objects), {
             "status": "scene_transition", "object_id": "door_d", "target_scene": "scene_14",
         })
@@ -108,7 +110,7 @@ class Scene14Tests(unittest.TestCase):
         self.assertEqual(f.game.chapter, 2)
         self.assertTrue(f.game.has_event("chapter_2_completed"))
         self.assertEqual((f.game.current_scene, f.game.current_space, f.game.game_state),
-                         ("chapter_2_end", None, SUCCESS))
+                         ("scene_15", None, DIALOGUE))
 
     def test_dark_scene_and_success_screen(self):
         f = self.f

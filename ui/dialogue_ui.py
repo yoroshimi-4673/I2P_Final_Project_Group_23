@@ -1,4 +1,5 @@
 import pygame
+from localization import get_language, translate
 
 
 # ============================================================
@@ -20,6 +21,8 @@ class DialogueController:
         self.typing_speed = typing_speed
 
         self.typing_timer = 0.0
+        self.page_start = 0
+        self.page_limit = None
 
         self.finished = True
 
@@ -33,11 +36,15 @@ class DialogueController:
 
         self.dialogue_id = dialogue_id
 
-        self.lines = lines
+        self.language = get_language()
+        self.lines = list(lines)
+        self.source_lines = self.lines
+        self.display_lines = [dict(line, text=translate(line.get("text", ""))) for line in lines]
 
         self.current_index = 0
 
         self.visible_characters = 0
+        self.page_start = 0
 
         self.typing_timer = 0.0
 
@@ -45,28 +52,52 @@ class DialogueController:
             len(lines) == 0
         )
 
+    def refresh_language(self):
+        """Refresh the current dialogue when the settings language changes."""
+        if self.finished or self.language == get_language() or self.get_current_line() is None:
+            return
+        old_length = len(self.display_line()["text"])
+        self.language = get_language()
+        self.display_lines = [dict(line, text=translate(line.get("text", ""))) for line in self.lines]
+        self.restore_position({"visible_characters": self.visible_characters,
+                               "page_start": self.page_start, "display_length": old_length})
+
+    def restore_position(self, saved):
+        """Reflow the current sentence without firing advance/notification events."""
+        line = self.display_line()
+        length = len(line["text"])
+        previous = saved.get("display_length", len(self.get_current_line().get("text", "")))
+        visible = saved["visible_characters"]
+        if previous != length:
+            visible = round(length * visible / max(1, previous))
+        self.visible_characters = max(0, min(length, visible))
+        self.page_start = 0
+        while self.page_limit:
+            end = self.current_page_end(line)
+            if end <= self.page_start or end >= length or end > self.visible_characters:
+                break
+            if end == self.visible_characters and (previous != length or saved.get("page_start") != end):
+                break
+            self.page_start = end
+        if not self.page_limit and previous == length:
+            self.page_start = min(saved.get("page_start", 0), self.visible_characters)
+        self.typing_timer = 0.0
 
     def get_current_line(self):
-        """取得目前對話句子。"""
-
-        if self.finished:
+        """Game logic and terminal history always see the original script."""
+        if self.finished or self.current_index >= len(self.lines):
             return None
+        return self.lines[self.current_index]
 
-        if (
-            self.current_index
-            >= len(self.lines)
-        ):
+    def display_line(self):
+        if self.get_current_line() is None:
             return None
-
-        return self.lines[
-            self.current_index
-        ]
-
+        return self.display_lines[self.current_index]
 
     def is_current_line_complete(self):
         """判斷目前文字是否全部顯示。"""
 
-        line = self.get_current_line()
+        line = self.display_line()
 
         if line is None:
             return True
@@ -85,7 +116,7 @@ class DialogueController:
     def complete_current_line(self):
         """立即顯示目前整句。"""
 
-        line = self.get_current_line()
+        line = self.display_line()
 
         if line is None:
             return
@@ -98,18 +129,31 @@ class DialogueController:
         )
 
 
-    def advance(self):
+    def current_page_end(self, line):
+        if line is self.get_current_line():
+            line = self.display_line()
+        if self.page_limit:
+            return self.page_limit(line, self.dialogue_id, self.page_start)
+        return len(line.get("text", ""))
+
+    def advance(self, *, skip_pages=False):
         """玩家要求繼續對話。"""
 
         if self.finished:
 
             return "finished"
 
-        if not self.is_current_line_complete():
-
-            self.complete_current_line()
-
-            return "line_completed"
+        if not skip_pages or self.dialogue_id == "scene_09_terminal":  # 規則仍需逐句完成閱讀
+            line = self.display_line()
+            end = self.current_page_end(line)
+            if self.visible_characters < end:
+                self.visible_characters = end
+                return "line_completed"
+            if end < len(line.get("text", "")):
+                # 翻頁不推進原始劇情句子的索引
+                self.page_start = end
+                self.typing_timer = 0.0
+                return "next_page"
 
         self.current_index += 1
 
@@ -123,6 +167,7 @@ class DialogueController:
             return "dialogue_finished"
 
         self.visible_characters = 0
+        self.page_start = 0
 
         self.typing_timer = 0.0
 
@@ -135,19 +180,16 @@ class DialogueController:
         if self.finished:
             return
 
-        line = self.get_current_line()
+        line = self.display_line()
 
         if line is None:
             return
 
-        text = line.get(
-            "text",
-            ""
-        )
+        end = self.current_page_end(line)
 
         if (
             self.visible_characters
-            >= len(text)
+            >= end
         ):
             return
 
@@ -165,7 +207,7 @@ class DialogueController:
 
         self.visible_characters = min(
             self.visible_characters,
-            len(text)
+            end
         )
 
         self.typing_timer -= (
@@ -177,7 +219,7 @@ class DialogueController:
     def get_visible_text(self):
         """取得目前應顯示的部分文字。"""
 
-        line = self.get_current_line()
+        line = self.display_line()
 
         if line is None:
             return ""
@@ -249,6 +291,9 @@ class ChoiceController:
                         ""
                     ),
 
+                    "asset": option_data.get("asset"),
+                    **({"enabled": False} if option_data.get("enabled") is False else {}),
+
                     "target_space": option_data.get(
                         "target_space"
                     )
@@ -265,36 +310,36 @@ class ChoiceController:
     def move_up(self):
         """選擇上一個選項。"""
 
-        if not self.options:
+        if self.finished:
             return
 
-        self.selected_index = (
-            self.selected_index - 1
-        ) % len(self.options)
+        self.move_selection(-1)
 
 
     def move_down(self):
         """選擇下一個選項。"""
 
-        if not self.options:
+        if self.finished:
             return
 
-        self.selected_index = (
-            self.selected_index + 1
-        ) % len(self.options)
+        self.move_selection(1)
+
+    def move_selection(self, direction):
+        # 方向鍵略過停用項並保留循環操作
+        for distance in range(1, len(self.options) + 1):
+            index = (self.selected_index + direction * distance) % len(self.options)
+            if self.options[index].get("enabled", True):
+                self.selected_index = index
+                return
 
 
     def select_current(self):
         """選擇目前反白項目。"""
 
-        if not self.options:
+        if self.finished or not self.options:
             return None
 
-        self.finished = True
-
-        return self.options[
-            self.selected_index
-        ]
+        return self.select_by_id(self.options[self.selected_index]["id"])
 
 
     def select_by_id(
@@ -303,6 +348,8 @@ class ChoiceController:
     ):
         """使用A/B/C等ID直接選擇。"""
 
+        if self.finished:
+            return None
         option_id = option_id.upper()
 
         for (
@@ -314,7 +361,7 @@ class ChoiceController:
 
             if (
                 option["id"].upper()
-                == option_id
+                == option_id and option.get("enabled", True)
             ):
 
                 self.selected_index = index
@@ -337,53 +384,10 @@ def wrap_text(
 ):
     """依照像素寬度自動換行。"""
 
-    lines = []
+    from ui.story_dialogue_box import wrapped_spans
 
-    current_line = ""
-
-    for character in text:
-
-        if character == "\n":
-
-            lines.append(
-                current_line
-            )
-
-            current_line = ""
-
-            continue
-
-        test_line = (
-            current_line
-            + character
-        )
-
-        width = font.size(
-            test_line
-        )[0]
-
-        if (
-            width > max_width
-            and current_line
-        ):
-
-            lines.append(
-                current_line
-            )
-
-            current_line = character
-
-        else:
-
-            current_line = test_line
-
-    if current_line:
-
-        lines.append(
-            current_line
-        )
-
-    return lines
+    text = translate(text)
+    return [text[left:right].rstrip("\n ") for left, right in wrapped_spans(text, 0, font, max(1, max_width))]
 
 
 # ============================================================
@@ -394,11 +398,20 @@ def draw_dialogue_box(
     screen,
     dialogue_controller,
     font_name,
-    font_text
+    font_text,
+    *,
+    area=None,
+    renderer=None,
+    mouse_pos=(-1, -1),
 ):
     """繪製通用Dialogue Box。"""
 
-    width, height = screen.get_size()
+    if renderer is not None:
+        return renderer.draw(screen, dialogue_controller, area, mouse_pos)
+
+    area = screen.get_rect() if area is None else area
+    width = area.width
+    height = screen.get_height()
 
     box_width = int(
         width * 0.88
@@ -409,11 +422,11 @@ def draw_dialogue_box(
     )
 
     box_x = (
-        width - box_width
-    ) // 2
+        area.x + (width - box_width) // 2
+    )
 
     box_y = (
-        height
+        area.bottom
         - box_height
         - 25
     )
@@ -568,9 +581,17 @@ def draw_choice_panel(
     controller,
     font_title,
     font_text,
-    mouse_pos
+    mouse_pos,
+    *,
+    dialogue_box=None,
+    area=None,
+    pressed=False,
 ):
     """繪製Choice Panel並回傳按鈕Rect。"""
+
+    if dialogue_box is not None:
+        from ui.choice_renderer import draw_story_choices
+        return draw_story_choices(screen, controller, dialogue_box, mouse_pos, area=area, pressed=pressed)
 
     width, height = screen.get_size()
 

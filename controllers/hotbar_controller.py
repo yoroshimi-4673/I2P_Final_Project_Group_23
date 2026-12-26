@@ -17,38 +17,27 @@ class HotbarController:
             interaction_controller
         )
 
-        # 記錄目前選中的Hotbar格子
-        self.selected_slot = 0
+        self.reset()
 
-        # 記錄目前選中的物品
-        self.selected_item = None
-
-        # 記錄Hotbar目前翻頁位置
-        self.offset = 0
-
+    def sync_inventory(self):
+        """依背包變動校正可見範圍與選取。"""
+        inventory = tuple(self.game.inventory)
+        if inventory != self._inventory and self.selected_item in inventory:
+            index = len(inventory) - 1 - inventory.index(self.selected_item)
+            capacity = len(self.game_ui.get_visible_inventory(self.game, 0))
+            self.offset = max(index - capacity + 1, min(self.offset, index))
+        self._inventory = inventory
+        self.offset = max(0, min(self.offset, self.game_ui.get_hotbar_max_offset(self.game)))
+        visible = self.game_ui.get_visible_inventory(self.game, self.offset)
+        if self.selected_item in visible:
+            self.selected_slot = visible.index(self.selected_item)
+        self.selected_slot = max(0, min(self.selected_slot, len(visible) - 1))
+        self.selected_item = visible[self.selected_slot] if visible else None
+        return visible
 
     def get_selected_item(self):
-        """取得目前Hotbar真正選中的item_id。"""
-
-        visible_items = (
-            self.game_ui.get_visible_inventory(
-                self.game,
-                self.offset
-            )
-        )
-
-        if (
-            self.selected_slot < 0
-            or self.selected_slot
-            >= len(visible_items)
-        ):
-
-            return None
-
-        return visible_items[
-            self.selected_slot
-        ]
-
+        self.sync_inventory()
+        return self.selected_item
 
     def open_item(self, item_id):
         """從Hotbar開啟物品詳細內容。"""
@@ -80,141 +69,57 @@ class HotbarController:
         self.interaction_ui.open_object(
             item_id
         )
-    def handle_wheel(
-            self,
-            event
-    ):
-        visible_items = (
-            self.game_ui.get_visible_inventory(
-                self.game,
-                self.offset
-            )
-        )
 
-        if not visible_items:
+    def handle_wheel(self, event):
+        self._move_selection(-event.y)
+
+    def _move_selection(self, delta):
+        visible = self.sync_inventory()
+        if not visible:
             return
+        index = max(0, min(self.offset + self.selected_slot + delta, len(self.game.inventory) - 1))
+        # 選取超出視窗時同步捲動背包
+        self.offset = max(index - len(visible) + 1, min(self.offset, index))
+        self._select(index - self.offset, self.game_ui.get_visible_inventory(self.game, self.offset))
 
-        if event.y > 0:
-
-            self.selected_slot = max(
-                0,
-                self.selected_slot - 1
-            )
-
-        elif event.y < 0:
-
-            self.selected_slot = min(
-                len(
-                    visible_items
-                ) - 1,
-                self.selected_slot + 1
-            )
-
-    def select_slot(
-        self,
-        index,
-        visible_items
-    ):
-        """選擇指定Hotbar格子並開啟物品。"""
-
-        if index >= len(visible_items):
+    def _select(self, index, visible):
+        if not 0 <= index < len(visible):
             return False
+        self.selected_slot, self.selected_item = index, visible[index]
+        return True
 
-        self.selected_slot = index
-
-        self.selected_item = (
-            visible_items[index]
-        )
-
-        self.open_item(
-            self.selected_item
-        )
-
+    def select_slot(self, index):
+        if not self._select(index, self.sync_inventory()):
+            return False
+        self.open_item(self.selected_item)
         return True
 
     def move_page_left(self):
-        """Hotbar向左翻動一格。"""
-
         return self._move_page(-1)
 
     def move_page_right(self):
-        """Hotbar向右翻動一格。"""
-
         return self._move_page(1)
 
     def _move_page(self, delta):
+        self.sync_inventory()
         limit = self.game_ui.get_hotbar_max_offset(self.game)
-        current = max(0, min(self.offset, limit))
-        self.offset = max(0, min(current + delta, limit))
-        if self.offset == current:
+        offset = max(0, min(self.offset + delta, limit))
+        if offset == self.offset:
             return False
-        self.selected_slot = 0
-        self.selected_item = None
-        return True
+        self.offset = offset
+        visible = self.game_ui.get_visible_inventory(self.game, offset)
+        return self._select(self.selected_slot, visible)
 
-    def handle_key(
-        self,
-        event
-    ):
-        """處理Hotbar鍵盤操作。"""
+    def handle_key(self, event):
+        if event.key in (pygame.K_LEFT, pygame.K_RIGHT):
+            self._move_selection(-1 if event.key == pygame.K_LEFT else 1)
+        elif pygame.K_1 <= event.key <= pygame.K_5:
+            self._select(event.key - pygame.K_1, self.sync_inventory())
+        elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            self.open_item(self.get_selected_item())
 
-        visible_items = (
-            self.game_ui.get_visible_inventory(
-                self.game,
-                self.offset
-            )
-        )
-
-        if event.key == pygame.K_LEFT:
-
-            self.selected_slot = max(
-                0,
-                self.selected_slot - 1
-            )
-
-        elif event.key == pygame.K_RIGHT:
-
-            if visible_items:
-
-                self.selected_slot = min(
-                    len(visible_items) - 1,
-                    self.selected_slot + 1
-                )
-
-        elif (
-            pygame.K_1
-            <= event.key
-            <= pygame.K_5
-        ):
-
-            index = (
-                event.key
-                - pygame.K_1
-            )
-
-            if index < len(
-                visible_items
-            ):
-
-                self.selected_slot = index
-
-                self.selected_item = (
-                    visible_items[index]
-                )
-
-        elif event.key == pygame.K_RETURN:
-
-            self.selected_item = (
-                self.get_selected_item()
-            )
-
-            self.open_item(
-                self.selected_item
-            )
-            
     def reset(self):
-        """重設Hotbar操作狀態。"""
-
         self.selected_slot = 0
         self.selected_item = None
         self.offset = 0
+        self._inventory = ()

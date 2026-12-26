@@ -1,4 +1,5 @@
 from math import ceil
+from pathlib import Path
 
 import pygame
 
@@ -31,7 +32,9 @@ class Player:
         )
 
         # 儲存玩家每秒移動的像素距離
-        self.speed = speed
+        self.base_speed = self.speed = speed
+        self._precise_size = pygame.Vector2(self.rect.size)
+        self._resize_correction = None
 
         # 記錄一般滑鼠點擊的移動目標
         self.mouse_target = None
@@ -52,6 +55,56 @@ class Player:
             self.animations = self._load_sprite_sheet(sprite_path)
 
         self.visual_scale = visual_scale #角色大小放大倍率
+
+        self.normal_animations = self.animations
+        self.pixel_animations = None
+        self.pixel_style = False
+
+    def set_pixel_style(self, enabled):
+        # 樣式由所在房間決定，讀檔時不另存動畫狀態。
+        if enabled == self.pixel_style:
+            return
+        if enabled and self.pixel_animations is None:
+            root = Path(__file__).resolve().parent / "assets/素材庫/彩蛋素材庫/01_第一顆彩蛋/像素走路幀"
+            self.pixel_animations = [
+                [pygame.image.load(f"{root}/黎琛_向{direction}_{i}.png") for i in range(1, 5)]
+                for direction in "下右上左"
+            ]
+        self.pixel_style = enabled
+        self.animations = self.pixel_animations if enabled else self.normal_animations
+        self.animation_interval = .11 if enabled else .15
+        self.update_animation(0, pygame.Vector2())
+
+    def set_geometry_size(self, size):
+        """套用出生或存檔的角色尺寸。"""
+        self.rect.size = size
+        self._precise_size.update(size)
+        self._resize_correction = None
+
+    def resize_for_surface(self, old_size, new_size):
+        if old_size == new_size:
+            return
+        ratios = pygame.Vector2(new_size[0] / old_size[0], new_size[1] / old_size[1])
+        # 保留浮點中心及尺寸避免來回縮放漂移
+        position = self.position
+        if self._resize_correction is not None:
+            corrected, original = self._resize_correction
+            if position == corrected:
+                position = original
+            self._resize_correction = None
+        offset = pygame.Vector2(self.rect.width // 2, self.rect.height // 2)
+        center = (position + offset).elementwise() * ratios
+        self._precise_size = self._precise_size.elementwise() * ratios
+        self.rect.size = tuple(max(1, round(value)) for value in self._precise_size)
+        self.position.update(center - (self.rect.width // 2, self.rect.height // 2))
+        self.rect.topleft = tuple(round(value) for value in self.position)
+
+    def correct_resized_center(self, center):
+        # 無移動再縮放時沿用原本的相對中心
+        original = self.position.copy()
+        self.rect.center = center
+        self.position.update(self.rect.topleft)
+        self._resize_correction = self.position.copy(), original
 
     def _load_sprite_sheet(self, filename, cols=4, rows=4):
         """保留原始透明影格，缺圖時使用矩形備援。"""
@@ -90,6 +143,10 @@ class Player:
         if not self.is_moving:
             self.frame_index = 0
             self.animation_timer = 0.0
+            return
+        if self.pixel_style:
+            steps, self.animation_timer = divmod(self.animation_timer + dt, self.animation_interval)
+            self.frame_index = (self.frame_index + int(steps)) % 4
             return
         if self.frame_index not in (1, 3):
             self.frame_index = 1
@@ -319,9 +376,11 @@ class Player:
         width = max(1, round(self.rect.width * 0.50))  # 只取角色底部中央一半寬度
         height = max(1, round(self.rect.height * 0.15))  # 使用角色底部百分之十五高度
         sprite_bottom = round(sprite_center[1]) + self.rect.height - self.rect.height // 2
+        # 腳部碰撞框上移 5px，極小尺寸仍保持在角色矩形內。
+        foot_offset = min(5, self.rect.height - height)
         return pygame.Rect(
             round(sprite_center[0]) - width // 2,
-            sprite_bottom - height,
+            sprite_bottom - height - foot_offset,
             width,
             height,
         )
@@ -472,13 +531,28 @@ class Player:
 
     def is_footprint_walkable(self, sprite_center, obstacles, polygon):
         collision_rect = self.get_collision_rect_at(sprite_center)
-        return collision_rect.collidelist(obstacles) == -1 and self.are_feet_inside_polygon(
+        return not any(obstacle.colliderect(collision_rect) for obstacle in obstacles) and self.are_feet_inside_polygon(
             sprite_center, polygon
         )
 
     # ========================================================
     # Movement
     # ========================================================
+
+    def limit_polygon_movement(self, delta, axis, obstacles):
+        polygons = [obstacle for obstacle in obstacles if not isinstance(obstacle, pygame.Rect)]
+        if not polygons:
+            return delta
+        rect = self.get_collision_rect()
+        current = self.position[axis]
+        pixels = round(current + delta) - round(current)
+        direction = 1 if pixels >= 0 else -1
+        # 逐像素掃描腳底以防穿過斜邊
+        for step in range(direction, pixels + direction, direction):
+            shift = (step, 0) if axis == 0 else (0, step)
+            if any(obstacle.colliderect(rect.move(shift)) for obstacle in polygons):
+                return round(current) + step - direction - current
+        return delta
 
     def move_x(
         self,
@@ -493,7 +567,7 @@ class Player:
         )
 
         # 先嘗試水平移動到新位置
-        self.position.x += move_x
+        self.position.x += self.limit_polygon_movement(move_x, 0, obstacles)
 
         self.rect.x = round(
             self.position.x
@@ -503,7 +577,7 @@ class Player:
         for obstacle in obstacles:
 
             collision_rect = self.get_collision_rect()  # 用修正後的位置重新計算碰撞盒
-            if collision_rect.colliderect(obstacle):
+            if isinstance(obstacle, pygame.Rect) and collision_rect.colliderect(obstacle):
                 if move_x > 0:
                     self.rect.x -= collision_rect.right - obstacle.left  # 依腳部重疊量向左推回角色
                 elif move_x < 0:
@@ -536,7 +610,7 @@ class Player:
         )
 
         # 先嘗試垂直移動到新位置
-        self.position.y += move_y
+        self.position.y += self.limit_polygon_movement(move_y, 1, obstacles)
 
         self.rect.y = round(
             self.position.y
@@ -546,7 +620,7 @@ class Player:
         for obstacle in obstacles:
 
             collision_rect = self.get_collision_rect()  # 用修正後的位置重新計算碰撞盒
-            if collision_rect.colliderect(obstacle):
+            if isinstance(obstacle, pygame.Rect) and collision_rect.colliderect(obstacle):
                 if move_y > 0:
                     self.rect.y -= collision_rect.bottom - obstacle.top  # 依腳部重疊量向上推回角色
                 elif move_y < 0:
@@ -726,7 +800,7 @@ class Player:
             self.rect.height / frame.get_height()
         )
 
-        scale = base_scale * self.visual_scale
+        scale = base_scale if self.pixel_style else base_scale * self.visual_scale
 
         size = (max(1, round(frame.get_width() * scale)),
                 max(1, round(frame.get_height() * scale)))

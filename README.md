@@ -362,6 +362,8 @@ python -m pip install pygame-ce
 
 # 開發資訊
 
+章節劇情位於 story/，機關位於 mechanisms/，共用幾何位於 geometry/。核心管理模組仍位於 managers/。完整結構與依賴見 [架構文件](docs/ARCHITECTURE.md)。
+
 本遊戲使用：
 
 - Python

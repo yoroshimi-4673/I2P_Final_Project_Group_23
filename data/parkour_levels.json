@@ -1,0 +1,117 @@
+{
+    "physics": {
+        "width": 960,
+        "height": 400,
+        "ground": 306,
+        "spawn_x": 108,
+        "min_x": 40,
+        "right_margin": 12,
+        "camera_lead": 230,
+        "speed": 285,
+        "slide_speed": 290,
+        "gravity": 1550,
+        "jump": 580,
+        "body_width": 22,
+        "body_height": 47,
+        "slide_height": 22,
+        "floor_depth": 16,
+        "fall_margin": 35,
+        "step": 0.008333333333333333,
+        "max_dt": 0.1
+    },
+    "sections": [
+        {
+            "name": "生日窗台",
+            "length": 1290,
+            "goal": 1190,
+            "hint": "沿著窗光前進，跳過兩個缺口。",
+            "platforms": [
+                [
+                    0,
+                    477
+                ],
+                [
+                    605,
+                    988
+                ],
+                [
+                    1115,
+                    1290
+                ]
+            ],
+            "lift": {
+                "interval": 0.65,
+                "warning": 0.35,
+                "travel": 32
+            }
+        },
+        {
+            "name": "三〇七病房",
+            "length": 1360,
+            "goal": 1230,
+            "hint": "避開護理推車，再按 S/↓ 滑過鐵捲簾前往 307 病房。",
+            "platforms": [
+                [
+                    0,
+                    1360
+                ]
+            ],
+            "shutter": [
+                635,
+                132,
+                195,
+                142
+            ],
+            "cart": {
+                "period": 6.2,
+                "start": 2.55,
+                "end": 5.45,
+                "x": 525,
+                "travel": 335,
+                "width": 78,
+                "top": 266,
+                "bottom": 306,
+                "warnings": [
+                    [
+                        0.0,
+                        1.1
+                    ],
+                    [
+                        1.45,
+                        1.85
+                    ]
+                ],
+                "shadow": [
+                    1.1,
+                    2.55
+                ]
+            }
+        },
+        {
+            "name": "空白的一頁",
+            "length": 1240,
+            "goal": 1120,
+            "hint": "等第六頁完全攤平，走過紙頁並跳向右側門檻。",
+            "platforms": [
+                [
+                    0,
+                    375
+                ],
+                [
+                    855,
+                    1240
+                ]
+            ],
+            "paper": {
+                "start": 375,
+                "end": 748,
+                "period": 7.2,
+                "opening": 1.5,
+                "opened": 2.25,
+                "closing": 5.3,
+                "preview_duration": 2.6,
+                "preview_attempt": 3
+            }
+        }
+    ]
+}

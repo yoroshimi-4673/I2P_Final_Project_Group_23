@@ -19,9 +19,9 @@ class PlayerCollisionTests(unittest.TestCase):
 
     def test_collision_body_tracks_sprite_size_and_position(self):
         rect = self.player.get_collision_rect()
-        self.assertEqual(rect, pygame.Rect(120, 185, 40, 15))
+        self.assertEqual(rect, pygame.Rect(120, 180, 40, 15))
         self.player.rect.update(30, 40, 100, 60)
-        self.assertEqual(self.player.get_collision_rect(), pygame.Rect(55, 91, 50, 9))
+        self.assertEqual(self.player.get_collision_rect(), pygame.Rect(55, 86, 50, 9))
 
     def test_furniture_can_overlap_upper_body(self):
         obstacle = pygame.Rect(145, 95, 35, 50)
@@ -34,8 +34,8 @@ class PlayerCollisionTests(unittest.TestCase):
         cases = (
             ("x", 10, (165, 180, 20, 30), "right", "left", 105),
             ("x", -10, (95, 180, 20, 30), "left", "right", 95),
-            ("y", 10, (115, 205, 50, 20), "bottom", "top", 105),
-            ("y", -10, (115, 170, 50, 10), "top", "bottom", 95),
+            ("y", 10, (115, 200, 50, 20), "bottom", "top", 105),
+            ("y", -10, (115, 165, 50, 10), "top", "bottom", 95),
         )
         for axis, movement, bounds, body_edge, obstacle_edge, expected in cases:
             with self.subTest(direction=body_edge):
@@ -50,7 +50,7 @@ class PlayerCollisionTests(unittest.TestCase):
                 self.assertEqual(getattr(player.rect, axis), expected)
 
     def test_polygon_samples_body_bottom_and_blocks_feet_crossing(self):
-        self.assertEqual(self.player.get_feet_points(), [(120, 199), (140, 199), (159, 199)])
+        self.assertEqual(self.player.get_feet_points(), [(120, 194), (140, 194), (159, 194)])
         polygon = [(120, 190), (164, 190), (164, 200), (120, 200)]
         self.assertTrue(self.player.is_inside_walkable_polygon(polygon))
         self.player.move_x(5, [], polygon)

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>使花盛開 ｜ 數到100 • 第二章</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd89c;--cream:#fff1cf;--muted:#b0b0bb;--line:#57443d;--btn:url('05_互動介面/共用底板/按鈕_空白.png')}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 16% -20%,#3e3035 0,transparent 53%),#12131e;color:var(--cream);font:16px/1.6 'Microsoft JhengHei',sans-serif}
+main{max-width:1380px;margin:0 auto;padding:clamp(20px,4vw,56px)}header,.row,nav,.titleline{display:flex;align-items:center;gap:12px}header,nav,.titleline{justify-content:space-between}h1,h2,p{margin:0}h1,h2,blockquote{font-family:'Noto Serif TC',serif}
+header{border-bottom:1px solid var(--line);margin-bottom:24px;padding-bottom:21px}h1{font-size:clamp(32px,3.8vw,51px);letter-spacing:.13em;color:var(--gold);line-height:1.25;margin-top:7px}header small,aside small{letter-spacing:.17em;color:#bbad9b;font-size:13px}blockquote{margin:0;color:#e6cfb4;font-size:18px;letter-spacing:.05em}
+.grid{display:grid;grid-template-columns:minmax(0,2.28fr) minmax(288px,1fr);gap:29px}
+button{font:inherit;cursor:pointer;background:transparent;color:#ece3d7;border:0;padding:0;transition:color .12s,filter .15s}button:focus-visible, a:focus-visible{outline:2px solid #ffd89c;outline-offset:4px}
+button:hover{color:var(--gold);filter:brightness(1.26)}a{color:#e1bd88;text-decoration:none;border-bottom:1px dotted #967351}
+nav{margin-bottom:12px;gap:8px}nav button{border-bottom:2px solid #ffffff19;font-size:17px;flex:1;letter-spacing:.03em;color:#b9b6bc;padding:9px}nav button[aria-pressed=true]{color:var(--gold);border-color:#d8a35c;background:linear-gradient(#c4711600,#e0a56614)}
+.stage{position:relative;isolation:isolate;aspect-ratio:1.5;border:1px solid #574341;box-shadow:0 9px 32px #0004;background:#28253a}
+.layer,.tile{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:block}
+.tile{pointer-events:auto}.tile img{display:block;width:100%;height:100%}.tile:hover{filter:drop-shadow(0 0 6px #ffe8a4)}
+#curtain{left:34%;top:6.6%;width:30%;height:19%}
+#date{left:21.5%;top:14.333%;width:7.875%;height:14.1667%}
+#pot{left:50%;top:9.3333%;width:7%;height:17.83333%}#can{left:64%;top:45.6667%;width:7%;height:9%} [hidden]{display:none!important}
+#gem{left:50%;top:9.3333%;width:7%;height:17.83333%;animation:shine 2s ease-in-out infinite alternate}
+@keyframes shine{to{filter:drop-shadow(0px 0px 4px #ffe9ff) brightness(1.26)}}@media(prefers-reduced-motion:reduce){#gem{animation:none}}
+.caption{display:flex;justify-content:space-between;color:#aaa6ae;font-size:13px;padding-top:12px;gap:12px}
+aside{border-left:1px solid var(--line);padding-left:26px;min-width:0}aside h2{font-weight:600;font-size:25px;letter-spacing:.04em;color:var(--gold);margin-top:4px}.titleline{margin:6px 0 0}
+.arrow{width:31px;height:36px;font:26px/1 Georgia;color:var(--gold)}
+.state{min-height:122px;display:grid;grid-template-columns:88px auto;align-items:center;gap:8px;padding:12px 0}
+.state img{height:114px;width:80px;object-fit:contain;object-position:bottom}#desc{color:#d8cfc3;font-size:15px}
+.items{border-top:1px solid var(--line);padding:14px 0;gap:9px;display:grid;grid-template-columns:repeat(3,1fr)}
+.items button{font-size:14px}.items img{display:block;margin:0 auto 5px;max-width:80%;width:64px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.actions button{background:var(--btn) center/100% 100% no-repeat;min-height:47px;line-height:1.3;color:#e2f8f3;padding:12px 8px;font-weight:600;font-size:15px}
+.sequence{margin-top:20px;border-top:1px solid var(--line);padding-top:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sequence button{font-size:14px;letter-spacing:.03em;padding:2px 10px;border:1px solid #5d5049;border-radius:3px}.sequence button[aria-pressed=true]{background:#ffd89c;color:#342419;border-color:#ffd89c}
+footer{margin-top:30px;border-top:1px solid var(--line);padding-top:16px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:14px;color:#aaa6ae}
+dialog{background:transparent;border:0;padding:0;margin:auto;overflow:visible;max-width:94vw;color:var(--cream);max-height:94vh}
+dialog::backdrop{background:#080911ca;backdrop-filter:blur(4px)}
+dialog img{display:block;max-width:91vw;max-height:78vh;object-fit:contain;cursor:pointer}dialog form{text-align:center;margin-top:15px}
+dialog button{background:var(--btn) center/100% 100% no-repeat;padding:11px 35px;min-width:164px;font-size:15px}
+@media(max-width:920px){.grid{grid-template-columns:1fr}aside{padding:0;border:0}blockquote{display:none}.caption{flex-wrap:wrap}.state{min-height:96px}.state img{height:88px}nav button{font-size:15px;padding:6px 0}}
+</style>
+<main>
+<header><div><small>數到100　／　第二章　307 病房</small><h1>使花盛開</h1></div><blockquote>「等它開花的時候，爸爸應該也回來了吧？」</blockquote></header>
+<div class="grid">
+<section>
+<nav aria-label="切換時間"><button>T-3　過去</button><button>T+0　現在</button><button>T+7　未來</button></nav>
+<div class="stage">
+<img class="layer" id="bg" alt="307 病房"><img class="layer" id="deco" alt="">
+<button class="tile" id="curtain" aria-label="開關窗簾" title="開關窗簾"></button>
+<button class="tile" id="date" title="翻看日曆"><img alt="照顧筆記"></button>
+<button class="tile" id="pot" title="調查盆栽"><img alt="窗台上的花盆"></button>
+<img class="layer" id="gem" hidden alt="花心的未來碎片" src="02_窗台盆栽/07_未來碎片_疊層.png">
+<button class="tile" id="can" title="查看澆水壺"><img alt="澆水壺" src="04_道具/T-3_澆水壺_場景拾取.png"></button>
+</div>
+<div class="caption"><span>點選窗簾、日曆、花盆或澆水壺查看素材。</span><span>←　→　切換分鏡</span></div>
+</section>
+<aside>
+<small id="index"></small>
+<div class="titleline"><h2 id="title" aria-live="polite"></h2><div class="row"><button id="prev" class="arrow" aria-label="上一張">‹</button><button id="next" class="arrow" aria-label="下一張">›</button></div></div>
+<div class="state"><img id="detail" alt=""><p id="desc"></p></div>
+<div class="items">
+<button><img src="04_道具/取得通知/種子袋.png" alt="">種子袋</button>
+<button><img src="04_道具/取得通知/澆水壺.png" alt="">澆水壺</button>
+<button><img src="04_道具/取得通知/未來碎片.png" alt="">未來碎片</button>
+</div>
+<div class="actions"><button id="switch"></button><button id="calendar">照顧筆記</button><button id="inspect">調查花盆</button><button id="menu">互動選單</button></div>
+<div class="sequence" aria-label="場景分鏡"></div>
+</aside>
+</div>
+<footer><span>素材試放　／　各分鏡可獨立切換，不讀寫遊戲存檔。</span><div class="row"><a href="00_素材總覽.jpg">素材總覽</a><a href="07_接入資料/素材索引.csv">檔案索引</a></div></footer>
+</main>
+<dialog id="dlg"><img alt="放大預覽" id="zoom"><form method="dialog"><button>關閉預覽</button></form></dialog>
+<script>
+const q=id=>document.getElementById(id),sel=s=>Array.from(document.querySelectorAll(s))
+const chapters=['T-3','T+0','T+7']
+const phases=['01_空盆','02_已播種','03_健康花苞','04_枯萎花苞','08_已領取_發光花朵','08_已領取_發光花朵']
+const shots=[
+ [0,0,0,'空盆','窗台上的空盆','時間膠囊打開後，種子袋和澆水壺都能在過去取得。'],
+ [0,1,1,'播種','種子埋進土裡','拉開窗簾，讓種子曬到太陽，再澆一次水。'],
+ [1,1,2,'花苞','第一個花苞','過去的陽光和水讓花苞長了出來。日曆裡夾著一張筆記。'],
+ [1,0,2,'照顧','拉上窗簾','遮住陽光，再澆一次水。接下來，去未來看看吧。'],
+ [2,1,3,'枯萎','垂下的花苞','如果沒有在現在拉上窗簾並澆水，花苞就會枯萎。'],
+ [2,0,5,'盛開','花心的光','花開了，在花蕊正中心可以看到未來碎片閃閃發光的模樣。'],
+ [2,0,4,'領取後','留下的花朵','花已經盛開了，不需要再澆水了。']
+]
+const info=['04_空盆','05_已播種','06_健康花苞','07_枯萎花苞','02_盛開後再調查','01_發現未來碎片']
+const op=['03_空盆操作','04_已播種操作','05_照顧花苞']
+const times=sel('nav button'),cards=sel('.items button'),pop=q('dlg')
+let cur=0,opened=0
+function zoom(url,w,after){
+ let img=q('zoom');img.src=url+'.png';img.style.width=w+'px';img.onclick=()=>{if(after)after();else pop.close()}
+ if(!pop.open)pop.showModal()
+}
+function pickup(i){zoom('05_互動介面/取得通知/'+['種子袋','澆水壺','未來碎片'][i],560)}
+function inspect(){let k=shots[cur][2];zoom('05_互動介面/調查提示/'+info[k],632,k===5?()=>{select(6);pickup(2)}:null)}
+function menu(){let k=shots[cur][2];if(k<3)zoom('05_互動介面/互動選單/'+op[k],630);else if(k===3)zoom('05_互動介面/調查提示/03_重新種植確認',620);else inspect()}
+function note(){zoom('03_日曆與照顧筆記/含字筆記/'+chapters[shots[cur][0]]+'_照顧筆記',854)}
+function toggle(){opened=1-opened;shades()}
+function shades(){
+ q('bg').src='01_病房與窗簾/完整背景/'+chapters[shots[cur][0]]+'_'+(opened?'拉開':'閉合')+'.png'
+ q('switch').textContent=opened?'拉上窗簾':'拉開窗簾'
+}
+function select(index){
+ cur=(index+shots.length)%shots.length
+ const [r,s,k,n,title,desc]=shots[cur],tag=chapters[r];opened=s
+ q('title').textContent=title;q('desc').textContent=desc
+ q('index').textContent='0'+(cur+1)+'  /  07　'+tag
+ times.forEach((v,i)=>v.setAttribute('aria-pressed',i===r))
+ sel('.sequence button').forEach((v,i)=>v.setAttribute('aria-pressed',i===cur))
+ shades();q('deco').src='06_場景試放/預覽圖層/'+tag+'_家具.png'
+ q('date').firstChild.src='03_日曆與照顧筆記/牆面日曆/'+tag+'.png'
+ q('pot').firstChild.src='02_窗台盆栽/'+phases[k]+'.png'
+ q('pot').style.clipPath='inset('+[50,45,11,24,3,3][k]+'% 3% 2% 3%)';q('gem').hidden=k!==5;q('can').hidden=cur!==0
+ q('detail').src=k===5?'02_窗台盆栽/09_可領取_發光花朵含碎片.png':q('pot').firstChild.src
+ q('menu').textContent=k<3?'互動選單':k===3?'重置提示':k===5?'查看碎片':'再次調查'
+}
+shots.forEach((s,i)=>{let b=document.createElement('button');b.textContent=s[3];b.onclick=()=>select(i);sel('.sequence')[0].append(b)})
+cards.forEach((b,i)=>b.onclick=()=>pickup(i))
+times.forEach((b,i)=>b.onclick=()=>select([0,2,5][i]))
+q('can').onclick=()=>pickup(1);q('date').onclick=q('calendar').onclick=note
+q('pot').onclick=q('inspect').onclick=inspect;q('menu').onclick=menu
+q('switch').onclick=q('curtain').onclick=toggle
+q('prev').onclick=()=>select(cur-1);q('next').onclick=()=>select(cur+1)
+document.addEventListener('keydown',e=>{if(!pop.open){if(e.key==='ArrowLeft')select(cur-1);if(e.key==='ArrowRight')select(cur+1)}})
+pop.addEventListener('click',e=>{if(e.target===pop)pop.close()})
+select(0)
+</script>
+</html>

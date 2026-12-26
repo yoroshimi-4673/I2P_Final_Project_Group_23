@@ -14,6 +14,7 @@ import test_chapter2_flow as flow
 from game_states import SPACE
 from managers.game_manager import GameManager
 from managers.map_manager import MapManager
+from managers.pathfinding_manager import PathfindingManager
 from managers.interaction_target_manager import InteractionTargetManager
 from player import Player
 import managers.save_manager as save_manager
@@ -54,12 +55,20 @@ class T3RoomTests(unittest.TestCase):
             self.f.click("t3_knife")
             self.assertEqual(self.f.ui.mode, "item_notification")
             self.f.click("ok")
+        seen = self.f.game.has_event("scene_12_wrong_search_seen")
+        count = self.f.dialogue.start.call_count
         self.f.click("back" if object_id == "t3_wardrobe" else "close")
-        self.finish_reaction()
+        if seen:
+            self.assertEqual(self.f.dialogue.start.call_count, count)
+            self.assertEqual(self.f.game.game_state, SPACE)
+            self.assertFalse(self.f.ui.is_open())
+        else:
+            self.finish_reaction()
 
     def test_bed_and_wardrobe_open_ui_before_reaction(self):
         for object_id, mode in (("t3_bed", "container"), ("t3_wardrobe", "inspectable")):
             with self.subTest(object_id=object_id):
+                self.setUp()  # Each object must trigger the first reaction on its own.
                 before = self.f.dialogue.start.call_count
                 self.f.open(object_id)
                 self.assertEqual(self.f.ui.mode, mode)
@@ -106,8 +115,11 @@ class T3RoomTests(unittest.TestCase):
         self.assertEqual(self.f.ui.mode, "container")
         self.assertEqual(self.f.ui.result["contents"], [])
         self.assertEqual(g.game_state, SPACE)
+        count = self.f.dialogue.start.call_count
         self.f.click("close")
-        self.finish_reaction()
+        self.assertEqual(self.f.dialogue.start.call_count, count)
+        self.assertEqual(g.game_state, SPACE)
+        self.assertFalse(self.f.ui.is_open())
         self.assertEqual(g.inventory.count("t3_knife"), 1)
         g.remove_item("t3_knife")
         self.f.open("t3_desk")
@@ -189,11 +201,11 @@ class T3RoomTests(unittest.TestCase):
         room = self.f.layout["spaces"]["T3"]
         manager = MapManager(copy.deepcopy(self.f.layout), gui, self.f.game)
         furniture_bodies = {
-            "desk_body": (138, 237, 109, 69),
-            "safe_body": (300, 209, 69, 50),
-            "bed_body": (407, 205, 79, 113),
-            "bedside_table_body": (510, 221, 55, 76),
-            "wardrobe_body": (604, 157, 95, 132),
+            "desk_body": (138, 264, 109, 69),
+            "safe_body": (300, 236, 69, 50),
+            "bed_body": (407, 232, 79, 113),
+            "bedside_table_body": (510, 248, 55, 76),
+            "wardrobe_body": (604, 204, 95, 132),
         }
         for size in ((800, 600), (640, 480), (1280, 720)):
             surface = pygame.Surface(size)
@@ -210,14 +222,20 @@ class T3RoomTests(unittest.TestCase):
                         )
                         for suffix, coords in furniture_bodies.items()
                     }
+                    if space == "T3":
+                        target = gui.scale_rect(surface, room["decorations"]["young_li_nian"])
+                        ratio = min(target.width / 313, target.height / 280)
+                        rect = pygame.Rect(0, 0, round(313 * ratio), round(280 * ratio))
+                        rect.center = target.center
+                        expected["young_li_nian"] = rect
                     self.assertEqual(manager.get_collision_rects(space, surface), expected)
             self.assertEqual(
                 runtime["interaction_rects"]["t3_windowsill"],
-                gui.scale_rect(surface, room["objects"]["t3_windowsill"]),
+                gui.scale_rect(surface, dict(x=360, y=150, width=45, height=47)),
             )
             gui.draw_space(surface, self.f.game, (0, 0))
         npc = room["decorations"]["young_li_nian"]
-        self.assertEqual((npc["x"], npc["y"], npc["width"], npc["height"]), (445, 253, 83, 113))
+        self.assertEqual((npc["x"], npc["y"], npc["width"], npc["height"]), (445, 280, 83, 113))
         sheet = gui.load_image(npc["asset"])
         self.assertEqual(sheet.get_size(), (1252, 1120))
         key = ("decoration_frame", npc["asset"], 4, 4, 0, 0)
@@ -235,6 +253,51 @@ class T3RoomTests(unittest.TestCase):
         self.assertFalse(gui.draw_decoration(self.screen, {
             "asset": "missing_npc.png", "sprite_sheet": {"columns": 4, "rows": 3}
         }, pygame.Rect(0, 0, 55, 75)))
+
+    def test_decoration_visibility_controls_both_drawing_and_collision(self):
+        f = self.f
+        npc = f.layout["spaces"]["T3"]["decorations"]["young_li_nian"]
+        npc["visible_after_event"] = "test_nian_visible"
+        manager = MapManager(copy.deepcopy(f.layout), f.game_ui, f.game)
+        for visible in (False, True, False):
+            if visible:
+                f.game.complete_event("test_nian_visible")
+            elif f.game.has_event("test_nian_visible"):
+                f.game.story_events.remove("test_nian_visible")
+            with patch.object(f.game_ui, "draw_decoration", wraps=f.game_ui.draw_decoration) as draw:
+                f.game_ui.draw_space(self.screen, f.game, (0, 0))
+                self.assertEqual(draw.called, visible)
+            self.assertEqual("young_li_nian" in manager.get_collision_rects("T3", self.screen), visible)
+
+    def test_nian_blocks_keyboard_and_mouse_path_detours_to_exit(self):
+        f = self.f
+        manager = MapManager(copy.deepcopy(f.layout), f.game_ui, f.game)
+        runtime = manager.build_space_runtime_data("T3", self.screen)
+        npc = runtime["collision_rects"]["young_li_nian"]
+        walls = [*runtime["collision_rects"].values(), *runtime["collision_polygons"].values()]
+        polygon = runtime["walkable_polygon"]
+        player = Player(0, 0)
+        manager.place_player(player, "T3", self.screen)
+        self.assertTrue(player.is_footprint_walkable(player.rect.center, walls, polygon))
+        player.rect.center = (395, 324)
+        player.position.update(player.rect.topleft)
+        for _ in range(60):
+            player.update(1 / 60, {pygame.K_d}, walls, 800, 600, polygon)
+        self.assertEqual(player.get_collision_rect().right, npc.left)
+        planner = PathfindingManager(f.game_ui)
+        route = planner.find_path("T3", self.screen, player, (570, 324), walls, polygon)
+        self.assertGreater(len(route), 1)
+        player.set_path(route)
+        for _ in range(300):
+            player.update(1 / 60, set(), walls, 800, 600, polygon)
+            self.assertFalse(player.get_collision_rect().colliderect(npc))
+            if not player.path_points:
+                break
+        self.assertEqual(player.rect.center, (570, 324))
+        for name, region in runtime["interaction_rects"].items():
+            with self.subTest(target=name):
+                self.assertTrue(planner.find_path("T3", self.screen, player, region.center,
+                                                  walls, polygon, region))
 
     def test_capsule_is_hidden_until_window_interaction(self):
         gui = self.f.game_ui

@@ -52,6 +52,128 @@ game_home.py
 
 ---
 
+## 1.1 Python 套件與職責
+
+先前 26 個功能模組集中在 managers/。現行套件如下，計數以功能模組為準。
+
+```text
+managers/                       9 個核心 Manager
+  __init__.py
+  game_manager.py
+  story_manager.py
+  interaction_manager.py
+  interaction_target_manager.py
+  map_manager.py
+  pathfinding_manager.py
+  puzzle_manager.py
+  save_manager.py
+  ending_manager.py
+story/                          4 個劇情模組
+  __init__.py
+  chapter3_story.py
+  chapter4_story.py
+  echo_story.py
+  final_story.py
+mechanisms/
+  __init__.py
+  chapter3/                     3 個第三章機關
+    __init__.py
+    chapter3_mechanisms.py
+    collapse_countdown.py
+    counting_game.py
+  chapter4/                     9 個第四章機關
+    __init__.py
+    day_cycle.py
+    echo_branch.py
+    lab_investigation.py
+    memory_doors.py
+    parkour_manager.py
+    time_link.py
+    timing_calibration.py
+    world_coordinates.py
+    zero_investigation.py
+geometry/                       1 個幾何模組
+  __init__.py
+  polygon_obstacle.py
+controllers/                    事件輸入、頁面控制及操作流程
+ui/                             介面、地圖及過場繪製
+data/                           JSON 場景、機關及設定資料
+test/                           自動化回歸與互動測試工具
+```
+
+- game_home.py 主迴圈委派輸入給 Controller，使用 MapManager 準備地圖並由 UI 繪製。
+- StoryManager 是統一劇情入口。它呼叫 Chapter3Story 與 Chapter4Story，後者再委派回聲支線與最終結局給 EchoStory 及 FinalStory。劇情模組依賴章節機關狀態與規則。
+- GameManager 持有跨章節進度，並初始化對應的機關狀態。SaveManager 透過既有 JSON 欄位及各機關的序列化方法重建狀態，存檔無需保存 Python 模組路徑。
+- MapManager 將配置轉為地圖座標及 PolygonObstacle，角色移動與 PathfindingManager 共用這些障礙與可行走多邊形。
+- DeveloperController 繼續提供 GM 與 F8 所用的預設。存檔管理及物件互動轉送仍由既有 Controller 負責。
+- SaveManager 為了還原場景同時引用劇情常數與狀態類別。後續若再分層，可評估如何集中場景還原資訊。game_home.py 仍集中多個輸入與繪製分支。
+
+## 1.2 REF-01 搬移與引用索引
+
+| 原路徑 | 現行路徑 |
+|---|---|
+| `managers/chapter3_story.py` | `story/chapter3_story.py` |
+| `managers/chapter4_story.py` | `story/chapter4_story.py` |
+| `managers/echo_story.py` | `story/echo_story.py` |
+| `managers/final_story.py` | `story/final_story.py` |
+| `managers/chapter3_mechanisms.py` | `mechanisms/chapter3/chapter3_mechanisms.py` |
+| `managers/collapse_countdown.py` | `mechanisms/chapter3/collapse_countdown.py` |
+| `managers/counting_game.py` | `mechanisms/chapter3/counting_game.py` |
+| `managers/memory_doors.py` | `mechanisms/chapter4/memory_doors.py` |
+| `managers/parkour_manager.py` | `mechanisms/chapter4/parkour_manager.py` |
+| `managers/day_cycle.py` | `mechanisms/chapter4/day_cycle.py` |
+| `managers/lab_investigation.py` | `mechanisms/chapter4/lab_investigation.py` |
+| `managers/time_link.py` | `mechanisms/chapter4/time_link.py` |
+| `managers/timing_calibration.py` | `mechanisms/chapter4/timing_calibration.py` |
+| `managers/echo_branch.py` | `mechanisms/chapter4/echo_branch.py` |
+| `managers/world_coordinates.py` | `mechanisms/chapter4/world_coordinates.py` |
+| `managers/zero_investigation.py` | `mechanisms/chapter4/zero_investigation.py` |
+| `managers/polygon_obstacle.py` | `geometry/polygon_obstacle.py` |
+
+本次更新 import 的 39 個檔案如下，搬移的檔案以新路徑列出。
+
+- `controllers/developer_controller.py`
+- `controllers/interaction_controller.py`
+- `game_home.py`
+- `story/chapter3_story.py`
+- `story/chapter4_story.py`
+- `story/echo_story.py`
+- `story/final_story.py`
+- `managers/game_manager.py`
+- `managers/interaction_target_manager.py`
+- `managers/map_manager.py`
+- `managers/save_manager.py`
+- `managers/story_manager.py`
+- `test/test_chapter2_flow.py`
+- `test/test_chapter3_mechanisms.py`
+- `test/test_chapter4_echo.py`
+- `test/test_chapter4_flow.py`
+- `test/test_chapter4_route_b.py`
+- `test/test_chapter4_route_c.py`
+- `test/test_chapter4_route_cd.py`
+- `test/test_chapter4_time_link.py`
+- `test/test_chapter4_timing.py`
+- `test/test_counting_game.py`
+- `test/test_day_cycle.py`
+- `test/test_echo_branch.py`
+- `test/test_full_game_routes.py`
+- `test/test_lab_investigation.py`
+- `test/test_memory_doors.py`
+- `test/test_parkour.py`
+- `test/test_qa_playtest.py`
+- `test/test_time_link.py`
+- `test/test_timing_calibration.py`
+- `test/test_world_coordinates.py`
+- `test/test_zero_investigation.py`
+- `ui/echo_station_ui.py`
+- `ui/game_ui.py`
+- `ui/interaction_ui.py`
+- `ui/parkour_ui.py`
+- `ui/time_link_ui.py`
+- `ui/timing_calibration_ui.py`
+
+---
+
 # 2. Architecture Invariants
 
 以下規則是目前架構的核心 invariants。

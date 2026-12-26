@@ -100,6 +100,12 @@ class CodexUI:
         return True
 
 
+    def _visible_items(self, game, chapter):
+        items = list(chapter.get("items", []))
+        if getattr(game, "demo_mode", False):
+            return [key for key in items if not self.objects.get(key, {}).get("easter_egg")]
+        return items
+
     def get_chapter_progress(
         self,
         game
@@ -113,10 +119,7 @@ class CodexUI:
         if chapter is None:
             return (0, 0)
 
-        items = chapter.get(
-            "items",
-            []
-        )
+        items = self._visible_items(game, chapter)
 
         unlocked = sum(
             1
@@ -165,10 +168,7 @@ class CodexUI:
 
         for chapter in self.get_chapters():
 
-            for item_id in chapter.get(
-                "items",
-                []
-            ):
+            for item_id in self._visible_items(game, chapter):
 
                 total += 1
 
@@ -210,6 +210,34 @@ class CodexUI:
                 event.y * 35
             )
 
+
+    def _draw_data_card(self, screen, rect, hovered=False):
+        """繪製讀取資料卡底框，回傳失敗時則退回預設矩形框。"""
+        card_img = self.game_ui.load_image("assets/素材庫/UI/UI框/讀取資料卡.png")
+        if card_img is not None:
+            trimmed = card_img.get_bounding_rect()
+            if trimmed.width > 0 and trimmed.height > 0:
+                card_img = card_img.subsurface(trimmed)
+            scaled = pygame.transform.smoothscale(card_img, rect.size)
+            screen.blit(scaled, rect.topleft)
+            if hovered:
+                pygame.draw.rect(screen, (240, 210, 120), rect, width=2, border_radius=6)
+            return True
+
+        pygame.draw.rect(
+            screen,
+            (55, 60, 80) if hovered else (40, 45, 60),
+            rect,
+            border_radius=8
+        )
+        pygame.draw.rect(
+            screen,
+            (240, 210, 120) if hovered else (85, 85, 105),
+            rect,
+            width=2,
+            border_radius=8
+        )
+        return False
 
     # ========================================================
     # Main Draw
@@ -406,34 +434,20 @@ class CodexUI:
             - 65
         )
 
-        card_width = 95
-
         card_height = 110
 
         padding = 18
 
-        columns = max(
-            1,
-            content_width
-            // (
-                card_width
-                + padding
-            )
-        )
+        card_width = max(72, (content_width - padding * 4) // 5)
+
+        columns = 5
 
 
         # ----------------------------------------------------
         # 計算右側內容總高度
         # ----------------------------------------------------
 
-        items = (
-            selected_chapter.get(
-                "items",
-                []
-            )
-            if selected_chapter
-            else []
-        )
+        items = self._visible_items(game, selected_chapter) if selected_chapter else []
 
         item_count = len(
             items
@@ -508,11 +522,6 @@ class CodexUI:
             )
 
             current_y += 45
-
-            items = chapter.get(
-                "items",
-                []
-            )
 
             if not items:
 
@@ -590,181 +599,56 @@ class CodexUI:
                     )
                 )
 
-                if hovered:
-
-                    card_color = (
-                        55,
-                        60,
-                        80
-                    )
-
-                    border_color = (
-                        240,
-                        210,
-                        120
-                    )
-
-                else:
-
-                    card_color = (
-                        40,
-                        45,
-                        60
-                    )
-
-                    border_color = (
-                        85,
-                        85,
-                        105
-                    )
-
-                pygame.draw.rect(
-                    screen,
-                    card_color,
-                    rect,
-                    border_radius=8
-                )
-
-                pygame.draw.rect(
-                    screen,
-                    border_color,
-                    rect,
-                    width=2,
-                    border_radius=8
-                )
-
-                unlocked = (
-                    self.is_unlocked(
-                        game,
-                        item_id
-                    )
-                )
-
-
-                # --------------------------------------------
-                # 物品圖示Placeholder
-                # --------------------------------------------
+                unlocked = self.is_unlocked(game, item_id)
+                has_card = self._draw_data_card(screen, rect, hovered=hovered)
+                text_color = (55, 42, 30) if has_card else (235, 235, 240)
 
                 icon_rect = pygame.Rect(
-                    rect.x + 10,
-                    rect.y + 10,
-                    rect.width - 20,
-                    65
+                    rect.x + 14,
+                    rect.y + 22,
+                    rect.width - 28,
+                    56
                 )
 
                 if unlocked:
+                    if not has_card:
+                        pygame.draw.rect(screen, (95, 105, 125), icon_rect, border_radius=6)
 
-                    pygame.draw.rect(
-                        screen,
-                        (
-                            95,
-                            105,
-                            125
-                        ),
-                        icon_rect,
-                        border_radius=6
-                    )
-
-                    item_data = (
-                        self.objects.get(
-                            item_id,
-                            {}
-                        )
-                    )
-
-                    name = item_data.get(
-                        "name",
-                        item_id
-                    )
+                    item_data = self.objects.get(item_id, {})
+                    name = item_data.get("name", item_id)
 
                     if not self.game_ui.draw_item_asset(screen, item_id, icon_rect):
-                        icon_text = (
-                            self.game_ui
-                            .font_small
-                            .render(
-                                "Item",
-                                True,
-                                (
-                                    225,
-                                    225,
-                                    235
-                                )
-                            )
+                        icon_text = self.game_ui.font_small.render(
+                            "Item", True, text_color
                         )
+                        screen.blit(icon_text, icon_text.get_rect(center=icon_rect.center))
 
-                        screen.blit(
-                            icon_text,
-                            icon_text.get_rect(
-                                center=icon_rect.center
-                            )
+                    name_surface = self.game_ui.font_small.render(
+                        name, True, text_color
+                    )
+                    inner_w = rect.width - 14
+                    if name_surface.get_width() > inner_w:
+                        name_surface = self.game_ui.scale_image_to_fit(
+                            name_surface, pygame.Rect(0, 0, inner_w, 20)
                         )
+                    screen.blit(
+                        name_surface,
+                        name_surface.get_rect(center=(rect.centerx, rect.bottom - 17))
+                    )
 
                 else:
-
-                    pygame.draw.rect(
-                        screen,
-                        (
-                            30,
-                            34,
-                            44
-                        ),
-                        icon_rect,
-                        border_radius=6
+                    question = self.game_ui.font_title.render(
+                        "?", True, (75, 58, 42) if has_card else (235, 225, 195)
                     )
+                    screen.blit(question, question.get_rect(center=icon_rect.center))
 
-                    question = (
-                        self.game_ui
-                        .font_title
-                        .render(
-                            "?",
-                            True,
-                            (
-                                125,
-                                125,
-                                145
-                            )
-                        )
+                    name_surface = self.game_ui.font_small.render(
+                        "未知物品", True, (75, 58, 42) if has_card else (235, 230, 215)
                     )
-
                     screen.blit(
-                        question,
-                        question.get_rect(
-                            center=icon_rect.center
-                        )
+                        name_surface,
+                        name_surface.get_rect(center=(rect.centerx, rect.bottom - 17))
                     )
-
-                    name = (
-                        "未知物品"
-                    )
-
-
-                # --------------------------------------------
-                # 物品名稱
-                # --------------------------------------------
-
-                name_surface = (
-                    self.game_ui
-                    .font_small
-                    .render(
-                        name,
-                        True,
-                        (
-                            235,
-                            235,
-                            240
-                        )
-                    )
-                )
-
-                screen.blit(
-                    name_surface,
-                    name_surface.get_rect(
-                        center=(
-                            rect.centerx,
-                            rect.bottom - 17
-                        )
-                    )
-                )
 
                 item_buttons[
                     item_id
@@ -1097,28 +981,15 @@ class CodexUI:
         )
 
 
-        pygame.draw.rect(
+        if not self.game_ui.draw_console_frame(
             screen,
-            (
-                42,
-                45,
-                58
-            ),
             modal,
-            border_radius=12
-        )
-
-        pygame.draw.rect(
-            screen,
-            (
-                210,
-                210,
-                225
-            ),
-            modal,
-            width=2,
-            border_radius=12
-        )
+            asset_path="assets/素材庫/UI/UI框/圖鑑框.png",
+            corner_ratio=0.24,
+            max_border=24,
+        ):
+            pygame.draw.rect(screen, (42, 45, 58), modal, border_radius=12)
+            pygame.draw.rect(screen, (210, 210, 225), modal, width=2, border_radius=12)
 
 
         item_id = (
@@ -1191,7 +1062,7 @@ class CodexUI:
         screen.blit(
             title_surface,
             (
-                modal.x + 30,
+                modal.x + 48,
                 modal.y + 25
             )
         )
@@ -1202,84 +1073,33 @@ class CodexUI:
         # ====================================================
 
         icon_rect = pygame.Rect(
-            modal.x + 30,
+            modal.x + 42,
             modal.y + 80,
             120,
             120
         )
 
-        pygame.draw.rect(
-            screen,
-            (
-                90,
-                100,
-                120
-            )
-            if unlocked
-            else
-            (
-                30,
-                34,
-                44
-            ),
-            icon_rect,
-            border_radius=8
+        has_card = self._draw_data_card(screen, icon_rect)
+        inner_icon_rect = pygame.Rect(
+            icon_rect.x + 14,
+            icon_rect.y + 24,
+            icon_rect.width - 28,
+            icon_rect.height - 34
         )
-
-        pygame.draw.rect(
-            screen,
-            (
-                160,
-                165,
-                180
-            ),
-            icon_rect,
-            width=2,
-            border_radius=8
-        )
-
 
         if unlocked:
-
-            if not self.game_ui.draw_item_asset(screen, item_id, icon_rect):
-                placeholder = (
-                    self.game_ui.font_small.render(
-                        "Item Placeholder",
-                        True,
-                        (
-                            225,
-                            225,
-                            235
-                        )
-                    )
+            if not self.game_ui.draw_item_asset(screen, item_id, inner_icon_rect, detail=True):
+                placeholder = self.game_ui.font_small.render(
+                    "Item Placeholder", True, (55, 42, 30) if has_card else (225, 225, 235)
                 )
-
-                screen.blit(
-                    placeholder,
-                    placeholder.get_rect(
-                        center=icon_rect.center
-                    )
-                )
-
+                screen.blit(placeholder, placeholder.get_rect(center=inner_icon_rect.center))
         else:
-
-            question = (
-                self.game_ui.font_title.render(
-                    "?",
-                    True,
-                    (
-                        125,
-                        125,
-                        145
-                    )
-                )
+            question = self.game_ui.font_title.render(
+                "?", True, (75, 58, 42) if has_card else (235, 225, 195)
             )
-
             screen.blit(
                 question,
-                question.get_rect(
-                    center=icon_rect.center
-                )
+                question.get_rect(center=inner_icon_rect.center)
             )
 
 
@@ -1288,7 +1108,7 @@ class CodexUI:
         # ====================================================
 
         text_x = (
-            modal.x + 175
+            modal.x + 185
         )
 
         text_y = (
@@ -1296,7 +1116,7 @@ class CodexUI:
         )
 
         text_width = (
-            modal.width - 205
+            modal.width - 215
         )
 
         lines = wrap_text(

@@ -14,11 +14,11 @@ class PolygonEditorUI:
         space_id = controller.space_id
 
         screen_points = [
-            controller.base_to_screen(point, surface)
+            controller.base_to_viewport(point, surface)
             for point in base_points
         ]
 
-        cursor_screen = controller.base_to_screen(cursor_base, surface)
+        cursor_screen = controller.base_to_viewport(cursor_base, surface)
 
         if len(screen_points) >= 3:
             overlay = pygame.Surface(

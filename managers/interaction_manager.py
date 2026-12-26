@@ -22,22 +22,54 @@ from game_states import (
 
 # ======== 一般物品核心邏輯 ======== #
 
+def interaction_object(game, object_id, objects):
+    """正式病房在同一個地圖物件上開啟容器，Demo 保留普通家具調查。"""
+    obj = objects[object_id]
+    if object_id == "t0_wardrobe" and game.current_space == "T0" and not game.demo_mode:
+        return {
+            **obj, "type": "container", "easter_egg": True, "contents": ["t0_nailong_plush"],
+            "description": "衣櫃下層疊著一條小毛毯。毯子旁露出一張圓圓的黃色笑臉。",
+            "empty_text": "衣櫃下層只剩那條疊好的小毛毯。",
+        }
+    return obj
+
+
+def achievement_notification(badge, objects):
+    return {
+        "status": "item_found", "object_id": badge, "item_id": badge,
+        "name": objects[badge]["name"], "description": objects[badge]["description"],
+        "sound_event": "achievement_unlocked",
+    }
+
+
 def collect_item(game, item_id, objects):
     """取得指定道具並回傳互動結果。"""
 
     current_object = objects[item_id]  # 取得目前指定物品完整資料
 
-    if current_object.get("codex_only"):
+    if item_id == "future_fragment" and not game.flower_reward_ready():
         return {"status": "not_collectable", "object_id": item_id}
 
-    if game.add_item(item_id):  # 將物品加入背包並同步圖鑑紀錄
-        return {
+    if (current_object.get("codex_only") or current_object.get("achievement")
+            or (game.demo_mode and current_object.get("easter_egg"))):
+        return {"status": "not_collectable", "object_id": item_id}
+
+    if (item_id in game.chapter2_time.consumed
+            or item_id in game.chapter2_time.ashed and not game.source_available(item_id)):
+        return {"status": "not_collectable", "object_id": item_id}
+    acquired = game.acquire_items(item_id, objects)
+    if acquired:
+        result = {
             "status": "item_found",
             "object_id": item_id,
             "item_id": item_id,
             "name": current_object["name"],
             "description": current_object["description"]
         }
+        if len(acquired) > 1:
+            badge = acquired[1]
+            result["achievement"] = achievement_notification(badge, objects)
+        return result
 
     return {
         "status": "already_owned",
@@ -94,9 +126,7 @@ def search_object(game, object_id, objects):
             "description": "裡面沒有任何東西。"
         }
 
-    # 這裡檢查 discovered_items，而不是 inventory。
-    # 未來即使物品被使用掉，也不能再次從原地取得。
-    if game.has_discovered_item(item_id):
+    if not game.source_available(item_id):
         return {
             "status": "empty",
             "object_id": object_id,
@@ -125,7 +155,9 @@ def search_object(game, object_id, objects):
 def get_container_info(game, object_id, objects):
     """取得容器本身與內部物件資料。"""
 
-    container_object = objects[object_id]  # 讀取指定容器完整物件資料
+    container_object = interaction_object(game, object_id, objects)
+    if container_object["type"] != "container":
+        return inspect_object(game, object_id, objects)
 
     contents = container_object.get(
         "contents",
@@ -137,7 +169,7 @@ def get_container_info(game, object_id, objects):
     for child_id in contents:
         child_object = objects[child_id]
         hide_item_id = child_object.get("hide_after_discovered")
-        if hide_item_id is not None and game.has_discovered_item(hide_item_id):
+        if hide_item_id is not None and not game.source_available(hide_item_id):
             continue
 
         content_data.append(
@@ -152,7 +184,8 @@ def get_container_info(game, object_id, objects):
         "status": "container",
         "object_id": object_id,
         "name": container_object["name"],
-        "description": container_object["description"],
+        "description": (container_object["description"] if content_data else
+                        container_object.get("empty_text", container_object["description"])),
         "contents": content_data
     }
 
@@ -348,9 +381,10 @@ def get_door_info(game, object_id, objects):
         "required_event"
     )
 
+    anchor_incomplete = object_id == "door_d" and not game.anchor_verification_complete()
     if (
-        required_event is not None
-        and not game.has_event(required_event)
+        anchor_incomplete
+        or (required_event is not None and not game.has_event(required_event))
     ):
         return {
             "status": "door_locked",
@@ -536,10 +570,9 @@ def interact_with_searchable(game, object_id, objects):
         "item"
     )
 
-    # 如果以前已經取得過物品，就直接顯示空白結果。
     if (
         item_id is not None
-        and game.has_discovered_item(item_id)
+        and not game.source_available(item_id)
     ):
         result = search_object(
             game,

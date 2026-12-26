@@ -16,29 +16,32 @@ class DeveloperUI:
         self._text(screen, "DEVELOPER MODE", 27, 21, large=True)
         self._text(screen, "測試跳轉不代表正式遊戲進度。", 28, 61, color=(248, 203, 132))
         self._text(screen, "F8 關閉", 683, 28)
-        self._text(screen, f"Chapter {game.chapter}", 28, 218)
+        self._text(screen, f"Chapter {game.chapter}", 28, 448)
         scene_lines = wrap_text(
             f"Scene: {game.current_scene}", self.game_ui.font_small,
             self.game_ui.scale_x(screen, 174),
         )
         for index, line in enumerate(scene_lines):
-            self._text(screen, line, 28, 247 + index * 23)
-        y = 251 + len(scene_lines) * 23
+            self._text(screen, line, 28, 470 + index * 16)
+        y = 472 + len(scene_lines) * 16
         self._text(screen, f"Space: {game.current_space or '—'}", 28, y)
         self._text(screen, f"碰撞除錯：{'ON' if debug_collision else 'OFF'}", 28, y + 27)
 
         buttons = {}
         for index, category in enumerate(DEV_PRESETS):
-            rect = self._rect(screen, 28, 113 + index * 42, 157, 33)
+            rect = self._rect(screen, 28, 113 + index * 37, 157, 33)
             buttons[category] = rect
             self._row(screen, rect, category, category == controller.category, mouse_pos)
 
+        columns = (len(controller.presets) + 12) // 13
+        rows = (len(controller.presets) + columns - 1) // columns
         for index, (preset_id, label) in enumerate(controller.presets):
-            rect = self._rect(screen, 218, 105 + index * 33, 550, 29)
+            column, row = divmod(index, rows)
+            rect = self._rect(screen, 218 + column * (550 // columns), 105 + row * 32, 550 // columns - 4, 28)
             buttons[preset_id] = rect
             self._row(screen, rect, label, index == controller.focused_index, mouse_pos)
 
-        self._text(screen, "← → 切換章節    ↑ ↓ 選擇    Enter 跳轉    Esc / F8 關閉", 28, 558)
+        self._text(screen, "方向鍵選擇    Enter 確認    Esc / F8 關閉", 28, 558)
         return buttons
 
     def _rect(self, screen, x, y, width, height):
@@ -55,4 +58,6 @@ class DeveloperUI:
         if focused:
             pygame.draw.rect(screen, (122, 200, 239), rect, width=1, border_radius=4)
         text = self.game_ui.font_small.render(label, True, (235, 245, 251))
-        screen.blit(text, text.get_rect(midleft=(rect.left + 10, rect.centery)))
+        if text.get_width() > rect.width - 15:
+            text = self.game_ui.scale_image_to_fit(text, rect.inflate(-15, -4))
+        screen.blit(text, text.get_rect(midleft=(rect.left + 8, rect.centery)))

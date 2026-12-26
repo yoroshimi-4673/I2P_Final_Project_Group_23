@@ -11,6 +11,9 @@ from player import Player
 
 
 class LayoutScale:
+    def base_to_viewport(self, position, screen):
+        return self.scale_x(screen, position[0]), self.scale_y(screen, position[1])
+
     def scale_x(self, screen, value):
         return value * screen.get_width() / 160
 

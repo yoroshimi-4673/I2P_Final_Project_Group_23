@@ -13,8 +13,9 @@ class PolygonEditorController:
         pygame.K_DOWN: (0, 1),
     }
 
-    def __init__(self, ui_layout):
+    def __init__(self, ui_layout, game_ui):
         self.ui_layout = ui_layout
+        self.game_ui = game_ui
         self.resolution = ui_layout["base_resolution"]
         self.active = False
         self.points = []
@@ -49,24 +50,30 @@ class PolygonEditorController:
         return self.active
 
     def screen_to_base(self, position, screen):
-        return (
-            round(position[0] * self.resolution["width"] / screen.get_width()),
-            round(position[1] * self.resolution["height"] / screen.get_height()),
-        )
+        viewport_position = self.game_ui.screen_to_viewport(position, screen)
+        if viewport_position is None:
+            return None
+        viewport = self.game_ui.get_space_viewport_surface(screen)
+        return self.game_ui.viewport_to_base(viewport_position, viewport)
 
     def base_to_screen(self, point, screen):
-        return (
-            round(point[0] * screen.get_width() / self.resolution["width"]),
-            round(point[1] * screen.get_height() / self.resolution["height"]),
-        )
+        viewport = self.game_ui.get_space_viewport_surface(screen)
+        return self.game_ui.viewport_to_screen(self.base_to_viewport(point, viewport), screen)
+
+    def base_to_viewport(self, point, viewport):
+        return self.game_ui.base_to_viewport(point, viewport)
 
     def handle_mouse_motion(self, position, screen):
-        if self.active:
-            self.cursor = list(self.screen_to_base(position, screen))
+        if not self.active:
+            return False
+        point = self.screen_to_base(position, screen)
+        if point is None:
+            return False  # 留白與介面點擊不移動游標
+        self.cursor = list(point)
+        return True
 
     def add_point_from_screen(self, position, screen):
-        self.handle_mouse_motion(position, screen)
-        if self.active:
+        if self.handle_mouse_motion(position, screen):
             self.add_point()
 
     def add_point(self):

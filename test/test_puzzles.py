@@ -20,6 +20,7 @@ from managers.interaction_manager import collect_item, get_door_info, interact_w
 from managers.puzzle_manager import PuzzleManager
 from managers.story_manager import StoryManager
 import managers.save_manager as save_manager
+from test.test_chapter2_flow import record_t7_prerequisites
 from ui.dialogue_ui import ChoiceController, DialogueController
 from ui.game_ui import GameUI
 from ui.codex_ui import CodexUI
@@ -254,7 +255,7 @@ class PuzzleTests(unittest.TestCase):
         self.controller.append_input(self.answer)
         interaction.submit_puzzle()
         self.assertEqual(self.game.game_state, DIALOGUE)
-        self.assertEqual(story.dialogue_controller.get_current_line()["text"], "ACCESS GRANTED")
+        self.assertEqual(story.dialogue_controller.get_current_line()["text"], "認證成功")
         self.assertFalse(ui.is_open())
         self.assertIsNone(ui.photo_id)
         self.assertFalse(self.game.has_item("photo_1"))
@@ -428,14 +429,19 @@ class PuzzleTests(unittest.TestCase):
         self.assertFalse(ui.is_open())
         self.assertEqual(self.game.game_state, GAME_OVER)
         self.assertEqual(self.game.game_over_reason, "space_c_locked")
+        self.assertTrue(interaction.retry_challenge())
+        self.assertEqual((self.game.current_space, self.game.game_state), ("C", SPACE))
+        interaction.open_object("exit_door")
+        self.assertEqual(self.controller.input_text, "")
+        self.assertEqual(self.controller.remaining_attempts, 3)
 
     def test_binary_password_submits_on_sixth_digit(self):
         ui, interaction, story = self.make_ui()
         interaction.open_object("exit_door")
-        for digit in "10010":
+        for digit in "11110":
             key = pygame.K_0 + int(digit)
             interaction.handle_key(pygame.event.Event(pygame.KEYDOWN, key=key))
-        self.assertEqual(self.controller.input_text, "10010")
+        self.assertEqual(self.controller.input_text, "11110")
         self.assertFalse(self.game.is_puzzle_solved(self.puzzle_id))
         self.assertEqual(self.controller.remaining_attempts, 3)
         self.click(ui, interaction, "1")
@@ -492,10 +498,12 @@ class PuzzleTests(unittest.TestCase):
         story.complete_t7_rubbing()
         self.assertEqual(codex.get_chapter_progress(self.game), (2, len(items)))
         self.assertEqual(self.game.inventory, ["rubbing_paper"])
-        story.enter_t3()
+        record_t7_prerequisites(self.game)
+        self.game.complete_event("t3_unlocked")
+        self.assertTrue(story.enter_t3())
         self.round_trip_save()
         self.assertFalse(self.game.inventory)
-        self.assertEqual(self.game.discovered_items, ["rubbing_paper"])
+        self.assertIn("rubbing_paper", self.game.discovered_items)
         self.assertTrue(codex.is_unlocked(self.game, before))
         self.assertTrue(codex.is_unlocked(self.game, after))
 
@@ -525,7 +533,9 @@ class PuzzleTests(unittest.TestCase):
                     self.assertIn(asset, [call.args[0] for call in load.call_args_list])
                 self.assertEqual(self.game.inventory, inventory)
                 ui.close()
-        story.enter_t3()
+        record_t7_prerequisites(self.game)
+        self.game.complete_event("t3_unlocked")
+        self.assertTrue(story.enter_t3())
         self.assertFalse(self.game.has_item("rubbing_paper"))
 
     def test_text_entry_uses_same_rules(self):

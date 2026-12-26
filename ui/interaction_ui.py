@@ -1,6 +1,14 @@
 import pygame
 
 from ui.dialogue_ui import wrap_text
+from localization import get_language, translate
+
+
+def enter_target_label(target_name):
+    return translate("進入{name}").format(name=translate(target_name))
+from ui.echo_station_ui import draw_station
+from ui.coordinate_ui import draw_photo_back
+from mechanisms.chapter4.zero_investigation import PHOTO as ZERO_PHOTO
 
 
 class InteractionUI:
@@ -40,6 +48,7 @@ class InteractionUI:
 
         self.notification = None
         self.dial_digit_images = {}
+        self.wall_transition = None
 
     # ========================================================
     # State
@@ -185,18 +194,15 @@ class InteractionUI:
     ):
         """繪製置中的可閱讀文件。"""
 
+        calendar = self.current_object_id in ("t3_calendar", "t0_calendar", "t7_calendar")
         modal = self.draw_modal_base(
-            screen,
-            width=600,
-            height=500
+            screen, width=760 if calendar else 600, height=560 if calendar else 500,
+            show_panel=not calendar and self.current_object_id != "t7_letter",
         )
-
-        image_rect = pygame.Rect(
-            modal.x + 60,
-            modal.y + 40,
-            modal.width - 120,
-            modal.height - 120
-        )
+        image_rect = pygame.Rect(modal.x + 60, modal.y + 40, modal.width - 120, modal.height - 120)
+        if calendar:
+            image_rect = pygame.Rect(modal.x + 20, modal.y + 12, modal.width - 40, modal.height - 116)
+            image_rect = self.game_ui.get_fitted_image_rect(self.game_ui.load_image(self.result["asset"]), image_rect)
 
         self.game_ui.draw_asset(
             screen,
@@ -235,26 +241,17 @@ class InteractionUI:
 
         from managers.interaction_manager import (
             get_container_info,
+            interaction_object,
             inspect_object,
             get_rift_info,
             get_door_info
         )
 
-        self.current_object_id = (
-            object_id
-        )
-
-        current_object = (
-            self.objects[
-                object_id
-            ]
-        )
-
-        object_type = (
-            current_object[
-                "type"
-            ]
-        )
+        current_object = interaction_object(self.game, object_id, self.objects)
+        if self.game.demo_mode and current_object.get("easter_egg"):
+            return
+        self.current_object_id = object_id
+        object_type = current_object["type"]
 
         if current_object.get("reader_type") == "diary":
             self.puzzle_controller.diary_reader_page = 0
@@ -623,8 +620,17 @@ class InteractionUI:
         )
 
         if show_panel:
-            pygame.draw.rect(screen, (42, 44, 56), rect, border_radius=12)
-            pygame.draw.rect(screen, (220, 220, 230), rect, width=2, border_radius=12)
+            pygame.draw.rect(screen, (16, 24, 28), rect.inflate(-16, -16), border_radius=8)
+            if not self.game_ui.draw_console_frame(
+                screen,
+                rect,
+                asset_path="assets/素材庫/UI/UI框/控制台框.png",
+                corner_ratio=0.22,
+                draw_center=False,
+                max_border=22,
+            ):
+                pygame.draw.rect(screen, (42, 44, 56), rect, border_radius=12)
+                pygame.draw.rect(screen, (220, 220, 230), rect, width=2, border_radius=12)
 
         return rect
 
@@ -694,10 +700,24 @@ class InteractionUI:
 
             return {}
 
+        if self.mode == "basketball":
+            from ui.basketball_ui import draw_basketball
+            return draw_basketball(self, screen, mouse_pos)
+        if self.mode == "sixty_seven":
+            from ui.sixty_seven_ui import draw_race
+            return draw_race(self, screen, mouse_pos)
+        if self.mode == "echo_station":
+            return draw_station(self, screen, mouse_pos)
+
         handlers = {
+            "water_filter": self.draw_water_filter,
             "container": self.draw_container,
             "searchable": self.draw_searchable,
             "inspectable": self.draw_inspectable,
+            "chapter_mechanism": self.draw_chapter_mechanism,
+            "flower": self.draw_chapter_mechanism,
+            "flower_confirm": self.draw_chapter_mechanism,
+            "story_evidence": self.draw_story_evidence,
             "rift": self.draw_rift,
             "password": self.draw_password,
             "dial_password": self.draw_dial_password,
@@ -736,6 +756,32 @@ class InteractionUI:
     # Container UI
     # ========================================================
 
+    def draw_water_filter(self, screen, mouse_pos):
+        obj = self.objects["d_seawater_filter"]
+        ui = self.game_ui
+        scale = screen.get_width() / 800
+        modal = self.draw_modal_base(screen, round(620 * scale), round(420 * scale))
+
+        def rect(x, y, w, h):
+            return ui.scale_rect(screen, dict(x=x, y=y, width=w, height=h)).move(modal.topleft)
+
+        ui.draw_asset(screen, obj["ui_asset"], rect(250, 30, 120, 132))
+        font = ui.story_dialogue_box.font
+        for y, text, size, color in (
+            (185, obj["name"], 28, (255, 221, 145)),
+            (227, obj["description"].split("。")[0] + "。", 20, (235, 241, 240)),
+            (257, obj["description"].split("。", 1)[1], 20, (235, 241, 240)),
+            (304, obj["warning"], 20, (255, 174, 128)),
+        ):
+            label = font(round(size * scale)).render(text, True, color)
+            if label.get_width() > modal.width - 46:
+                label = ui.scale_image_to_fit(label, pygame.Rect(0, 0, modal.width-46, 28))
+            screen.blit(label, label.get_rect(center=(modal.centerx, modal.y + round(y * scale))))
+        buttons = {"back": rect(110, 341, 180, 46), "activate": rect(330, 341, 180, 46)}
+        for key, title in (("back", "放回去"), ("activate", "啟動過濾器")):
+            ui.draw_button(screen, title, buttons[key], buttons[key].collidepoint(mouse_pos))
+        return buttons
+
     def draw_container(
         self,
         screen,
@@ -743,9 +789,7 @@ class InteractionUI:
     ):
         """繪製Container Popup。"""
 
-        modal = self.draw_modal_base(
-            screen
-        )
+        modal = self.draw_modal_base(screen, show_panel=self.current_object_id != "t7_letter")
 
         title = self.game_ui.font_large.render(
             self.result["name"],
@@ -910,12 +954,156 @@ class InteractionUI:
     # Inspectable
     # ========================================================
 
+    def open_story_evidence(self, item_id):
+        self.mode = "story_evidence"
+        self.current_object_id = item_id
+        self.photo_side = "front"
+
+    def draw_story_evidence(self, screen, mouse_pos):
+        item = self.current_object_id
+        palm = item == "palm_evidence"
+        owned = self.game.has_event(item) if palm else self.game.has_item(item)
+        root = "assets/素材庫/第三章/UI/"
+        modal = self.draw_modal_base(screen, width=540, height=350, show_panel=palm)
+        if not owned:
+            self.draw_multiline_text(screen, "缺少必要證據，請讀取備有該道具的進度。",
+                                     modal.x + 25, modal.y + 30, modal.width - 50)
+            return {}
+
+        if palm:
+            self.game_ui.draw_asset(screen, "assets/素材庫/第四章/物件/掌心的7.png", pygame.Rect(modal.x + 25, modal.y + 80, 110, 110))
+            self.draw_multiline_text(screen, "汗水暈開了其餘墨跡。只有七還看得清楚。",
+                                     modal.x + 150, modal.y + 80, modal.width - 175)
+        else:
+            asset_key = "ui_asset" if self.photo_side == "front" else "ui_back_asset"
+            self.game_ui.draw_item_asset(screen, item, modal.inflate(-48, -86).move(0, -24), asset_key=asset_key)
+        area = pygame.Rect(modal.x + 25 if palm else modal.right - 195, modal.bottom - 64, 170, 48)
+        label = "給他看掌心" if palm else "給他看照片"
+        if palm:
+            path = root + f"獨立元件/chapter-evidence_{label}.png"
+            art = self.game_ui.load_image(path)
+            if art is not None:
+                present = self.game_ui.get_fitted_image_rect(art, area)
+                if get_language() == "en":
+                    self.game_ui.draw_button(screen, label, present, present.collidepoint(mouse_pos))
+                else:
+                    self.game_ui.draw_asset(screen, path, present)
+            else:
+                present = area
+                self.game_ui.draw_button(screen, label, present, present.collidepoint(mouse_pos))
+        else:
+            present = area
+            self.game_ui.draw_button(screen, label, present, present.collidepoint(mouse_pos))
+        buttons = {"present": present}
+        if not palm:
+            flip = pygame.Rect(modal.x + 25, present.y, 115, present.height)
+            self.game_ui.draw_button(screen, "翻面", flip, flip.collidepoint(mouse_pos))
+            buttons["flip"] = flip
+        return buttons
+
+    def open_chapter_mechanism(self, object_id):
+        self.current_object_id = object_id
+        self.mode = "chapter_mechanism"
+        text, action, full_panel = self.game.chapter3_mechanisms.view(self.game, object_id)
+        self.result = {"name": self.objects[object_id]["name"], "description": text,
+                       "action": action, "full_panel": full_panel}
+
+    def draw_layered_object_content(self, screen, modal, title, description, *, icon_path=None, icon_crop=None, photo_back=False):
+        """分別繪製標題、物件圖與文字。"""
+        heading = self.game_ui.font_large.render(title, True, (255, 220, 140))
+        screen.blit(heading, (modal.x + 25, modal.y + 20))
+        preview = pygame.Rect(modal.x + 25, modal.y + 70, 110, 110)
+        if photo_back:
+            draw_photo_back(self.game_ui, screen, preview, dents=True)
+        elif icon_path and icon_crop:
+            image = self.game_ui.load_image(icon_path)
+            if image is not None:
+                crop = pygame.Rect(icon_crop).clip(image.get_rect())
+                if crop.width and crop.height:
+                    part = image.subsurface(crop)
+                    fitted = self.game_ui.scale_image_to_fit(part, preview)
+                    screen.blit(fitted, fitted.get_rect(center=preview.center))
+        elif icon_path:
+            self.game_ui.draw_asset(screen, icon_path, preview)
+        else:
+            pygame.draw.rect(screen, (70, 91, 99), preview, width=1, border_radius=4)
+        self.draw_multiline_text(screen, description, modal.x + 150, modal.y + 75, modal.width - 175)
+
+    def interaction_icon(self, object_id):
+        """Read the object image configured in data/objects.json."""
+        obj = self.objects.get(object_id, {})
+        if "ui_asset" in obj:
+            return obj["ui_asset"] or None, obj.get("ui_asset_crop")
+        if obj.get("panel_asset"):
+            return obj["panel_asset"], (130, 193, 157, 156)
+        return None, None
+
+    def draw_layered_object_panel(self, screen, mouse_pos):
+        modal = self.draw_modal_base(screen, width=590, height=330)
+        icon, crop = self.interaction_icon(self.current_object_id)
+        flower_icon = self.result.get("flower_icon")
+        if flower_icon:
+            icon, crop = flower_icon, None
+        self.draw_layered_object_content(screen, modal, self.result["name"], self.result["description"],
+                                         icon_path=icon, icon_crop=crop)
+        if flower_icon and self.current_object_id == "t7_pot" and self.game.flower_reward_ready():
+            preview = pygame.Rect(modal.x + 25, modal.y + 70, 110, 110)
+            gem = pygame.Rect(0, 0, 32, 32)
+            gem.center = preview.centerx, preview.y + 42
+            self.game_ui.draw_asset(screen, self.objects["future_fragment"]["ui_asset"], gem)
+        buttons = {}
+        if self.mode == "rift":
+            available = self.result["status"] == "rift_available"
+            actions = (("cancel", "返回"), ("enter", enter_target_label(self.result["target_name"]) if available else "無法進入"))
+        elif self.mode in ("chapter_mechanism", "flower", "flower_confirm") and self.result.get("action"):
+            available = True
+            actions = (("back", "返回"), ("operate", self.result["action"]))
+        else:
+            available = True
+            actions = (("back", "返回"),)
+        for index, (key, label) in enumerate(actions):
+            area = pygame.Rect(0, modal.bottom - 60, 150, 38)
+            area.right = modal.right - 25 - (len(actions) - 1 - index) * 165
+            self.game_ui.draw_button(screen, label, area, area.collidepoint(mouse_pos),
+                                     enabled=available if key == "enter" else True)
+            buttons[key] = area
+        return buttons
+
+    def draw_chapter_mechanism(self, screen, mouse_pos):
+        return self.draw_layered_object_panel(screen, mouse_pos)
+
+    def draw_object_panel_asset(self, screen, mouse_pos):
+        obj = self.objects.get(self.current_object_id, {})
+        if not obj.get("panel_asset"):
+            return None
+        return self.draw_layered_object_panel(screen, mouse_pos)
+
     def draw_inspectable(
         self,
         screen,
         mouse_pos
     ):
         """繪製一般調查Popup。"""
+        obj = self.objects.get(self.current_object_id, {})
+        if obj.get("inspection_layout") == "image":
+            asset = obj["ui_asset"]
+            image = self.game_ui.load_image(asset)
+            width, height = screen.get_size()
+            modal = self.draw_modal_base(screen, width, height, show_panel=False)
+            button_height = self.game_ui.scale_y(screen, 42)
+            gap = self.game_ui.scale_y(screen, 16)
+            # 預留按鈕高度後等比放大原圖
+            area = pygame.Rect(modal.x, modal.y, modal.width, modal.height - button_height - gap)
+            picture = self.game_ui.get_fitted_image_rect(image, area) if image is not None else area
+            self.game_ui.draw_asset(screen, asset, picture)
+            back = pygame.Rect(0, picture.bottom + gap, self.game_ui.scale_x(screen, 140), button_height)
+            back.centerx = modal.centerx
+            drawn = self.game_ui.draw_button(screen, "返回", back, back.collidepoint(mouse_pos))
+            return {"back": drawn or back}
+
+        buttons = self.draw_object_panel_asset(screen, mouse_pos)
+        if buttons is not None:
+            return buttons
 
         modal = self.draw_modal_base(
             screen
@@ -935,14 +1123,18 @@ class InteractionUI:
             )
         )
 
+        # 實驗室調查沿用視窗並顯示道具圖
+        art = obj.get("ui_asset") if obj.get("space") == "C4_LAB" else None
+        preview = pygame.Rect(modal.x + 25, modal.y + 72, 105, 105)
+        inset = 120 if art and self.game_ui.draw_asset(screen, art, preview) else 0
         self.draw_multiline_text(
             screen,
             self.result[
                 "description"
             ],
-            modal.x + 25,
+            modal.x + 25 + inset,
             modal.y + 75,
-            modal.width - 50
+            modal.width - 50 - inset
         )
 
         back_rect = pygame.Rect(
@@ -976,6 +1168,12 @@ class InteractionUI:
         mouse_pos
     ):
         """繪製Rift確認Popup。"""
+        if "ui_asset" in self.objects.get(self.current_object_id, {}):
+            return self.draw_layered_object_panel(screen, mouse_pos)
+
+        buttons = self.draw_object_panel_asset(screen, mouse_pos)
+        if buttons is not None:
+            return buttons
 
         modal = self.draw_modal_base(
             screen
@@ -1028,12 +1226,7 @@ class InteractionUI:
             == "rift_available"
         ):
 
-            enter_text = (
-                "進入"
-                + self.result[
-                    "target_name"
-                ]
-            )
+            enter_text = enter_target_label(self.result["target_name"])
 
         else:
 
@@ -1100,8 +1293,8 @@ class InteractionUI:
             buttons["page:" + item_id] = rect
 
         order = [self.objects.get(item, {}).get("name", item) for item in selected]
-        order_text = "目前順序：" + " → ".join(
-            f"{index + 1}. {name}" for index, name in enumerate(order)
+        order_text = translate("目前順序：") + " → ".join(
+            f"{index + 1}. {translate(name)}" for index, name in enumerate(order)
         )
         self.draw_multiline_text(screen, order_text, modal.x + 35, modal.y + 250,
                                  modal.width - 70)
@@ -1137,8 +1330,144 @@ class InteractionUI:
                     rect.bottom + self.game_ui.scale_y(screen, 25))))
 
 
+    def draw_chapter2_terminal_art(self, screen, *, full=False):
+        """Draw the corridor terminal and return its image bounds."""
+        asset = self.objects.get("ch2_terminal", {}).get("terminal_ui_asset")
+        image = self.game_ui.load_image(asset) if asset else None
+        if image is None:
+            return None
+        overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+        overlay.fill((20, 20, 25, 210))
+        screen.blit(overlay, (0, 0))
+        area = screen.get_rect().inflate(-16, -16)
+        origin_bounds = self.game_ui.get_fitted_image_rect(image, area)
+        if full:
+            self._terminal_art_origin_bounds = origin_bounds
+            self.game_ui.draw_asset(screen, asset, origin_bounds)
+            return origin_bounds
+        bounds = origin_bounds.move(0, -max(1, round(screen.get_height() * 0.04)))
+        bounds.top = max(6, bounds.top)
+        self._terminal_art_origin_bounds = origin_bounds
+        cache_key = (asset, bounds.size)
+        if getattr(self, "_terminal_art_key", None) != cache_key:
+            self._terminal_art_image = pygame.transform.smoothscale(image, bounds.size)
+            self._terminal_art_key = cache_key
+        footer_height = min(self.game_ui.scale_y(screen, 138), screen.get_height() // 3)
+        footer_top = screen.get_height() - footer_height - self.game_ui.scale_y(screen, 8)
+        visible_bottom = max(bounds.top + 1, footer_top - self.game_ui.scale_y(screen, 6))
+        old_clip = screen.get_clip()
+        art_clip = pygame.Rect(bounds.left, bounds.top, bounds.width, visible_bottom - bounds.top)
+        screen.set_clip(old_clip.clip(art_clip))
+        screen.blit(self._terminal_art_image, bounds)
+        screen.set_clip(old_clip)
+        return bounds
+
+    @staticmethod
+    def terminal_art_rect(bounds, x, y, width, height):
+        """Map coordinates on the 1536 by 1024 terminal artwork to the screen."""
+        return pygame.Rect(bounds.x + round(x * bounds.width / 1536),
+                           bounds.y + round(y * bounds.height / 1024),
+                           max(1, round(width * bounds.width / 1536)),
+                           max(1, round(height * bounds.height / 1024)))
+
+    def draw_terminal_footer(self, screen, bounds):
+        height = min(self.game_ui.scale_y(screen, 138), screen.get_height() // 3)
+        footer = pygame.Rect(bounds.x, screen.get_height() - height - self.game_ui.scale_y(screen, 8),
+                             bounds.width, height)
+        self.game_ui.draw_console_frame(
+            screen, footer, asset_path="assets/素材庫/UI/UI框/控制台框.png",
+            corner_ratio=0.22, draw_center=False, max_border=22
+        )
+        return footer
+
+    def draw_terminal_fragments(self, screen, mouse_pos, bounds):
+        layout = self.game_ui.ui_layout["puzzle_layouts"]["anchor_fragment_slots"]
+        slots = self.puzzle_controller.anchor_slots
+        completed = self.game.anchor_verification_complete()
+        buttons = {}
+        for index, (slot_id, data) in enumerate(layout["slots"].items()):
+            rect = self.terminal_art_rect(bounds, (204, 646, 1086)[index], 364, 246, 244)
+            label = self.game_ui.font_ui.render(data["label"], True, (168, 246, 218))
+            screen.blit(label, label.get_rect(midtop=(rect.centerx, rect.top + 3)))
+            item = slots.get(slot_id)
+            if item:
+                icon = rect.inflate(-rect.width // 3, -rect.height // 3)
+                icon.top += 8
+                self.game_ui.draw_item_asset(screen, item, icon)
+            if not completed and not item:
+                buttons["slot:" + slot_id] = rect
+
+        footer = self.draw_terminal_footer(screen, bounds)
+        loose_items = ("past_fragment", "present_fragment", "future_fragment")
+        for index, item in enumerate(loose_items):
+            if completed or not self.game.has_item(item) or item in slots.values():
+                continue
+            width = min(self.game_ui.scale_x(screen, 150), footer.width // 4)
+            height = max(1, footer.height - self.game_ui.scale_y(screen, 38))
+            rect = pygame.Rect(0, footer.top + self.game_ui.scale_y(screen, 8), width, height)
+            rect.centerx = footer.left + round(footer.width * (index + 1) / 4)
+            position = self.puzzle_controller.anchor_fragment_positions.get(item)
+            if position is not None:
+                rect.topleft = position
+            if not self.game_ui.draw_item_asset(screen, item, rect):
+                self.game_ui.draw_button(screen, self.objects[item]["name"], rect,
+                                         rect.collidepoint(mouse_pos))
+            buttons["fragment:" + item] = rect
+
+        close = self.terminal_art_rect(bounds, 1265, 65, 180, 60)
+        self.game_ui.draw_button(screen, "返回" if completed else "關閉",
+                                 close, close.collidepoint(mouse_pos))
+        buttons["close"] = close
+        message = (self.result or {}).get("message", "")
+        if completed:
+            message = "錨點驗證通過。"
+            if self.game.has_event("space_d_unlocked"):
+                message += " D 空間已解鎖。"
+        if message:
+            area = pygame.Rect(footer.left + self.game_ui.scale_x(screen, 18),
+                               footer.bottom - self.game_ui.scale_y(screen, 26),
+                               footer.width - self.game_ui.scale_x(screen, 36),
+                               self.game_ui.scale_y(screen, 20))
+            self.draw_multiline_text(screen, message, area.x, area.y, area.width,
+                                     font=self.game_ui.font_small)
+        return buttons
+
+    def draw_terminal_age_fields(self, screen, mouse_pos, bounds):
+        layout = self.game_ui.ui_layout["puzzle_layouts"]["anchor_age_verification"]
+        buttons = {}
+        for index, (field_id, data) in enumerate(layout["fields"].items()):
+            panel = self.terminal_art_rect(bounds, (204, 646, 1086)[index], 364, 246, 244)
+            label = self.game_ui.font_ui.render(data["label"], True, (168, 246, 218))
+            screen.blit(label, label.get_rect(midtop=(panel.centerx, panel.top + 3)))
+            rect = panel.inflate(-max(2, panel.width // 5), -max(2, panel.height // 3))
+            rect.centery += panel.height // 8
+            active = self.puzzle_controller.active_field_id == field_id
+            pygame.draw.rect(screen, (168, 246, 218) if active else (85, 125, 120), rect, 2, border_radius=4)
+            value = self.game_ui.font_large.render(self.puzzle_controller.multi_input.get(field_id, ""), True, (245, 245, 245))
+            screen.blit(value, value.get_rect(center=rect.center))
+            buttons["field:" + field_id] = panel
+        for digit in range(10):
+            rect = self.terminal_art_rect(bounds, 220 + digit * 110, 708, 95, 65)
+            self.game_ui.draw_button(screen, str(digit), rect, rect.collidepoint(mouse_pos))
+            buttons[str(digit)] = rect
+        for index, (key, label) in enumerate((("clear", "清除此欄"), ("submit", layout["submit"]["label"]), ("back", "返回"))):
+            rect = self.terminal_art_rect(bounds, 260 + index * 350, 802, 260, 65)
+            self.game_ui.draw_button(screen, label, rect, rect.collidepoint(mouse_pos))
+            buttons[key] = rect
+        area = pygame.Rect(bounds.left + self.game_ui.scale_x(screen, 18),
+                           bounds.bottom - self.game_ui.scale_y(screen, 42),
+                           bounds.width - self.game_ui.scale_x(screen, 36),
+                           self.game_ui.scale_y(screen, 20))
+        self.draw_multiline_text(screen, (self.result or {}).get("message", ""),
+                                 area.x, area.y, area.width, font=self.game_ui.font_small)
+        return buttons
+
     def draw_anchor_fragments(self, screen, mouse_pos):
         """繪製持續保存狀態的三枚錨點凹槽。"""
+
+        bounds = self.draw_chapter2_terminal_art(screen)
+        if bounds is not None:
+            return self.draw_terminal_fragments(screen, mouse_pos, bounds)
 
         overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
         overlay.fill((20, 20, 25, 210))
@@ -1149,6 +1478,7 @@ class InteractionUI:
                     self.game_ui.scale_y(screen, 55))))
         buttons = {}
         slots = self.puzzle_controller.anchor_slots
+        completed = self.game.anchor_verification_complete()  # 完成畫面以唯讀方式展示碎片
         for slot_id, data in layout["slots"].items():
             rect = self.game_ui.scale_rect(screen, data)
             item_id = slots.get(slot_id)
@@ -1160,10 +1490,11 @@ class InteractionUI:
                     self.draw_multiline_text(screen, self.objects[item_id]["name"],
                                              icon.x, icon.centery, icon.width,
                                              font=self.game_ui.font_small)
-            buttons["slot:" + slot_id] = rect
+            if not completed and not item_id:
+                buttons["slot:" + slot_id] = rect
 
         for index, item_id in enumerate(("past_fragment", "present_fragment", "future_fragment")):
-            if not self.game.has_item(item_id) or item_id in slots.values():
+            if completed or not self.game.has_item(item_id) or item_id in slots.values():
                 continue
             rect = self.game_ui.scale_rect(screen, {
                 "x": 90 + index * 220, "y": 500, "width": 180, "height": 48
@@ -1180,9 +1511,14 @@ class InteractionUI:
         close = self.game_ui.scale_rect(screen, {
             "x": 700, "y": 20, "width": 80, "height": 36
         })
-        self.game_ui.draw_button(screen, "關閉", close, close.collidepoint(mouse_pos))
+        self.game_ui.draw_button(screen, "返回" if completed else "關閉", close, close.collidepoint(mouse_pos))
         buttons["close"] = close
-        self.draw_multiline_text(screen, (self.result or {}).get("message", ""),
+        message = (self.result or {}).get("message", "")
+        if completed:
+            message = "錨點驗證通過。"
+            if self.game.has_event("space_d_unlocked"):
+                message += " D 空間已解鎖。"
+        self.draw_multiline_text(screen, message,
                                  self.game_ui.scale_x(screen, 100),
                                  self.game_ui.scale_y(screen, 565),
                                  self.game_ui.scale_x(screen, 600),
@@ -1193,24 +1529,39 @@ class InteractionUI:
     def draw_white_wall(self, screen):
         """由剩餘次數與版面設定推導白牆範圍。"""
 
-        if self.puzzle_controller.current_puzzle_id != "anchor_age_verification":
+        puzzle = "anchor_age_verification"
+        if self.game.anchor_verification_complete():
+            self.wall_transition = None
+            return
+        if self.game.current_space not in ("CH2_CORRIDOR", "T0", "T7", "T3"):
+            return
+        stage = self.puzzle_controller.puzzle_manager.get_failure_stage(puzzle)
+        if self.puzzle_controller.current_puzzle_id != puzzle and stage == "far":
+            self.wall_transition = None
             return
         config = self.game_ui.ui_layout["chapter2_effects"]["white_wall"]
-        stage = self.puzzle_controller.puzzle_manager.get_failure_stage(
-            "anchor_age_verification"
-        )
-        ratio = config["stages"].get(stage, 0)
-        width = int(screen.get_width() * ratio)
-        if width > 0:
-            wall = pygame.Surface((width, screen.get_height()), pygame.SRCALPHA)
+        now = pygame.time.get_ticks()
+        target = config["stages"].get(stage, 0)
+        if self.wall_transition is None:
+            # 讀檔後直接呈現既有遮蔽，首次開啟終端機才從零開始。
+            initial = target if stage != "far" and puzzle in self.game.puzzle_attempts else 0
+            self.wall_transition = (now, initial, target)
+        start, initial, previous = self.wall_transition
+        t = min(1, max(0, (now - start) / 300))
+        ratio = initial + (previous - initial) * t * t * (3 - 2 * t)
+        if previous != target:
+            # 快速連續作答時從當下可見的位置接續。
+            self.wall_transition = (now, ratio, target)
+        height = round(screen.get_height() * ratio / 2)
+        if height:
+            wall = pygame.Surface((screen.get_width(), height), pygame.SRCALPHA)
             wall.fill((*config["color"], config["alpha"]))
-            screen.blit(wall, (screen.get_width() - width, 0))
-
+            screen.blit(wall, (0, 0))
+            screen.blit(wall, (0, screen.get_height() - height))
 
     def draw_multi_input(self, screen, mouse_pos):
         """分別顯示三個時間年齡及共用數字輸入。"""
 
-        self.draw_white_wall(screen)
         if (self.puzzle_controller.last_result or {}).get("status") == "final_failure_pending":
             # 白牆吞沒後先保留畫面等待玩家確認
             overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
@@ -1223,6 +1574,12 @@ class InteractionUI:
             rect = self.game_ui.scale_rect(screen, {"x": 320, "y": 380, "width": 160, "height": 60})
             self.game_ui.draw_button(screen, "確定", rect, rect.collidepoint(mouse_pos))
             return {"ack_failure": rect}
+        if self.puzzle_controller.current_puzzle_id == "anchor_age_verification":
+            bounds = self.draw_chapter2_terminal_art(screen, full=True)
+            if bounds is not None:
+                buttons = self.draw_terminal_age_fields(screen, mouse_pos, bounds)
+                return buttons
+
         overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
         overlay.fill((20, 20, 25, 150))
         screen.blit(overlay, (0, 0))
@@ -1954,9 +2311,14 @@ class InteractionUI:
     ):
         """繪製Hotbar物品詳細資料。"""
 
-        modal = self.draw_modal_base(
-            screen
-        )
+        width = min(460, screen.get_width() - 40)
+        font = self.game_ui.font_ui
+        description = self.result["description"]
+        rows = wrap_text(description, font, width - 195)
+        # Reserve the title area, a gap below the text and the button row.
+        text_height = len(rows) * (font.get_linesize() + 3)
+        height = max(300, 80 + text_height + 5 + 65)
+        modal = self.draw_modal_base(screen, width=width, height=height)
 
         title = self.game_ui.font_large.render(
             self.result[
@@ -1982,8 +2344,11 @@ class InteractionUI:
         )
 
         # 依道具編號繪圖並保留缺圖備援
-        if not self.game_ui.draw_item_asset(
-            screen, self.result.get("object_id", self.current_object_id), icon_rect, game=self.game
+        is_anomalous_photo = self.current_object_id == ZERO_PHOTO
+        if is_anomalous_photo and self.result.get("photo_back"):
+            draw_photo_back(self.game_ui, screen, icon_rect, dents=True)
+        elif not self.game_ui.draw_item_asset(
+            screen, self.result.get("object_id", self.current_object_id), icon_rect, game=self.game, detail=True
         ):
             self.game_ui.draw_placeholder_rect(
                 screen,
@@ -1993,9 +2358,7 @@ class InteractionUI:
 
         self.draw_multiline_text(
             screen,
-            self.result[
-                "description"
-            ],
+            description,
             modal.x + 165,
             modal.y + 80,
             modal.width - 195
@@ -2018,8 +2381,16 @@ class InteractionUI:
         )
 
         return {
-            "close": close_rect
+            "close": close_rect,
+            **({"flip": self._draw_anomalous_photo_flip(screen, mouse_pos, modal)}
+               if is_anomalous_photo else {}),
         }
+
+    def _draw_anomalous_photo_flip(self, screen, mouse_pos, modal):
+        rect = pygame.Rect(modal.x + 22, modal.bottom - 65, 100, 38)
+        label = "翻回正面" if self.result.get("photo_back") else "翻至背面"
+        self.game_ui.draw_button(screen, label, rect, rect.collidepoint(mouse_pos))
+        return rect
 
 
     # ========================================================
@@ -2043,7 +2414,7 @@ class InteractionUI:
         )
 
         title = self.game_ui.font_large.render(
-            "獲得新物品！",
+            "獲得成就！" if self.objects.get(self.notification.get("item_id"), {}).get("achievement") else "獲得新物品！",
             True,
             (255, 220, 120)
         )

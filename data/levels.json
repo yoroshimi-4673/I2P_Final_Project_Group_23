@@ -1,4 +1,95 @@
 {
+    "C4_ZERO": {
+        "name": "異常病房",
+        "objects": [
+            "d_clock",
+            "d_mirror",
+            "d_diary",
+            "d_photo",
+            "d_door"
+        ]
+    },
+    "E2_HALL": {
+        "name": "偏移的白色通道",
+        "objects": [
+            "e2_past",
+            "e2_now",
+            "e2_future",
+            "e2_anchor"
+        ]
+    },
+    "E2_PAST": {
+        "name": "缺了一格的病房",
+        "objects": [
+            "e2_frame",
+            "e2_exit_past"
+        ]
+    },
+    "E2_NOW": {
+        "name": "左右顛倒的病房",
+        "objects": [
+            "e2_paper",
+            "e2_exit_now"
+        ]
+    },
+    "E2_FUTURE": {
+        "name": "時間停住的病房",
+        "objects": [
+            "e2_page",
+            "e2_exit_future"
+        ]
+    },
+    "E3_WARD": {
+        "name": "倒數病房",
+        "objects": [
+            "e3_monitor",
+            "e3_ward_machine",
+            "e3_ward_hall"
+        ]
+    },
+    "E3_MACHINE": {
+        "name": "反流機房",
+        "objects": [
+            "e3_valve",
+            "e3_machine_ward",
+            "e3_machine_hall"
+        ]
+    },
+    "E3_HALL": {
+        "name": "白門走廊",
+        "objects": [
+            "e3_gate",
+            "e3_hall_ward",
+            "e3_hall_machine"
+        ]
+    },
+    "E4_LAB": {
+        "name": "尚未啟動的實驗室",
+        "objects": [
+            "e4_clock",
+            "e4_chute",
+            "e4_home"
+        ]
+    },
+    "C4_LAB": {
+        "name": "深層實驗室",
+        "objects": [
+            "c_notes",
+            "c_samples",
+            "c_terminal",
+            "c_palm",
+            "c4_echo_door"
+        ]
+    },
+    "C4_WARD": {
+        "name": "三〇七病房",
+        "objects": [
+            "b_book",
+            "b_meal",
+            "b_draw",
+            "b_diary"
+        ]
+    },
     "A": {
         "name": "空間A",
         "convergence_rate": 73,
@@ -7,7 +98,8 @@
             "bed",
             "wardrobe_rift",
             "floor_rift_A",
-            "mirror"
+            "mirror",
+            "a_displayer"
         ]
     },
 
@@ -28,6 +120,34 @@
             "rift_C_A",
             "rift_C_B",
             "exit_door"
+        ]
+    },
+    "D1": {
+        "name": "空間 D1",
+        "objects": [
+            "d_sink",
+            "d_ventilator",
+            "d1_cabinet",
+            "d1_bed"
+        ]
+    },
+    "D2": {
+        "name": "空間 D2",
+        "objects": [
+            "d_tank",
+            "d_wheel",
+            "d_drain",
+            "d2_cabinet",
+            "d2_pipe"
+        ]
+    },
+    "D3": {
+        "name": "空間 D3",
+        "objects": [
+            "d_valve",
+            "d_white_door",
+            "d3_door_rift",
+            "d3_valve_rift"
         ]
     }
 }

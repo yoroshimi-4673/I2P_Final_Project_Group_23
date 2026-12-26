@@ -28,6 +28,7 @@ class Scene13Tests(unittest.TestCase):
         self.f.setUp()
         self.f.game.enter_space("CH2_CORRIDOR")
         self.f.game.current_scene = "scene_13_anchor_terminal"
+        self.f.game.complete_event("ch2_terminal_rules_seen")
         for item in ("past_fragment", "present_fragment", "future_fragment"):
             self.f.game.add_item(item)
 
@@ -42,10 +43,11 @@ class Scene13Tests(unittest.TestCase):
         f = self.f
         manager = MapManager(copy.deepcopy(f.layout), f.game_ui, f.game)
         before = manager.build_space_runtime_data("CH2_CORRIDOR", self.screen)
-        self.assertNotIn("ch2_terminal", before["object_rects"])
+        self.assertIn("ch2_terminal", before["object_rects"])
         self.assertNotIn("ch2_terminal_body", before["collision_rects"])
         f.game.enter_space("T3")
         f.game.complete_event("t3_completed")
+        f.game.complete_event("t3_0347_carved")
         self.assertEqual(f.story.return_to_chapter2_corridor(), "door_t3")
         f.expect_dialogue("scene_13_entry")
         self.assertIsNone(f.puzzle.current_puzzle_id)
@@ -53,7 +55,9 @@ class Scene13Tests(unittest.TestCase):
         self.assertEqual(f.game.game_state, SPACE)
         after = manager.build_space_runtime_data("CH2_CORRIDOR", self.screen)
         self.assertEqual(after["object_rects"]["ch2_terminal"], pygame.Rect(300, 220, 200, 160))
-        self.assertEqual(after["collision_rects"]["ch2_terminal_body"], pygame.Rect(320, 236, 160, 128))
+        self.assertNotIn("ch2_terminal_body", after["collision_rects"])
+        self.assertEqual(after["collision_polygons"]["ch2_terminal_body"].points,
+                         ((353, 253), (353, 353), (443, 353), (443, 253)))
         self.assertEqual(after["interaction_rects"]["ch2_terminal"], pygame.Rect(300, 216, 200, 168))
         asset = f.layout["spaces"]["CH2_CORRIDOR"]["objects"]["ch2_terminal"]["asset"]
         self.assertIsNotNone(f.game_ui.load_image(asset))
@@ -76,7 +80,7 @@ class Scene13Tests(unittest.TestCase):
 
         with patch.object(gui, "remove_near_white_background", wraps=gui.remove_near_white_background) as process:
             gui.draw_space(self.screen, f.game, (0, 0))
-            process.assert_not_called()
+            process.assert_called_once_with(original, threshold)
             f.game.complete_event("scene_13_started")
             gui.draw_space(self.screen, f.game, (0, 0))
             gui.draw_space(self.screen, f.game, (0, 0))
@@ -85,9 +89,10 @@ class Scene13Tests(unittest.TestCase):
         processed = gui.load_asset_without_white_background(asset, threshold)
         self.assertIsNot(processed, original)
         self.assertIs(gui.load_asset_without_white_background(asset, threshold), processed)
-        self.assertLess(pygame.mask.from_surface(processed, 0).count(),
-                        pygame.mask.from_surface(original, 0).count())
-        self.assertGreater(pygame.mask.from_surface(processed, 0).count(), 0)
+        # 直接計算非零透明度像素數量
+        opaque_pixels = sum(alpha > 0 for alpha in pygame.image.tobytes(processed, "RGBA")[3::4])
+        self.assertLess(opaque_pixels, sum(alpha > 0 for alpha in original_bytes[3::4]))
+        self.assertGreater(opaque_pixels, 0)
         self.assertIs(gui.load_image(asset), original)
         self.assertEqual(pygame.image.tobytes(original, "RGBA"), original_bytes)
 
@@ -115,7 +120,8 @@ class Scene13Tests(unittest.TestCase):
         self.assertEqual(f.puzzle.anchor_slots["past"], "past_fragment")
         self.assertNotIn("fragment:past_fragment", f.ui.draw(self.screen, (0, 0)))
         self.assertEqual(f.game.puzzle_attempts, attempts)
-        self.assertTrue(f.game.has_item("past_fragment"))
+        self.assertFalse(f.game.has_item("past_fragment"))
+        self.assertTrue(f.game.has_discovered_item("past_fragment"))
 
     def test_slots_round_trip_old_save_defaults_and_age_input_transient(self):
         f = self.f

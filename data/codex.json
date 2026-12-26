@@ -21,13 +21,24 @@
                 "future_fragment",
                 "past_fragment",
                 "t3_note",
-                "t3_knife"
+                "t3_knife",
+                "seed_bag",
+                "watering_can",
+                "t0_nailong_plush",
+                "t0_nailong_badge",
+                "ch2_basketball_genius",
+                "ch2_first_easter_egg"
             ]
         },
         {
             "id": "chapter_3",
             "title": "Chapter 3",
-            "items": []
+            "items": ["d_handle", "d67_medal"]
+        },
+        {
+            "id": "chapter_4",
+            "title": "Chapter 4",
+            "items": ["c4_last_record", "c4_future_reply", "echo_mark", "echo_trace", "echo_reading", "echo_last_page", "c4_other_photo"]
         }
     ]
 }

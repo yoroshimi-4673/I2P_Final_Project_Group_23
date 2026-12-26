@@ -1,4 +1,312 @@
 {
+    "d_seawater_filter": {
+        "name": "海水過濾器",
+        "type": "water_ending",
+        "space": "D2",
+        "easter_egg": true,
+        "description": "你從水槽與牆之間摸到一台帶著鹽霜的機器。藍色濾芯還亮著，開關旁貼著「船用」兩個字。",
+        "warning": "",
+        "ui_asset": "assets/素材庫/彩蛋素材庫/04_瘋狂水世界啟動/海水過濾器.png"
+    },
+    "ch2_basketball_court": {
+        "name": "籃球場入口",
+        "type": "basketball",
+        "space": "CH2_CORRIDOR",
+        "easter_egg": true
+    },
+    "ch2_basketball_genius": {
+        "name": "籃球天才",
+        "type": "item",
+        "description": "一枚籃框徽章。你在白色走廊的球場連勝喬丹、科比、詹姆斯。",
+        "ui_asset": "assets/素材庫/彩蛋素材庫/05_籃球天才/籃球天才_徽章.png",
+        "easter_egg": true,
+        "achievement": true,
+        "consumable": false
+    },
+    "d67_corner": {
+        "name": "牆角的敲擊聲",
+        "type": "sixty_seven",
+        "space": "D3",
+        "easter_egg": true
+    },
+    "d67_medal": {
+        "name": "67王",
+        "type": "item",
+        "description": "一枚刻著 67 的黃銅徽章。你在走廊的挑戰中交替按對 67 下，擊敗了挑戰者。",
+        "ui_asset": "assets/素材庫/彩蛋素材庫/03_67王/67王_徽章.png",
+        "easter_egg": true,
+        "achievement": true,
+        "consumable": false
+    },
+    "d_clock": {
+        "name": "牆上時鐘",
+        "type": "inspectable",
+        "space": "C4_ZERO",
+        "description": "時鐘顯示 03:47。秒針仍在一格一格地往前走。",
+        "ui_asset": "assets/素材庫/第四章/物件/時鐘.png"
+    },
+    "d_mirror": {
+        "name": "鏡子",
+        "type": "inspectable",
+        "space": "C4_ZERO",
+        "description": "鏡中的黎琛慢了一瞬才抬起手。原本寫著 7 的掌心空空的。",
+        "ui_asset": "assets/素材庫/第四章/物件/病房鏡子.png"
+    },
+    "d_diary": {
+        "name": "陪伴日記",
+        "type": "inspectable",
+        "space": "C4_ZERO",
+        "description": "黎琛翻遍《陪伴日記》，從第一頁到最後一頁，沒有一個字。",
+        "ui_asset": "assets/素材庫/第四章/物件/陪伴日記.png"
+    },
+    "d_photo": {
+        "name": "床頭照片",
+        "type": "inspectable",
+        "space": "C4_ZERO",
+        "description": "照片裡，父女坐在鞦韆上。黎琛記得這是從空間 C 找到的那一張。",
+        "ui_asset": "assets/素材庫/第四章/物件/床頭相片.png"
+    },
+    "d_door": {
+        "name": "病房門",
+        "type": "inspectable",
+        "space": "C4_ZERO",
+        "description": "門外有細微的聲音。",
+        "ui_asset": "assets/素材庫/第四章/物件/病房門把.png"
+    },
+    "c4_other_photo": {
+        "name": "異樣的床頭照片",
+        "type": "item",
+        "description": "正面是鞦韆上的父女。背面寫著「你怎麼知道，這是你的記憶？」三角旁有兩個位置不對的凹痕。",
+        "ui_asset": "assets/素材庫/第四章/物件/床頭相片.png",
+        "ui_back_asset": "assets/素材庫/第四章/物件/床頭相片_過場背面.png"
+    },
+    "e2_past": {
+        "name": "T-3 夕陽門",
+        "type": "inspectable",
+        "space": "E2_HALL",
+        "ui_asset": "assets/素材庫/第四章/物件/時間門.png"
+    },
+    "e2_now": {
+        "name": "T+0 晨光門",
+        "type": "inspectable",
+        "space": "E2_HALL",
+        "ui_asset": "assets/素材庫/第四章/物件/時間門.png"
+    },
+    "e2_future": {
+        "name": "T+7 夜色門",
+        "type": "inspectable",
+        "space": "E2_HALL",
+        "ui_asset": "assets/素材庫/第四章/物件/時間門.png"
+    },
+    "e2_anchor": {
+        "name": "重置後的錨點終端",
+        "type": "inspectable",
+        "space": "E2_HALL",
+        "ui_asset": "assets/素材庫/第四章/物件/掌上讀取終端.png"
+    },
+    "e2_frame": {
+        "name": "少一格的門框",
+        "type": "inspectable",
+        "space": "E2_PAST",
+        "ui_asset": "assets/素材庫/第四章/回聲門支線/物件/帶刻痕的木門框.png"
+    },
+    "e2_exit_past": {
+        "name": "回白色通道",
+        "type": "inspectable",
+        "space": "E2_PAST",
+        "ui_asset": "assets/素材庫/第四章/物件/時間門.png"
+    },
+    "e2_paper": {
+        "name": "翻面的拓印紙",
+        "type": "inspectable",
+        "space": "E2_NOW",
+        "ui_asset": "assets/素材庫/第四章/回聲門支線/UI/翻面的拓印紙.png",
+        "ui_asset_crop": [130, 193, 157, 156]
+    },
+    "e2_exit_now": {
+        "name": "回白色通道",
+        "type": "inspectable",
+        "space": "E2_NOW",
+        "ui_asset": "assets/素材庫/第四章/物件/時間門.png"
+    },
+    "e2_page": {
+        "name": "倒放的陪伴日記",
+        "type": "inspectable",
+        "space": "E2_FUTURE",
+        "ui_asset": "assets/素材庫/第四章/物件/陪伴日記.png"
+    },
+    "e2_exit_future": {
+        "name": "回白色通道",
+        "type": "inspectable",
+        "space": "E2_FUTURE",
+        "ui_asset": "assets/素材庫/第四章/物件/時間門.png"
+    },
+    "e3_monitor": {
+        "name": "倒數呼吸器",
+        "type": "inspectable",
+        "space": "E3_WARD",
+        "ui_asset": "assets/素材庫/第三章/物件/呼吸器.png"
+    },
+    "e3_ward_machine": {
+        "name": "裂隙通往機房",
+        "type": "inspectable",
+        "space": "E3_WARD",
+        "ui_asset": "assets/素材庫/第四章/物件/時間門.png"
+    },
+    "e3_ward_hall": {
+        "name": "裂隙通往白門",
+        "type": "inspectable",
+        "space": "E3_WARD",
+        "ui_asset": "assets/素材庫/第四章/物件/時間門.png"
+    },
+    "e3_valve": {
+        "name": "逆向分流閥",
+        "type": "inspectable",
+        "space": "E3_MACHINE",
+        "ui_asset": "assets/素材庫/第三章/物件/排水閥.png"
+    },
+    "e3_machine_ward": {
+        "name": "裂隙通往病房",
+        "type": "inspectable",
+        "space": "E3_MACHINE",
+        "ui_asset": "assets/素材庫/第四章/物件/時間門.png"
+    },
+    "e3_machine_hall": {
+        "name": "裂隙通往白門",
+        "type": "inspectable",
+        "space": "E3_MACHINE",
+        "ui_asset": "assets/素材庫/第四章/物件/時間門.png"
+    },
+    "e3_gate": {
+        "name": "白門讀數器",
+        "type": "inspectable",
+        "space": "E3_HALL",
+        "ui_asset": "assets/素材庫/第三章/物件/白門_獨立物件.png"
+    },
+    "e3_hall_ward": {
+        "name": "裂隙通往病房",
+        "type": "inspectable",
+        "space": "E3_HALL",
+        "ui_asset": "assets/素材庫/第四章/物件/時間門.png"
+    },
+    "e3_hall_machine": {
+        "name": "裂隙通往機房",
+        "type": "inspectable",
+        "space": "E3_HALL",
+        "ui_asset": "assets/素材庫/第四章/物件/時間門.png"
+    },
+    "e4_clock": {
+        "name": "停在 03:46 的時鐘",
+        "type": "inspectable",
+        "space": "E4_LAB",
+        "ui_asset": "assets/素材庫/第四章/物件/時鐘.png"
+    },
+    "e4_chute": {
+        "name": "吐出字條的控制台",
+        "type": "inspectable",
+        "space": "E4_LAB",
+        "ui_asset": "assets/素材庫/第四章/物件/掌上讀取終端.png"
+    },
+    "e4_home": {
+        "name": "通往原實驗室的白門",
+        "type": "inspectable",
+        "space": "E4_LAB",
+        "ui_asset": "assets/素材庫/第三章/物件/白門_獨立物件.png"
+    },
+    "echo_mark": {
+        "name": "缺了一角的三角刻痕",
+        "type": "item",
+        "description": "回聲門支線。過去那扇門框上刻出的記號。這一輪少了一角。",
+        "ui_asset": "assets/素材庫/第四章/回聲門支線/物件/帶刻痕的木門框.png"
+    },
+    "echo_trace": {
+        "name": "反面的拓印",
+        "type": "item",
+        "description": "回聲門支線。這一輪的凹痕印在紙的背面。",
+        "ui_asset": "assets/素材庫/第二章/T+0/empty_paper.png"
+    },
+    "echo_reading": {
+        "name": "03:46 的校準紀錄",
+        "type": "item",
+        "description": "回聲門支線。終端機停在實驗啟動前一分鐘。白廊的校準座標為 0346。",
+        "ui_asset": "assets/素材庫/第四章/物件/實驗紀錄.png"
+    },
+    "echo_last_page": {
+        "name": "改寫後的第六頁",
+        "type": "item",
+        "description": "回聲門支線。三角旁有兩個小點，並多出一句「我聽見了」。那一分鐘確實留下來了。",
+        "ui_asset": "assets/素材庫/第二章/T+0/empty_paper.png",
+        "reply_marks": true,
+        "reply_note": "我聽見了"
+    },
+    "c4_last_record": {
+        "name": "最後一段實驗紀錄",
+        "type": "item",
+        "ui_asset": "assets/素材庫/第四章/物件/實驗紀錄.png",
+        "description": "若所有世界都源於觀測，那麼，在第一次觀測之前，又存在著什麼？\n舊讀數：迴圈起點：不存在\n座標：＿＿＿　＿＿＿　＿＿＿"
+    },
+    "c4_future_reply": {
+        "name": "未來的回信",
+        "type": "item",
+        "ui_asset": "assets/素材庫/第二章/T+0/empty_paper.png",
+        "description": "三角旁的兩個小點是 T+7 留下的回訊。",
+        "reply_marks": true
+    },
+    "c4_echo_door": {
+        "name": "回聲門",
+        "type": "inspectable",
+        "space": "C4_LAB",
+        "description": "回聲門・後續開發中",
+        "ui_asset": "assets/素材庫/第四章/物件/時間門.png"
+    },
+    "c_notes": {
+        "name": "實驗紀錄",
+        "type": "inspectable",
+        "space": "C4_LAB",
+        "description": "兩位觀測者在各自的世界啟動實驗，都在尋找能救黎念的樣本。兩條時間線重疊在黎念七歲的那一天。",
+        "ui_asset": "assets/素材庫/第四章/物件/實驗紀錄.png"
+    },
+    "c_samples": {
+        "name": "雙瓶樣本匣",
+        "type": "inspectable",
+        "space": "C4_LAB",
+        "description": "匣內有兩支試管。兩個世界取得的研究資料各有缺漏，合併後可供各自的醫療團隊檢驗。",
+        "ui_asset": "assets/素材庫/第四章/物件/雙瓶樣本匣.png"
+    },
+    "c_terminal": {
+        "name": "主控制台",
+        "type": "inspectable",
+        "space": "C4_LAB",
+        "description": "藍線代表原始世界。紫線代表空間 D。兩條線在同一點交會。",
+        "ui_asset": "assets/素材庫/第四章/物件/掌上讀取終端.png"
+    },
+    "c_palm": {
+        "name": "掌心讀取區",
+        "type": "inspectable",
+        "space": "C4_LAB",
+        "description": "將掌心的 7 貼上讀取區。",
+        "ui_asset": "assets/素材庫/第四章/物件/掌心的7.png"
+    },
+    "b_book": {
+        "name": "彩色繪本",
+        "type": "day_activity",
+        "space": "C4_WARD"
+    },
+    "b_meal": {
+        "name": "餐車／餐盤",
+        "type": "day_activity",
+        "space": "C4_WARD"
+    },
+    "b_draw": {
+        "name": "蠟筆與圖畫",
+        "type": "day_activity",
+        "space": "C4_WARD"
+    },
+    "b_diary": {
+        "name": "陪伴日記",
+        "type": "day_activity",
+        "space": "C4_WARD"
+    },
     "bed": {
         "name": "床",
         "type": "container",
@@ -42,6 +350,13 @@
         "type": "inspectable",
         "space": "A",
         "description": "你看向鏡子。鏡中的黎琛影像似乎比你的動作慢了大約0.5秒。"
+    },
+    "a_displayer": {
+        "name": "機台",
+        "type": "inspectable",
+        "space": "A",
+        "ui_asset": "assets/素材庫/第一章/空間A/displayer_layout.png",
+        "inspection_layout": "image"
     },
     "workbench": {
         "name": "工作檯",
@@ -121,6 +436,7 @@
         "target_scene": "chapter_1_end"
     },
     "ch2_terminal": {
+        "terminal_ui_asset": "assets/素材庫/UI/終端機ui.png",
         "name": "時間終端機",
         "type": "inspectable",
         "space": "CH2_CORRIDOR",
@@ -202,6 +518,81 @@
         "name": "衣櫃",
         "type": "inspectable",
         "space": "T0"
+    },
+    "t0_nailong_plush": {
+        "name": "奶龍玩偶",
+        "type": "item",
+        "description": "奶龍睜著圓圓的綠眼睛，張嘴笑著，肚子上有一塊奶白色的布。",
+        "ui_asset": "assets/素材庫/彩蛋素材庫/02_我才是奶龍/奶龍玩偶.png",
+        "collectable": true,
+        "easter_egg": true,
+        "consumable": false,
+        "hide_after_discovered": "t0_nailong_plush",
+        "achievement_reward": "t0_nailong_badge"
+    },
+    "ch2_retro_door": {
+        "name": "無編號的門",
+        "type": "optional_passage",
+        "space": "CH2_CORRIDOR",
+        "target_space": "CH2_RETRO",
+        "description": "進入無編號的門？",
+        "easter_egg": true
+    },
+    "ch2_retro_exit": {
+        "name": "返回門",
+        "type": "optional_passage",
+        "space": "CH2_RETRO",
+        "target_space": "CH2_CORRIDOR",
+        "description": "返回白色通道？",
+        "easter_egg": true
+    },
+    "ch2_retro_hint": {
+        "name": "訊號檢查器",
+        "type": "inspectable",
+        "space": "CH2_RETRO",
+        "easter_egg": true,
+        "description": "畫面上少了一個像素。再看一眼上排牆後的暗角。"
+    },
+    "ch2_retro_pixel": {
+        "name": "缺失的像素",
+        "type": "signal",
+        "space": "CH2_RETRO",
+        "easter_egg": true,
+        "description": ""
+    },
+    "ch2_retro_gate": {
+        "name": "訊號門",
+        "type": "optional_passage",
+        "space": "CH2_RETRO",
+        "target_space": "CH2_RETRO_CREDITS",
+        "description": "門上的圖案缺了一小格。先找回那一點訊號。",
+        "easter_egg": true
+    },
+    "ch2_retro_credits_exit": {
+        "name": "返回門",
+        "type": "optional_passage",
+        "space": "CH2_RETRO_CREDITS",
+        "target_space": "CH2_RETRO",
+        "description": "返回像素房？",
+        "easter_egg": true
+    },
+    "ch2_first_easter_egg": {
+        "name": "第一顆彩蛋",
+        "type": "item",
+        "description": "一枚像素彩蛋徽章。你找回失落的像素，走進了藏有 I2P Group23 署名的秘密房。",
+        "ui_asset": "assets/素材庫/彩蛋素材庫/01_第一顆彩蛋/第一顆彩蛋_徽章.png",
+        "easter_egg": true,
+        "consumable": false,
+        "achievement": true
+    },
+    "t0_nailong_badge": {
+        "name": "我才是奶龍",
+        "type": "item",
+        "description": "一枚奶龍徽章。你從 T+0 病房的衣櫃帶走了那隻笑得很開心的奶龍玩偶。",
+        "ui_asset": "assets/素材庫/彩蛋素材庫/02_我才是奶龍/我才是奶龍_徽章.png",
+        "easter_egg": true,
+        "consumable": false,
+        "achievement": true
     },
     "t7_safe": {
         "name": "保險箱",
@@ -359,11 +750,78 @@
         "knowledge_reward": "future_age_14",
         "hide_after_discovered": "t7_letter"
     },
+    "t0_calendar": {
+        "name": "牆上的日曆",
+        "type": "readable",
+        "space": "T0",
+        "description": "日曆上留著照顧花朵的筆記。",
+        "reader_asset": "assets/素材庫/第二章/T+0/T+0_calendar_ui.png"
+    },
+    "t0_curtain": {
+        "name": "窗簾",
+        "type": "flower",
+        "space": "T0",
+        "description": "窗簾"
+    },
+    "t0_pot": {
+        "name": "盆栽",
+        "type": "flower",
+        "space": "T0",
+        "description": "盆栽"
+    },
+    "t3_calendar": {
+        "name": "牆上的日曆",
+        "type": "readable",
+        "space": "T3",
+        "description": "日曆上留著照顧花朵的筆記。",
+        "reader_asset": "assets/素材庫/第二章/T-3/T-3_calendar_ui.png"
+    },
+    "t3_curtain": {
+        "name": "窗簾",
+        "type": "flower",
+        "space": "T3",
+        "description": "窗簾"
+    },
+    "t3_pot": {
+        "name": "盆栽",
+        "type": "flower",
+        "space": "T3",
+        "description": "盆栽"
+    },
+    "t7_curtain": {
+        "name": "窗簾",
+        "type": "flower",
+        "space": "T7",
+        "description": "窗簾"
+    },
+    "t7_pot": {
+        "name": "盆栽",
+        "type": "flower",
+        "space": "T7",
+        "description": "盆栽"
+    },
+    "seed_bag": {
+        "name": "種子袋",
+        "type": "item",
+        "description": "時間膠囊裡的種子。把它種在過去的病房裡。",
+        "ui_asset": "assets/素材庫/第二章/plants/seed_bag.png",
+        "collectable": true
+    },
+    "watering_can": {
+        "name": "澆水壺",
+        "type": "item",
+        "description": "裝滿水的小壺，可以反覆用來澆花。",
+        "ui_asset": "assets/素材庫/第二章/plants/watering_can.png",
+        "collectable": true,
+        "space": "T3",
+        "consumable": false
+    },
     "t7_calendar": {
         "name": "牆上的日曆",
-        "type": "inspectable",
+        "type": "readable",
         "space": "T7",
-        "description": "日曆停在某一天，那一天被特別圈了起來。"
+        "description": "日曆停在某一天，那一天被特別圈了起來。",
+        "reader_asset": "assets/素材庫/第二章/T+7/T+7_calendar_ui.png"
     },
     "t7_desk_drawer": {
         "name": "書桌抽屜",
@@ -492,5 +950,157 @@
                 "text": "護士說，她最近都不再問了。本月缺席：13 次。\n六月：本月缺席：＿＿ 次（還沒到）"
             }
         ]
+    },
+    "d_sink": {
+        "name": "洗手台",
+        "type": "inspectable",
+        "description": "水龍頭少了一個把手。水管通往 D2。",
+        "panel_asset": "assets/素材庫/第三章/UI/洗手台.png",
+        "panel_back": [
+            548,
+            368,
+            91,
+            46
+        ],
+        "ui_asset": "assets/素材庫/第三章/物件/洗手台.png"
+    },
+    "d_ventilator": {
+        "name": "呼吸器",
+        "type": "inspectable",
+        "description": "呼吸器的螢幕全黑，貼紙寫著「需供電」。",
+        "panel_asset": "assets/素材庫/第三章/UI/呼吸器.png",
+        "panel_back": [
+            548,
+            368,
+            91,
+            46
+        ],
+        "ui_asset": "assets/素材庫/第三章/物件/呼吸器.png"
+    },
+    "d1_cabinet": {
+        "name": "衣櫃裂隙",
+        "type": "rift",
+        "target_space": "D2",
+        "description": "裂隙通往 D2。",
+        "panel_asset": "assets/素材庫/第三章/UI/衣櫃裂隙.png",
+        "panel_back": [
+            416,
+            368,
+            90,
+            46
+        ],
+        "panel_enter": [
+            516,
+            368,
+            123,
+            46
+        ],
+        "ui_asset": "assets/素材庫/UI/互動標記ui.png"
+    },
+    "d1_bed": {
+        "name": "床底裂縫",
+        "type": "rift",
+        "target_space": "D3",
+        "description": "裂隙通往 D3。",
+        "ui_asset": "assets/素材庫/UI/互動標記ui.png"
+    },
+    "d_tank": {
+        "name": "水槽",
+        "type": "inspectable",
+        "description": "水槽是滿的，水底有金屬反光。現在太深，伸手也夠不到。",
+        "panel_asset": "assets/素材庫/第三章/UI/水槽.png",
+        "panel_back": [
+            548,
+            368,
+            91,
+            46
+        ],
+        "ui_asset": "assets/素材庫/第三章/物件/水槽.png"
+    },
+    "d_wheel": {
+        "name": "水車與發電機",
+        "type": "inspectable",
+        "description": "水車停著。標籤寫著「水流經過時，才會發電」。電線通往 D1 和 D3。",
+        "panel_asset": "assets/素材庫/第三章/UI/水車與發電機.png",
+        "panel_back": [
+            548,
+            368,
+            91,
+            46
+        ],
+        "ui_asset": "assets/素材庫/第三章/物件/水車與發電機.png"
+    },
+    "d_drain": {
+        "name": "排水口與鐵鏈",
+        "type": "inspectable",
+        "description": "排水口封著。一條鐵鏈穿牆通往 D3。",
+        "ui_asset": "assets/素材庫/第三章/物件/排水口與鐵鏈.png"
+    },
+    "d_valve": {
+        "name": "排水輪",
+        "type": "inspectable",
+        "description": "排水輪現在是「關」。牆上標著「↓ D2」。",
+        "panel_asset": "assets/素材庫/第三章/UI/排水輪.png",
+        "panel_back": [
+            400,
+            368,
+            92,
+            46
+        ],
+        "panel_operate": [
+            497,
+            366,
+            145,
+            51
+        ],
+        "operate_asset": "assets/素材庫/第三章/UI/獨立元件/chapter-mechanism_打開排水輪.png",
+        "ui_asset": "assets/素材庫/第三章/物件/排水閥.png"
+    },
+    "d_white_door": {
+        "name": "白色的門",
+        "type": "inspectable",
+        "description": "面板閃了一下又滅掉。還沒有電。",
+        "panel_asset": "assets/素材庫/第三章/UI/白色的門.png",
+        "panel_back": [
+            548,
+            368,
+            91,
+            46
+        ],
+        "ui_asset": "assets/素材庫/第三章/物件/白門_獨立物件.png"
+    },
+    "d_handle": {
+        "name": "金屬把手",
+        "type": "item",
+        "description": "從 D2 的水槽底找到的把手。尺寸正好合乎 D1 的水龍頭。",
+        "ui_asset": "assets/素材庫/第三章/物件/金屬水龍頭把手.png"
+    },
+    "d2_cabinet": {
+        "name": "配電櫃裂隙",
+        "type": "rift",
+        "target_space": "D1",
+        "description": "裂隙通往 D1。",
+        "ui_asset": "assets/素材庫/UI/互動標記ui.png"
+    },
+    "d2_pipe": {
+        "name": "天花板管道",
+        "type": "rift",
+        "target_space": "D3",
+        "description": "裂隙通往 D3。",
+        "ui_asset": "assets/素材庫/UI/互動標記ui.png"
+    },
+    "d3_door_rift": {
+        "name": "門邊空氣裂隙",
+        "type": "rift",
+        "target_space": "D1",
+        "description": "裂隙通往 D1。",
+        "ui_asset": "assets/素材庫/UI/互動標記ui.png"
+    },
+    "d3_valve_rift": {
+        "name": "牆壁裂縫",
+        "type": "rift",
+        "target_space": "D2",
+        "description": "裂隙通往 D2。",
+        "ui_asset": "assets/素材庫/UI/互動標記ui.png"
     }
 }
